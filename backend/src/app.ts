@@ -1,0 +1,23 @@
+import express from 'express';
+import cors from 'cors';
+import { prisma } from './lib/prisma';
+
+export const app = express();
+
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    credentials: true,
+  })
+);
+app.use(express.json());
+
+app.get('/api/health', async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ok', database: 'connected' });
+  } catch (error) {
+    console.error('Erro na conexão com o banco:', error);
+    res.status(500).json({ status: 'error', database: 'disconnected' });
+  }
+});
