@@ -18,7 +18,7 @@ const HIGHLIGHTS = [
 export function HomePage() {
   return (
     <div className="space-y-10 pb-12">
-      <section className="bg-gradient-to-r from-brand-primary to-brand-secondary py-14 text-white">
+      <section className="bg-linear-to-r from-brand-primary to-brand-secondary py-14 text-white">
         <div className="mx-auto max-w-6xl px-4">
           <h1 className="text-4xl font-black tracking-tight sm:text-5xl">
             FRETE GRÁTIS
