@@ -22,6 +22,8 @@
       "guaranteeDesc": "Retou senp epi gratis"
     },
     "popularCategories": "Kategori popilè",
+    "latestProducts": "Dènye pwodwi yo",
+    "viewAll": "Wè tout",
     "categories": {
       "electronics": "Elektwonik",
       "fashion": "Mòd",
@@ -57,6 +59,40 @@
       "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò."
     }
   },
+  "catalog": {
+    "title": "Katalòg Pwodwi yo",
+    "allCategories": "Tout kategori",
+    "sortLabel": "Triye pa",
+    "sortNewest": "Pi resan",
+    "sortPriceAsc": "Pri: pi ba rive pi wo",
+    "sortPriceDesc": "Pri: pi wo rive pi ba",
+    "resultsCount": "{{count}} pwodwi jwenn",
+    "searchFor": "Rezilta pou \"{{query}}\"",
+    "emptyTitle": "Okenn pwodwi pa jwenn",
+    "emptyDesc": "Eseye chanje rechèch ou a oswa chwazi yon lòt kategori.",
+    "clearFilters": "Efase filtè yo",
+    "loading": "Ap chaje pwodwi yo...",
+    "error": "Nou pa t ka chaje pwodwi yo. Tanpri eseye ankò.",
+    "previous": "Anvan",
+    "next": "Apre",
+    "pageOf": "Paj {{page}} sou {{total}}"
+  },
+  "product": {
+    "home": "Akèy",
+    "backToCatalog": "Retounen nan katalòg la",
+    "inStock": "Nan stòk ({{count}} disponib)",
+    "outOfStock": "Pa gen nan stòk",
+    "soldBy": "Vann pa",
+    "quantity": "Kantite",
+    "description": "Deskripsyon pwodwi a",
+    "addToCart": "Ajoute nan panye",
+    "cartComingSoon": "Panye a pral konekte nan pwochen etap la!",
+    "shippingPerk": "Livrezon rapid nan tout zòn yo",
+    "guaranteePerk": "Acha garanti — retou senp epi gratis",
+    "notFound": "Pwodwi sa a pa egziste oswa li retire.",
+    "loading": "Ap chaje detay pwodwi a...",
+    "noImage": "Pa gen imaj"
+  },
   "footer": {
     "rights": "© {{year}} HTEasy Marketplace. Tout dwa rezève.",
     "catalog": "Katalòg",
@@ -64,7 +100,6 @@
     "cart": "Panye"
   },
   "pages": {
-    "catalogTitle": "Katalòg Pwodwi yo",
     "cartTitle": "Panye Acha",
     "underConstruction": "Paj sa a nan konstriksyon pou MVP 1.0."
   }

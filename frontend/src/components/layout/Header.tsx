@@ -25,49 +25,36 @@ export function Header() {
 
   return (
     <header className="bg-brand-primary text-white shadow-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3">
-        <Link to="/" className="flex items-center gap-1.5 text-2xl font-black tracking-tight">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
+        <Link
+          to="/"
+          className="order-1 flex shrink-0 items-center gap-1.5 text-xl font-black tracking-tight sm:text-2xl"
+        >
           <span>HT</span>
-          <span className="rounded bg-brand-highlight px-1.5 py-0.5 text-sm font-extrabold text-brand-secondary">
+          <span className="rounded bg-brand-highlight px-1.5 py-0.5 text-xs font-extrabold text-brand-secondary sm:text-sm">
             Easy
           </span>
         </Link>
 
-        <form onSubmit={handleSearch} className="flex max-w-xl flex-1 overflow-hidden rounded-md bg-white">
-          <input
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t('header.searchPlaceholder')}
-            className="w-full px-4 py-2 text-sm text-gray-800 outline-none"
-          />
-          <button
-            type="submit"
-            aria-label={t('header.searchAria')}
-            className="cursor-pointer bg-brand-light px-4 text-brand-primary transition hover:bg-blue-100"
-          >
-            <Search size={18} />
-          </button>
-        </form>
-
-        <nav className="flex items-center gap-5 text-sm font-medium">
+        <nav className="order-2 flex items-center gap-3 text-sm font-medium sm:gap-5 md:order-3">
           <Link to="/catalog" className="transition hover:text-brand-highlight">
             {t('header.catalog')}
           </Link>
 
           {user ? (
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1.5 text-blue-100">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <span className="flex items-center gap-1 text-blue-100">
                 <User size={18} />
-                <span>{user.name.split(' ')[0]}</span>
+                <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
               </span>
               <button
                 type="button"
                 onClick={handleLogout}
+                aria-label={t('header.signOut')}
                 className="flex cursor-pointer items-center gap-1 transition hover:text-brand-highlight"
               >
                 <LogOut size={16} />
-                <span>{t('header.signOut')}</span>
+                <span className="hidden sm:inline">{t('header.signOut')}</span>
               </button>
             </div>
           ) : (
@@ -85,6 +72,26 @@ export function Header() {
             <ShoppingCart size={20} />
           </Link>
         </nav>
+
+        <form
+          onSubmit={handleSearch}
+          className="order-3 flex w-full overflow-hidden rounded-md bg-white md:order-2 md:max-w-xl md:flex-1"
+        >
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('header.searchPlaceholder')}
+            className="w-full px-3.5 py-2 text-sm text-gray-800 outline-none sm:px-4"
+          />
+          <button
+            type="submit"
+            aria-label={t('header.searchAria')}
+            className="cursor-pointer bg-brand-light px-4 text-brand-primary transition hover:bg-blue-100"
+          >
+            <Search size={18} />
+          </button>
+        </form>
       </div>
     </header>
   );
