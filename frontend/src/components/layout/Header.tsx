@@ -1,7 +1,15 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LogOut, Package, Search, ShoppingCart, User } from 'lucide-react';
+import {
+  LogOut,
+  Package,
+  Search,
+  Shield,
+  ShoppingCart,
+  Store,
+  User,
+} from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 
@@ -25,6 +33,9 @@ export function Header() {
     navigate('/');
   }
 
+  const canSell = user?.role === 'SELLER' || user?.role === 'ADMIN';
+  const isAdmin = user?.role === 'ADMIN';
+
   return (
     <header className="bg-brand-primary text-white shadow-md">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-3 px-4 py-3">
@@ -38,13 +49,35 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="order-2 flex items-center gap-3 text-sm font-medium sm:gap-5 md:order-3">
+        <nav className="order-2 flex items-center gap-3 text-sm font-medium sm:gap-4 md:order-3">
           <Link to="/catalog" className="transition hover:text-brand-highlight">
             {t('header.catalog')}
           </Link>
 
           {user ? (
             <div className="flex items-center gap-3">
+              {canSell && (
+                <Link
+                  to="/seller"
+                  title={t('header.seller')}
+                  className="flex items-center gap-1 transition hover:text-brand-highlight"
+                >
+                  <Store size={18} />
+                  <span className="hidden lg:inline">{t('header.seller')}</span>
+                </Link>
+              )}
+
+              {isAdmin && (
+                <Link
+                  to="/admin"
+                  title={t('header.admin')}
+                  className="flex items-center gap-1 transition hover:text-brand-highlight"
+                >
+                  <Shield size={18} />
+                  <span className="hidden lg:inline">{t('header.admin')}</span>
+                </Link>
+              )}
+
               <Link
                 to="/orders"
                 title={t('header.orders')}
@@ -53,10 +86,12 @@ export function Header() {
                 <Package size={18} />
                 <span className="hidden lg:inline">{t('header.orders')}</span>
               </Link>
-              <span className="flex items-center gap-1 text-blue-100">
+
+              <span className="hidden items-center gap-1 text-blue-100 sm:flex">
                 <User size={18} />
-                <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
+                <span>{user.name.split(' ')[0]}</span>
               </span>
+
               <button
                 type="button"
                 onClick={handleLogout}
@@ -64,11 +99,14 @@ export function Header() {
                 className="flex cursor-pointer items-center gap-1 transition hover:text-brand-highlight"
               >
                 <LogOut size={16} />
-                <span className="hidden sm:inline">{t('header.signOut')}</span>
+                <span className="hidden xl:inline">{t('header.signOut')}</span>
               </button>
             </div>
           ) : (
-            <Link to="/login" className="flex items-center gap-1.5 transition hover:text-brand-highlight">
+            <Link
+              to="/login"
+              className="flex items-center gap-1.5 transition hover:text-brand-highlight"
+            >
               <User size={18} />
               <span>{t('header.signIn')}</span>
             </Link>

@@ -10,6 +10,8 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { CartPage } from './pages/CartPage';
 import { OrdersPage } from './pages/OrdersPage';
+import { SellerDashboardPage } from './pages/SellerDashboardPage';
+import { AdminDashboardPage } from './pages/AdminDashboardPage';
 
 export function App() {
   return (
@@ -27,6 +29,8 @@ export function App() {
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/cart" element={<CartPage />} />
                 <Route path="/orders" element={<OrdersPage />} />
+                <Route path="/seller" element={<SellerDashboardPage />} />
+                <Route path="/admin" element={<AdminDashboardPage />} />
               </Routes>
             </main>
             <Footer />

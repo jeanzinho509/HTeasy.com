@@ -4,6 +4,8 @@
     "searchAria": "Chèche",
     "catalog": "Katalòg",
     "orders": "Kòmand yo",
+    "seller": "Vandè",
+    "admin": "Admin",
     "signIn": "Konekte",
     "signOut": "Dekonekte",
     "cartAria": "Panye"
@@ -141,6 +143,112 @@
       "SHIPPED": "Voye",
       "DELIVERED": "Livre",
       "CANCELLED": "Anile"
+    }
+  },
+  "seller": {
+    "title": "Espas Vandè",
+    "subtitle": "Jere pwodwi ou yo, stòk ou ak kòmand kliyan yo.",
+    "loading": "Ap chaje espas vandè a...",
+    "accessDeniedTitle": "Aksè rezève pou vandè yo",
+    "accessDeniedDesc": "Kont ou a dwe gen wòl Vandè oswa Administratè pou aksè paj sa a.",
+    "stats": {
+      "revenue": "Revni total",
+      "orders": "Kòmand resevwa",
+      "unitsSold": "Inite vann",
+      "products": "Pwodwi aktif",
+      "lowStock": "{{count}} ak stòk ba"
+    },
+    "tabs": {
+      "products": "Pwodwi mwen yo ({{count}})",
+      "orders": "Kòmand resevwa ({{count}})"
+    },
+    "newProduct": "Nouvo pwodwi",
+    "editProduct": "Modifye pwodwi a",
+    "form": {
+      "titleLabel": "Tit pwodwi a",
+      "titlePlaceholder": "Egzanp: Kas Bluetooth Pro",
+      "categoryLabel": "Kategori",
+      "priceLabel": "Pri (USD)",
+      "pricePlaceholder": "49.99",
+      "stockLabel": "Stòk",
+      "descriptionLabel": "Deskripsyon",
+      "descriptionPlaceholder": "Dekri karakteristik pwodwi a (omwen 10 karaktè)...",
+      "imagesLabel": "Lyen imaj yo (yon URL pa liy)",
+      "imagesPlaceholder": "https://egzanp.com/foto1.jpg",
+      "activeLabel": "Pwodwi aktif (vizib nan katalòg la)",
+      "saveCreate": "Pibliye pwodwi a",
+      "saveUpdate": "Anrejistre chanjman yo",
+      "saving": "Ap anrejistre...",
+      "cancel": "Anile"
+    },
+    "activeBadge": "Aktif",
+    "pausedBadge": "An poz",
+    "stockLabel": "Stòk: {{count}}",
+    "edit": "Modifye",
+    "pause": "Mete an poz",
+    "activate": "Aktive",
+    "delete": "Efase",
+    "confirmDelete": "Èske ou sèten ou vle efase pwodwi \"{{title}}\"?",
+    "emptyProducts": "Ou poko pibliye okenn pwodwi.",
+    "emptyOrders": "Ou poko resevwa okenn kòmand.",
+    "buyerLabel": "Achtè",
+    "statusLabel": "Estati kòmand la",
+    "sellerSubtotal": "Total ou",
+    "savedNotice": "Chanjman yo anrejistre avèk siksè!",
+    "errors": {
+      "INVALID_PRICE": "Antre yon pri USD ki valid (plis pase 0).",
+      "VALIDATION_ERROR": "Done yo pa valid. Verifye tit, deskripsyon, pri ak URL imaj yo.",
+      "ORDER_ALREADY_CANCELLED": "Kòmand sa a deja anile epi li pa ka chanje ankò.",
+      "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò."
+    }
+  },
+  "admin": {
+    "title": "Pano Administrasyon",
+    "subtitle": "Siveye itilizatè yo, kategori yo ak tout kòmand sou HTEasy.",
+    "loading": "Ap chaje pano administrasyon an...",
+    "accessDeniedTitle": "Aksè rezève pou administratè yo",
+    "accessDeniedDesc": "Se sèlman kont Administratè ki ka jere platfòm nan.",
+    "overview": {
+      "revenue": "Revni platfòm nan",
+      "orders": "Total kòmand",
+      "users": "Itilizatè ({{sellers}} vandè)",
+      "catalog": "Pwodwi / Kategori"
+    },
+    "tabs": {
+      "users": "Itilizatè yo ({{count}})",
+      "categories": "Kategori yo ({{count}})",
+      "orders": "Tout kòmand yo ({{count}})"
+    },
+    "users": {
+      "name": "Itilizatè",
+      "role": "Wòl",
+      "activity": "Aktivite",
+      "productsCount": "{{count}} pwodwi",
+      "ordersCount": "{{count}} kòmand",
+      "you": "Ou menm"
+    },
+    "roles": {
+      "BUYER": "Achtè",
+      "SELLER": "Vandè",
+      "ADMIN": "Admin"
+    },
+    "categories": {
+      "newTitle": "Ajoute yon nouvo kategori",
+      "namePlaceholder": "Egzanp: Bote ak Sante",
+      "createButton": "Kreye kategori",
+      "creating": "Ap kreye...",
+      "productsCount": "{{count}} pwodwi aktif",
+      "createdNotice": "Kategori a kreye avèk siksè!"
+    },
+    "orders": {
+      "empty": "Pa gen okenn kòmand ankò sou platfòm nan.",
+      "sellerLabel": "Vandè: {{name}}"
+    },
+    "errors": {
+      "CATEGORY_ALREADY_EXISTS": "Gen yon kategori ki deja egziste ak non sa a.",
+      "CANNOT_DEMOTE_SELF": "Ou pa ka retire wòl administratè sou pwòp kont ou.",
+      "ORDER_ALREADY_CANCELLED": "Kòmand sa a deja anile epi li pa ka chanje ankò.",
+      "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò."
     }
   },
   "footer": {

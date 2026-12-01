@@ -93,3 +93,76 @@ export interface Order {
   createdAt: string;
   items: OrderItem[];
 }
+
+export interface SellerStats {
+  totalProducts: number;
+  activeProducts: number;
+  lowStockProducts: number;
+  totalOrders: number;
+  unitsSold: number;
+  revenueCents: number;
+}
+
+export interface SellerOrder {
+  id: string;
+  status: OrderStatus;
+  totalCents: number;
+  sellerTotalCents: number;
+  shippingAddress: string;
+  createdAt: string;
+  buyer: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  items: OrderItem[];
+}
+
+export interface AdminOverview {
+  totalUsers: number;
+  totalSellers: number;
+  totalProducts: number;
+  totalCategories: number;
+  totalOrders: number;
+  totalRevenueCents: number;
+}
+
+export interface AdminUser {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  createdAt: string;
+  _count: {
+    products: number;
+    orders: number;
+  };
+}
+
+export interface AdminOrder {
+  id: string;
+  status: OrderStatus;
+  totalCents: number;
+  shippingAddress: string;
+  createdAt: string;
+  buyer: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  items: Array<{
+    id: string;
+    productId: string;
+    quantity: number;
+    unitPriceCents: number;
+    product: {
+      id: string;
+      title: string;
+      slug: string;
+      seller: {
+        id: string;
+        name: string;
+      };
+    };
+  }>;
+}
