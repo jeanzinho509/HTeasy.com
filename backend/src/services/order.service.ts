@@ -1,8 +1,14 @@
 import crypto from 'node:crypto';
-import type { PaymentProvider, Role } from '@prisma/client';
+import type { Address, PaymentProvider, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import { calculateOrderFinancials } from '../lib/pricing';
+
+interface CreateOrderInput {
+  addressId?: string;
+  shippingAddress?: string;
+  paymentProvider?: PaymentProvider;
+}
 
 const orderInclude = {
   items: {
@@ -22,16 +28,35 @@ const orderInclude = {
   },
   payment: true,
   shipment: true,
+  address: true,
 };
 
+function formatSavedAddress(address: Address): string {
+  const parts = [
+    `${address.label} (${address.recipientName})`,
+    address.street,
+    [address.city, address.state, address.postalCode].filter(Boolean).join(', '),
+    address.country,
+  ].filter(Boolean);
+
+  if (address.businessHours) {
+    parts.push(`Orè: ${address.businessHours}`);
+  }
+  if (address.notes) {
+    parts.push(`Nòt: ${address.notes}`);
+  }
+
+  return parts.join(' — ');
+}
+
 export const orderService = {
-  async createFromCart(
-    buyerId: string,
-    shippingAddress: string,
-    paymentProvider: PaymentProvider = 'STRIPE'
-  ) {
+  async createFromCart(buyerId: string, input: CreateOrderInput) {
     return prisma.$transaction(async (tx) => {
-      const [cart, previousOrderCount] = await Promise.all([
+      const [buyer, cart, previousOrderCount] = await Promise.all([
+        tx.user.findUnique({
+          where: { id: buyerId },
+          select: { preferredPaymentProvider: true },
+        }),
         tx.cart.findUnique({
           where: { userId: buyerId },
           include: {
@@ -52,6 +77,37 @@ export const orderService = {
           400
         );
       }
+
+      let resolvedAddressId: string | null = null;
+      let resolvedShippingAddress = input.shippingAddress?.trim() || '';
+
+      if (input.addressId) {
+        const saved = await tx.address.findFirst({
+          where: { id: input.addressId, userId: buyerId },
+        });
+        if (!saved) {
+          throw new AppError('ADDRESS_NOT_FOUND', 'Adrès livrezon an pa jwenn.', 404);
+        }
+        resolvedAddressId = saved.id;
+        resolvedShippingAddress = formatSavedAddress(saved);
+      } else if (!resolvedShippingAddress) {
+        const defaultAddress = await tx.address.findFirst({
+          where: { userId: buyerId },
+          orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+        });
+        if (!defaultAddress) {
+          throw new AppError(
+            'ADDRESS_REQUIRED',
+            'Tanpri chwazi oswa antre yon adrès livrezon.',
+            400
+          );
+        }
+        resolvedAddressId = defaultAddress.id;
+        resolvedShippingAddress = formatSavedAddress(defaultAddress);
+      }
+
+      const paymentProvider: PaymentProvider =
+        input.paymentProvider || buyer?.preferredPaymentProvider || 'STRIPE';
 
       let subtotalCents = 0;
 
@@ -97,12 +153,13 @@ export const orderService = {
       const order = await tx.order.create({
         data: {
           buyerId,
+          addressId: resolvedAddressId,
           subtotalCents: financials.subtotalCents,
           shippingCents: financials.shippingCents,
           platformFeeCents: financials.platformFeeCents,
           sellerPayoutCents: financials.sellerPayoutCents,
           totalCents: financials.totalCents,
-          shippingAddress: shippingAddress.trim(),
+          shippingAddress: resolvedShippingAddress,
           items: {
             create: cart.items.map((item) => ({
               productId: item.productId,

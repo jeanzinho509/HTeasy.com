@@ -16,6 +16,26 @@ interface LoginInput {
   password: string;
 }
 
+const publicUserSelect = {
+  id: true,
+  name: true,
+  preferredName: true,
+  username: true,
+  email: true,
+  phone: true,
+  avatarUrl: true,
+  taxAddress: true,
+  role: true,
+  preferredPaymentProvider: true,
+  locationPermission: true,
+  twoFactorEnabled: true,
+  emailVerified: true,
+  phoneVerified: true,
+  cookieAnalytics: true,
+  cookieMarketing: true,
+  createdAt: true,
+};
+
 function signToken(userId: string, role: Role): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
@@ -51,13 +71,7 @@ export const authService = {
         passwordHash,
         role,
       },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-      },
+      select: publicUserSelect,
     });
 
     const token = signToken(user.id, user.role);
@@ -79,6 +93,14 @@ export const authService = {
       );
     }
 
+    if (!user.isActive) {
+      throw new AppError(
+        'ACCOUNT_DISABLED',
+        'Kont sa a anile oswa dezaktive.',
+        403
+      );
+    }
+
     const isValidPassword = await bcrypt.compare(password, user.passwordHash);
     if (!isValidPassword) {
       throw new AppError(
@@ -94,8 +116,20 @@ export const authService = {
       user: {
         id: user.id,
         name: user.name,
+        preferredName: user.preferredName,
+        username: user.username,
         email: user.email,
+        phone: user.phone,
+        avatarUrl: user.avatarUrl,
+        taxAddress: user.taxAddress,
         role: user.role,
+        preferredPaymentProvider: user.preferredPaymentProvider,
+        locationPermission: user.locationPermission,
+        twoFactorEnabled: user.twoFactorEnabled,
+        emailVerified: user.emailVerified,
+        phoneVerified: user.phoneVerified,
+        cookieAnalytics: user.cookieAnalytics,
+        cookieMarketing: user.cookieMarketing,
         createdAt: user.createdAt,
       },
       token,
@@ -105,13 +139,7 @@ export const authService = {
   async getProfile(userId: string) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-      },
+      select: publicUserSelect,
     });
 
     if (!user) {

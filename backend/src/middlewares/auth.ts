@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import type { Role } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 
 export interface AuthPayload {
@@ -19,7 +20,11 @@ declare global {
   }
 }
 
-export function requireAuth(req: Request, _res: Response, next: NextFunction) {
+export async function requireAuth(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+) {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -39,9 +44,24 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
 
   try {
     const decoded = jwt.verify(token, secret) as AuthPayload;
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.sub },
+      select: { id: true, role: true, isActive: true },
+    });
+
+    if (!user || !user.isActive) {
+      return next(
+        new AppError(
+          'ACCOUNT_DISABLED',
+          'Kont sa a dezaktive oswa li pa egziste ankò.',
+          401
+        )
+      );
+    }
+
     req.user = {
-      id: decoded.sub,
-      role: decoded.role,
+      id: user.id,
+      role: user.role,
     };
     return next();
   } catch {

@@ -13,6 +13,12 @@ enum Role {
   ADMIN
 }
 
+enum AddressType {
+  HOME
+  WORK
+  OTHER
+}
+
 enum OrderStatus {
   PENDING
   PAID
@@ -43,18 +49,63 @@ enum ShipmentStatus {
 }
 
 model User {
-  id           String    @id @default(uuid())
-  name         String
-  email        String    @unique
-  passwordHash String    @map("password_hash")
-  role         Role      @default(BUYER)
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @updatedAt @map("updated_at")
-  products     Product[]
-  cart         Cart?
-  orders       Order[]
+  id                       String           @id @default(uuid())
+  name                     String
+  preferredName            String?          @map("preferred_name")
+  username                 String?          @unique
+  email                    String           @unique
+  phone                    String?
+  avatarUrl                String?          @map("avatar_url")
+  taxAddress               String?          @map("tax_address")
+  passwordHash             String           @map("password_hash")
+  role                     Role             @default(BUYER)
+  preferredPaymentProvider PaymentProvider? @map("preferred_payment_provider")
+
+  // Segurança
+  locationPermission Boolean @default(false) @map("location_permission")
+  twoFactorEnabled   Boolean @default(false) @map("two_factor_enabled")
+  emailVerified      Boolean @default(false) @map("email_verified")
+  phoneVerified      Boolean @default(false) @map("phone_verified")
+
+  // Privacidade e status da conta
+  cookieAnalytics Boolean   @default(true) @map("cookie_analytics")
+  cookieMarketing Boolean   @default(false) @map("cookie_marketing")
+  isActive        Boolean   @default(true) @map("is_active")
+  deletedAt       DateTime? @map("deleted_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  products  Product[]
+  cart      Cart?
+  orders    Order[]
+  addresses Address[]
 
   @@map("users")
+}
+
+model Address {
+  id            String      @id @default(uuid())
+  userId        String      @map("user_id")
+  label         String
+  recipientName String      @map("recipient_name")
+  phone         String?
+  street        String
+  city          String
+  state         String?
+  postalCode    String?     @map("postal_code")
+  country       String      @default("Haiti")
+  type          AddressType @default(HOME)
+  businessHours String?     @map("business_hours")
+  notes         String?
+  isDefault     Boolean     @default(false) @map("is_default")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orders Order[]
+
+  @@map("addresses")
 }
 
 model Category {
@@ -129,6 +180,7 @@ model CartItem {
 model Order {
   id                String      @id @default(uuid())
   buyerId           String      @map("buyer_id")
+  addressId         String?     @map("address_id")
   status            OrderStatus @default(PENDING)
   subtotalCents     Int         @default(0) @map("subtotal_cents")
   shippingCents     Int         @default(0) @map("shipping_cents")
@@ -140,6 +192,7 @@ model Order {
   updatedAt         DateTime    @updatedAt @map("updated_at")
 
   buyer    User        @relation(fields: [buyerId], references: [id])
+  address  Address?    @relation(fields: [addressId], references: [id], onDelete: SetNull)
   items    OrderItem[]
   payment  Payment?
   shipment Shipment?

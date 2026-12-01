@@ -3,25 +3,21 @@ import { z } from 'zod';
 import { orderService } from '../services/order.service';
 
 const createOrderSchema = z.object({
+  addressId: z.string().uuid('Adrès la pa valid.').optional(),
   shippingAddress: z
     .string()
     .trim()
     .min(5, 'Antre yon adrès livrezon ki valid (omwen 5 karaktè).')
-    .max(300, 'Adrès livrezon an twò long.'),
-  paymentProvider: z.enum(['STRIPE', 'PAYPAL', 'CASHAPP']).default('STRIPE'),
+    .max(300, 'Adrès livrezon an twò long.')
+    .optional(),
+  paymentProvider: z.enum(['STRIPE', 'PAYPAL', 'CASHAPP']).optional(),
 });
 
 export const orderController = {
   async create(req: Request, res: Response, next: NextFunction) {
     try {
-      const { shippingAddress, paymentProvider } = createOrderSchema.parse(
-        req.body
-      );
-      const order = await orderService.createFromCart(
-        req.user!.id,
-        shippingAddress,
-        paymentProvider
-      );
+      const data = createOrderSchema.parse(req.body);
+      const order = await orderService.createFromCart(req.user!.id, data);
       return res.status(201).json({ order });
     } catch (err) {
       return next(err);
