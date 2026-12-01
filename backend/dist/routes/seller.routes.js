@@ -1,0 +1,13 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.sellerRoutes = void 0;
+const express_1 = require("express");
+const seller_controller_1 = require("../controllers/seller.controller");
+const auth_1 = require("../middlewares/auth");
+exports.sellerRoutes = (0, express_1.Router)();
+exports.sellerRoutes.use(auth_1.requireAuth, (0, auth_1.requireRole)('SELLER', 'ADMIN'));
+exports.sellerRoutes.get('/stats', seller_controller_1.sellerController.stats);
+exports.sellerRoutes.get('/products', seller_controller_1.sellerController.listProducts);
+exports.sellerRoutes.get('/orders', seller_controller_1.sellerController.listOrders);
+exports.sellerRoutes.patch('/orders/:id/status', seller_controller_1.sellerController.updateOrderStatus);
+exports.sellerRoutes.patch('/orders/:id/shipment', seller_controller_1.sellerController.updateShipment);

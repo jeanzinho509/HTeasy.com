@@ -1,0 +1,13 @@
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.cartRoutes = void 0;
+const express_1 = require("express");
+const cart_controller_1 = require("../controllers/cart.controller");
+const auth_1 = require("../middlewares/auth");
+exports.cartRoutes = (0, express_1.Router)();
+exports.cartRoutes.use(auth_1.requireAuth);
+exports.cartRoutes.get('/', cart_controller_1.cartController.show);
+exports.cartRoutes.post('/items', cart_controller_1.cartController.addItem);
+exports.cartRoutes.patch('/items/:itemId', cart_controller_1.cartController.updateItem);
+exports.cartRoutes.delete('/items/:itemId', cart_controller_1.cartController.removeItem);
+exports.cartRoutes.delete('/', cart_controller_1.cartController.clear);

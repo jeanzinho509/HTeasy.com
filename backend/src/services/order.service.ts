@@ -51,147 +51,162 @@ function formatSavedAddress(address: Address): string {
 
 export const orderService = {
   async createFromCart(buyerId: string, input: CreateOrderInput) {
-    return prisma.$transaction(async (tx) => {
-      const [buyer, cart, previousOrderCount] = await Promise.all([
-        tx.user.findUnique({
-          where: { id: buyerId },
-          select: { preferredPaymentProvider: true },
-        }),
-        tx.cart.findUnique({
-          where: { userId: buyerId },
-          include: {
-            items: {
-              include: { product: true },
-            },
-          },
-        }),
-        tx.order.count({
-          where: { buyerId, status: { not: 'CANCELLED' } },
-        }),
-      ]);
+    // Leituras prévias fora da transação para reduzir tempo de lock no Neon
+    const [buyer, savedAddress] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: buyerId },
+        select: { preferredPaymentProvider: true },
+      }),
+      input.addressId
+        ? prisma.address.findFirst({
+            where: { id: input.addressId, userId: buyerId },
+          })
+        : !input.shippingAddress?.trim()
+          ? prisma.address.findFirst({
+              where: { userId: buyerId },
+              orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+            })
+          : Promise.resolve(null),
+    ]);
 
-      if (!cart || cart.items.length === 0) {
+    let resolvedAddressId: string | null = null;
+    let resolvedShippingAddress = input.shippingAddress?.trim() || '';
+
+    if (input.addressId) {
+      if (!savedAddress) {
+        throw new AppError('ADDRESS_NOT_FOUND', 'Adrès livrezon an pa jwenn.', 404);
+      }
+      resolvedAddressId = savedAddress.id;
+      resolvedShippingAddress = formatSavedAddress(savedAddress);
+    } else if (!resolvedShippingAddress) {
+      if (!savedAddress) {
         throw new AppError(
-          'EMPTY_CART',
-          'Panye ou an vid. Ajoute pwodwi anvan ou pase kòmand.',
+          'ADDRESS_REQUIRED',
+          'Tanpri chwazi oswa antre yon adrès livrezon.',
           400
         );
       }
+      resolvedAddressId = savedAddress.id;
+      resolvedShippingAddress = formatSavedAddress(savedAddress);
+    }
 
-      let resolvedAddressId: string | null = null;
-      let resolvedShippingAddress = input.shippingAddress?.trim() || '';
+    const paymentProvider: PaymentProvider =
+      input.paymentProvider || buyer?.preferredPaymentProvider || 'STRIPE';
 
-      if (input.addressId) {
-        const saved = await tx.address.findFirst({
-          where: { id: input.addressId, userId: buyerId },
-        });
-        if (!saved) {
-          throw new AppError('ADDRESS_NOT_FOUND', 'Adrès livrezon an pa jwenn.', 404);
-        }
-        resolvedAddressId = saved.id;
-        resolvedShippingAddress = formatSavedAddress(saved);
-      } else if (!resolvedShippingAddress) {
-        const defaultAddress = await tx.address.findFirst({
-          where: { userId: buyerId },
-          orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
-        });
-        if (!defaultAddress) {
+    const createdOrderId = await prisma.$transaction(
+      async (tx) => {
+        const [cart, previousOrderCount] = await Promise.all([
+          tx.cart.findUnique({
+            where: { userId: buyerId },
+            include: {
+              items: {
+                include: { product: true },
+              },
+            },
+          }),
+          tx.order.count({
+            where: { buyerId, status: { not: 'CANCELLED' } },
+          }),
+        ]);
+
+        if (!cart || cart.items.length === 0) {
           throw new AppError(
-            'ADDRESS_REQUIRED',
-            'Tanpri chwazi oswa antre yon adrès livrezon.',
-            400
-          );
-        }
-        resolvedAddressId = defaultAddress.id;
-        resolvedShippingAddress = formatSavedAddress(defaultAddress);
-      }
-
-      const paymentProvider: PaymentProvider =
-        input.paymentProvider || buyer?.preferredPaymentProvider || 'STRIPE';
-
-      let subtotalCents = 0;
-
-      for (const item of cart.items) {
-        if (!item.product.active) {
-          throw new AppError(
-            'PRODUCT_UNAVAILABLE',
-            `Pwodwi "${item.product.title}" pa disponib ankò.`,
+            'EMPTY_CART',
+            'Panye ou an vid. Ajoute pwodwi anvan ou pase kòmand.',
             400
           );
         }
 
-        const updated = await tx.product.updateMany({
-          where: {
-            id: item.productId,
-            active: true,
-            stock: { gte: item.quantity },
-          },
+        let subtotalCents = 0;
+
+        for (const item of cart.items) {
+          if (!item.product.active) {
+            throw new AppError(
+              'PRODUCT_UNAVAILABLE',
+              `Pwodwi "${item.product.title}" pa disponib ankò.`,
+              400
+            );
+          }
+
+          const updated = await tx.product.updateMany({
+            where: {
+              id: item.productId,
+              active: true,
+              stock: { gte: item.quantity },
+            },
+            data: {
+              stock: { decrement: item.quantity },
+            },
+          });
+
+          if (updated.count === 0) {
+            throw new AppError(
+              'INSUFFICIENT_STOCK',
+              `Pa gen ase stòk pou "${item.product.title}".`,
+              400
+            );
+          }
+
+          subtotalCents += item.product.priceCents * item.quantity;
+        }
+
+        const financials = calculateOrderFinancials(
+          subtotalCents,
+          previousOrderCount === 0
+        );
+
+        const mode = process.env.PAYMENT_MODE || 'sandbox';
+        const externalId = `sim_${paymentProvider.toLowerCase()}_${crypto.randomBytes(6).toString('hex')}`;
+
+        const order = await tx.order.create({
           data: {
-            stock: { decrement: item.quantity },
+            buyerId,
+            addressId: resolvedAddressId,
+            subtotalCents: financials.subtotalCents,
+            shippingCents: financials.shippingCents,
+            platformFeeCents: financials.platformFeeCents,
+            sellerPayoutCents: financials.sellerPayoutCents,
+            totalCents: financials.totalCents,
+            shippingAddress: resolvedShippingAddress,
+            items: {
+              create: cart.items.map((item) => ({
+                productId: item.productId,
+                quantity: item.quantity,
+                unitPriceCents: item.product.priceCents,
+              })),
+            },
+            payment: {
+              create: {
+                provider: paymentProvider,
+                mode,
+                status: 'PENDING',
+                amountCents: financials.totalCents,
+                platformFeeCents: financials.platformFeeCents,
+                sellerPayoutCents: financials.sellerPayoutCents,
+                externalId,
+              },
+            },
+            shipment: {
+              create: {
+                status: 'PREPARING',
+              },
+            },
           },
+          select: { id: true },
         });
 
-        if (updated.count === 0) {
-          throw new AppError(
-            'INSUFFICIENT_STOCK',
-            `Pa gen ase stòk pou "${item.product.title}".`,
-            400
-          );
-        }
+        await tx.cartItem.deleteMany({
+          where: { cartId: cart.id },
+        });
 
-        subtotalCents += item.product.priceCents * item.quantity;
-      }
+        return order.id;
+      },
+      { maxWait: 10000, timeout: 20000 }
+    );
 
-      const financials = calculateOrderFinancials(
-        subtotalCents,
-        previousOrderCount === 0
-      );
-
-      const mode = process.env.PAYMENT_MODE || 'sandbox';
-      const externalId = `sim_${paymentProvider.toLowerCase()}_${crypto.randomBytes(6).toString('hex')}`;
-
-      const order = await tx.order.create({
-        data: {
-          buyerId,
-          addressId: resolvedAddressId,
-          subtotalCents: financials.subtotalCents,
-          shippingCents: financials.shippingCents,
-          platformFeeCents: financials.platformFeeCents,
-          sellerPayoutCents: financials.sellerPayoutCents,
-          totalCents: financials.totalCents,
-          shippingAddress: resolvedShippingAddress,
-          items: {
-            create: cart.items.map((item) => ({
-              productId: item.productId,
-              quantity: item.quantity,
-              unitPriceCents: item.product.priceCents,
-            })),
-          },
-          payment: {
-            create: {
-              provider: paymentProvider,
-              mode,
-              status: 'PENDING',
-              amountCents: financials.totalCents,
-              platformFeeCents: financials.platformFeeCents,
-              sellerPayoutCents: financials.sellerPayoutCents,
-              externalId,
-            },
-          },
-          shipment: {
-            create: {
-              status: 'PREPARING',
-            },
-          },
-        },
-        include: orderInclude,
-      });
-
-      await tx.cartItem.deleteMany({
-        where: { cartId: cart.id },
-      });
-
-      return order;
+    return prisma.order.findUniqueOrThrow({
+      where: { id: createdOrderId },
+      include: orderInclude,
     });
   },
 

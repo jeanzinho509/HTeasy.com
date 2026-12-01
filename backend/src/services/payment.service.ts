@@ -123,7 +123,7 @@ export const paymentService = {
       ]);
 
       return { order: updatedOrder, payment: updatedPayment };
-    });
+    }, { maxWait: 10000, timeout: 20000 });
   },
 
   async simulateAction(
