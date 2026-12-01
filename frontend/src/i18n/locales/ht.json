@@ -3,6 +3,7 @@
     "searchPlaceholder": "Chèche pwodwi, mak ak plis ankò...",
     "searchAria": "Chèche",
     "catalog": "Katalòg",
+    "orders": "Kòmand yo",
     "signIn": "Konekte",
     "signOut": "Dekonekte",
     "cartAria": "Panye"
@@ -86,21 +87,66 @@
     "quantity": "Kantite",
     "description": "Deskripsyon pwodwi a",
     "addToCart": "Ajoute nan panye",
-    "cartComingSoon": "Panye a pral konekte nan pwochen etap la!",
+    "addingToCart": "Ap ajoute...",
+    "addedToCart": "Pwodwi a ajoute nan panye ou!",
+    "viewCart": "Wè panye a",
     "shippingPerk": "Livrezon rapid nan tout zòn yo",
     "guaranteePerk": "Acha garanti — retou senp epi gratis",
     "notFound": "Pwodwi sa a pa egziste oswa li retire.",
     "loading": "Ap chaje detay pwodwi a...",
     "noImage": "Pa gen imaj"
   },
+  "cart": {
+    "title": "Panye Acha",
+    "loading": "Ap chaje panye ou...",
+    "loginRequiredTitle": "Konekte pou wè panye ou",
+    "loginRequiredDesc": "Ou bezwen konekte sou kont ou pou ajoute pwodwi epi pase kòmand.",
+    "emptyTitle": "Panye ou an vid",
+    "emptyDesc": "Dekouvri katalòg nou an pou ajoute premye pwodwi ou yo.",
+    "browseCatalog": "Ale nan katalòg la",
+    "remove": "Retire",
+    "clearCart": "Vide panye a",
+    "summaryTitle": "Rezime kòmand la",
+    "itemsLabel": "Atik ({{count}})",
+    "shippingLabel": "Livrezon",
+    "shippingFree": "Gratis",
+    "totalLabel": "Total",
+    "addressLabel": "Adrès livrezon",
+    "addressPlaceholder": "Egzanp: 12 Rue Capois, Port-au-Prince, Haiti",
+    "placeOrder": "Konfime kòmand la",
+    "placingOrder": "Ap anrejistre kòmand la...",
+    "errors": {
+      "INSUFFICIENT_STOCK": "Pa gen ase stòk pou kantite ou mande a.",
+      "PRODUCT_UNAVAILABLE": "Youn nan pwodwi yo pa disponib ankò.",
+      "EMPTY_CART": "Panye ou an vid.",
+      "VALIDATION_ERROR": "Tanpri antre yon adrès livrezon ki valid (omwen 5 karaktè).",
+      "GENERIC": "Nou pa t ka trete demann lan. Tanpri eseye ankò."
+    }
+  },
+  "orders": {
+    "title": "Kòmand mwen yo",
+    "loading": "Ap chaje kòmand ou yo...",
+    "loginRequiredTitle": "Konekte pou wè kòmand ou yo",
+    "loginRequiredDesc": "Konekte sou kont ou pou swiv tout acha ou fè sou HTEasy.",
+    "emptyTitle": "Ou poko pase okenn kòmand",
+    "emptyDesc": "Lè ou fin achte, tout kòmand ou yo ap parèt isit la.",
+    "orderCreated": "Kòmand ou an anrejistre avèk siksè!",
+    "orderNumber": "Kòmand #{{id}}",
+    "shippingTo": "Adrès livrezon",
+    "quantityShort": "Kt: {{count}}",
+    "total": "Total",
+    "status": {
+      "PENDING": "An atant",
+      "PAID": "Peye",
+      "SHIPPED": "Voye",
+      "DELIVERED": "Livre",
+      "CANCELLED": "Anile"
+    }
+  },
   "footer": {
     "rights": "© {{year}} HTEasy Marketplace. Tout dwa rezève.",
     "catalog": "Katalòg",
     "myAccount": "Kont mwen",
     "cart": "Panye"
-  },
-  "pages": {
-    "cartTitle": "Panye Acha",
-    "underConstruction": "Paj sa a nan konstriksyon pou MVP 1.0."
   }
 }

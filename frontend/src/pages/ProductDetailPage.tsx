@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import axios from 'axios';
 import {
   ArrowLeft,
+  CheckCircle2,
   Minus,
   Package,
   Plus,
@@ -14,16 +16,23 @@ import {
 import { api } from '../lib/api';
 import type { Product } from '../types';
 import { formatPrice } from '../lib/formatPrice';
+import { useAuth } from '../contexts/AuthContext';
+import { useCart } from '../contexts/CartContext';
 
 export function ProductDetailPage() {
   const { t } = useTranslation();
   const { slug } = useParams<{ slug: string }>();
+  const { user } = useAuth();
+  const { addItem } = useCart();
+  const navigate = useNavigate();
 
   const [product, setProduct] = useState<Product | null>(null);
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [cartNotice, setCartNotice] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [addedSuccess, setAddedSuccess] = useState(false);
+  const [cartError, setCartError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!slug) return;
@@ -31,7 +40,8 @@ export function ProductDetailPage() {
     setLoading(true);
     setSelectedImage(0);
     setQuantity(1);
-    setCartNotice(false);
+    setAddedSuccess(false);
+    setCartError(null);
 
     api
       .get<{ product: Product }>(`/products/${slug}`)
@@ -49,6 +59,35 @@ export function ProductDetailPage() {
       cancelled = true;
     };
   }, [slug]);
+
+  async function handleAddToCart() {
+    if (!product) return;
+
+    if (!user) {
+      navigate('/login');
+      return;
+    }
+
+    setAdding(true);
+    setCartError(null);
+    setAddedSuccess(false);
+
+    try {
+      await addItem(product.id, quantity);
+      setAddedSuccess(true);
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const code = err.response?.data?.code as string | undefined;
+        setCartError(
+          code ? t(`cart.errors.${code}`, t('cart.errors.GENERIC')) : t('cart.errors.GENERIC')
+        );
+      } else {
+        setCartError(t('cart.errors.GENERIC'));
+      }
+    } finally {
+      setAdding(false);
+    }
+  }
 
   if (loading) {
     return (
@@ -200,17 +239,32 @@ export function ProductDetailPage() {
               <div className="mt-6">
                 <button
                   type="button"
-                  disabled={product.stock === 0}
-                  onClick={() => setCartNotice(true)}
+                  disabled={product.stock === 0 || adding}
+                  onClick={handleAddToCart}
                   className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-primary px-6 py-3 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50 sm:text-base"
                 >
                   <ShoppingCart size={20} />
-                  {t('product.addToCart')}
+                  {adding ? t('product.addingToCart') : t('product.addToCart')}
                 </button>
 
-                {cartNotice && (
-                  <p className="mt-2.5 rounded-md bg-brand-light p-3 text-center text-xs font-medium text-brand-secondary sm:text-sm">
-                    {t('product.cartComingSoon')}
+                {addedSuccess && (
+                  <div className="mt-3 flex items-center justify-between gap-2 rounded-md bg-green-50 p-3 text-xs font-medium text-green-800 sm:text-sm">
+                    <span className="flex items-center gap-1.5">
+                      <CheckCircle2 size={16} className="shrink-0" />
+                      {t('product.addedToCart')}
+                    </span>
+                    <Link
+                      to="/cart"
+                      className="shrink-0 font-bold text-brand-primary underline"
+                    >
+                      {t('product.viewCart')}
+                    </Link>
+                  </div>
+                )}
+
+                {cartError && (
+                  <p className="mt-3 rounded-md bg-red-50 p-3 text-xs font-medium text-red-700 sm:text-sm">
+                    {cartError}
                   </p>
                 )}
               </div>

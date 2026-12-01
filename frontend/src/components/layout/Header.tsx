@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { LogOut, Search, ShoppingCart, User } from 'lucide-react';
+import { LogOut, Package, Search, ShoppingCart, User } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
+import { useCart } from '../../contexts/CartContext';
 
 export function Header() {
   const { t } = useTranslation();
   const { user, logout } = useAuth();
+  const { cart } = useCart();
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
@@ -42,7 +44,15 @@ export function Header() {
           </Link>
 
           {user ? (
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-3">
+              <Link
+                to="/orders"
+                title={t('header.orders')}
+                className="flex items-center gap-1 transition hover:text-brand-highlight"
+              >
+                <Package size={18} />
+                <span className="hidden lg:inline">{t('header.orders')}</span>
+              </Link>
               <span className="flex items-center gap-1 text-blue-100">
                 <User size={18} />
                 <span className="hidden sm:inline">{user.name.split(' ')[0]}</span>
@@ -67,9 +77,14 @@ export function Header() {
           <Link
             to="/cart"
             aria-label={t('header.cartAria')}
-            className="flex items-center transition hover:text-brand-highlight"
+            className="relative flex items-center transition hover:text-brand-highlight"
           >
             <ShoppingCart size={20} />
+            {cart.itemCount > 0 && (
+              <span className="absolute -right-2.5 -top-2 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand-highlight px-1 text-[11px] font-extrabold text-brand-secondary">
+                {cart.itemCount}
+              </span>
+            )}
           </Link>
         </nav>
 

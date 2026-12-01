@@ -1,5 +1,12 @@
 export type Role = 'BUYER' | 'SELLER' | 'ADMIN';
 
+export type OrderStatus =
+  | 'PENDING'
+  | 'PAID'
+  | 'SHIPPED'
+  | 'DELIVERED'
+  | 'CANCELLED';
+
 export interface User {
   id: string;
   name: string;
@@ -42,4 +49,47 @@ export interface Product {
     name: string;
   };
   images: ProductImage[];
+}
+
+export interface CartItem {
+  id: string;
+  productId: string;
+  quantity: number;
+  product: {
+    id: string;
+    title: string;
+    slug: string;
+    priceCents: number;
+    stock: number;
+    active: boolean;
+    images: ProductImage[];
+  };
+}
+
+export interface Cart {
+  items: CartItem[];
+  itemCount: number;
+  subtotalCents: number;
+}
+
+export interface OrderItem {
+  id: string;
+  productId: string;
+  quantity: number;
+  unitPriceCents: number;
+  product: {
+    id: string;
+    title: string;
+    slug: string;
+    images: ProductImage[];
+  };
+}
+
+export interface Order {
+  id: string;
+  status: OrderStatus;
+  totalCents: number;
+  shippingAddress: string;
+  createdAt: string;
+  items: OrderItem[];
 }

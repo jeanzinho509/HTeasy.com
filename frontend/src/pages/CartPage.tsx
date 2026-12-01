@@ -1,0 +1,273 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import axios from 'axios';
+import { Minus, Package, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import { api } from '../lib/api';
+import { formatPrice } from '../lib/formatPrice';
+import { useAuth } from '../contexts/AuthContext';
+import { useCart } from '../contexts/CartContext';
+
+export function CartPage() {
+  const { t } = useTranslation();
+  const { user, isLoading: authLoading } = useAuth();
+  const { cart, isLoading, updateItem, removeItem, clearCart, refreshCart } = useCart();
+  const navigate = useNavigate();
+
+  const [shippingAddress, setShippingAddress] = useState('');
+  const [busyItemId, setBusyItemId] = useState<string | null>(null);
+  const [submittingOrder, setSubmittingOrder] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function extractError(err: unknown): string {
+    if (axios.isAxiosError(err)) {
+      const code = err.response?.data?.code as string | undefined;
+      return code
+        ? t(`cart.errors.${code}`, t('cart.errors.GENERIC'))
+        : t('cart.errors.GENERIC');
+    }
+    return t('cart.errors.GENERIC');
+  }
+
+  async function handleQuantityChange(itemId: string, nextQty: number) {
+    setError(null);
+    setBusyItemId(itemId);
+    try {
+      await updateItem(itemId, nextQty);
+    } catch (err) {
+      setError(extractError(err));
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  async function handleRemove(itemId: string) {
+    setError(null);
+    setBusyItemId(itemId);
+    try {
+      await removeItem(itemId);
+    } catch (err) {
+      setError(extractError(err));
+    } finally {
+      setBusyItemId(null);
+    }
+  }
+
+  async function handleCheckout(e: FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setSubmittingOrder(true);
+
+    try {
+      await api.post('/orders', { shippingAddress: shippingAddress.trim() });
+      await refreshCart();
+      navigate('/orders?created=1');
+    } catch (err) {
+      setError(extractError(err));
+    } finally {
+      setSubmittingOrder(false);
+    }
+  }
+
+  if (authLoading || isLoading) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-16 text-center text-gray-500">
+        {t('cart.loading')}
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <div className="rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
+          <ShoppingCart size={40} className="mx-auto text-brand-primary" />
+          <h1 className="mt-4 text-xl font-bold text-gray-900">
+            {t('cart.loginRequiredTitle')}
+          </h1>
+          <p className="mt-2 text-sm text-gray-500">{t('cart.loginRequiredDesc')}</p>
+          <Link
+            to="/login"
+            className="mt-6 inline-block rounded-lg bg-brand-primary px-6 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary"
+          >
+            {t('header.signIn')}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (cart.items.length === 0) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center">
+        <div className="rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
+          <ShoppingCart size={40} className="mx-auto text-gray-400" />
+          <h1 className="mt-4 text-xl font-bold text-gray-900">{t('cart.emptyTitle')}</h1>
+          <p className="mt-2 text-sm text-gray-500">{t('cart.emptyDesc')}</p>
+          <Link
+            to="/catalog"
+            className="mt-6 inline-block rounded-lg bg-brand-primary px-6 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary"
+          >
+            {t('cart.browseCatalog')}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8">
+      <div className="mb-6 flex items-center justify-between">
+        <h1 className="text-2xl font-bold text-gray-900">{t('cart.title')}</h1>
+        <button
+          type="button"
+          onClick={() => clearCart().catch((err) => setError(extractError(err)))}
+          className="cursor-pointer text-sm font-medium text-red-600 hover:underline"
+        >
+          {t('cart.clearCart')}
+        </button>
+      </div>
+
+      {error && (
+        <div className="mb-5 rounded-lg bg-red-50 p-4 text-sm font-medium text-red-700">
+          {error}
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Lista de itens */}
+        <div className="space-y-4 lg:col-span-8">
+          {cart.items.map((item) => {
+            const cover = item.product.images[0]?.url;
+            const isBusy = busyItemId === item.id;
+
+            return (
+              <div
+                key={item.id}
+                className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center"
+              >
+                <Link
+                  to={`/product/${item.product.slug}`}
+                  className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-gray-50 p-2"
+                >
+                  {cover ? (
+                    <img
+                      src={cover}
+                      alt={item.product.title}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  ) : (
+                    <Package size={28} className="text-gray-400" />
+                  )}
+                </Link>
+
+                <div className="min-w-0 flex-1">
+                  <Link
+                    to={`/product/${item.product.slug}`}
+                    className="line-clamp-2 font-semibold text-gray-900 hover:text-brand-primary"
+                  >
+                    {item.product.title}
+                  </Link>
+                  <p className="mt-1 text-sm text-gray-500">
+                    {formatPrice(item.product.priceCents)}
+                  </p>
+
+                  <div className="mt-3 flex flex-wrap items-center gap-4">
+                    <div className="inline-flex items-center rounded-md border border-gray-300">
+                      <button
+                        type="button"
+                        disabled={isBusy || item.quantity <= 1}
+                        onClick={() => handleQuantityChange(item.id, item.quantity - 1)}
+                        className="cursor-pointer px-2.5 py-1 text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Minus size={14} />
+                      </button>
+                      <span className="min-w-9 text-center text-sm font-semibold text-gray-900">
+                        {item.quantity}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={isBusy || item.quantity >= item.product.stock}
+                        onClick={() => handleQuantityChange(item.id, item.quantity + 1)}
+                        className="cursor-pointer px-2.5 py-1 text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <Plus size={14} />
+                      </button>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleRemove(item.id)}
+                      className="inline-flex cursor-pointer items-center gap-1 text-xs font-medium text-red-600 hover:underline disabled:opacity-50"
+                    >
+                      <Trash2 size={14} />
+                      {t('cart.remove')}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="text-left sm:text-right">
+                  <p className="text-lg font-bold text-gray-900">
+                    {formatPrice(item.product.priceCents * item.quantity)}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Resumo e Checkout */}
+        <form
+          onSubmit={handleCheckout}
+          className="h-fit rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-4"
+        >
+          <h2 className="text-lg font-bold text-gray-900">{t('cart.summaryTitle')}</h2>
+
+          <div className="mt-4 space-y-2.5 border-b border-gray-100 pb-4 text-sm">
+            <div className="flex justify-between text-gray-600">
+              <span>{t('cart.itemsLabel', { count: cart.itemCount })}</span>
+              <span>{formatPrice(cart.subtotalCents)}</span>
+            </div>
+            <div className="flex justify-between text-gray-600">
+              <span>{t('cart.shippingLabel')}</span>
+              <span className="font-medium text-green-600">{t('cart.shippingFree')}</span>
+            </div>
+          </div>
+
+          <div className="mt-4 flex justify-between text-lg font-extrabold text-gray-900">
+            <span>{t('cart.totalLabel')}</span>
+            <span>{formatPrice(cart.subtotalCents)}</span>
+          </div>
+
+          <div className="mt-5">
+            <label
+              htmlFor="shippingAddress"
+              className="block text-sm font-medium text-gray-700"
+            >
+              {t('cart.addressLabel')}
+            </label>
+            <textarea
+              id="shippingAddress"
+              required
+              minLength={5}
+              rows={3}
+              value={shippingAddress}
+              onChange={(e) => setShippingAddress(e.target.value)}
+              placeholder={t('cart.addressPlaceholder')}
+              className="mt-1.5 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={submittingOrder}
+            className="mt-5 w-full cursor-pointer rounded-lg bg-brand-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submittingOrder ? t('cart.placingOrder') : t('cart.placeOrder')}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
