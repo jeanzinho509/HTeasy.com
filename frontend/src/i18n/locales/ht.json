@@ -4,11 +4,12 @@
     "searchAria": "Chèche",
     "catalog": "Katalòg",
     "signIn": "Konekte",
+    "signOut": "Dekonekte",
     "cartAria": "Panye"
   },
   "home": {
     "heroTitle": "LIVREZON GRATIS",
-    "heroSubtitle": "Sou premye acha ou sou HTeasy Marketplace.",
+    "heroSubtitle": "Sou premye acha ou sou HTEasy Marketplace.",
     "exploreOffers": "Dekouvri òf yo",
     "highlights": {
       "shippingTitle": "Livrezon gratis",
@@ -28,15 +29,42 @@
       "sports": "Espò"
     }
   },
+  "auth": {
+    "loginTitle": "Konekte sou kont ou",
+    "loginSubtitle": "Antre imèl ak modpas ou pou kontinye sou HTEasy.",
+    "registerTitle": "Kreye yon kont",
+    "registerSubtitle": "Enskri gratis pou achte oswa vann sou HTEasy.",
+    "nameLabel": "Non konplè",
+    "namePlaceholder": "Egzanp: Jean Pierre",
+    "emailLabel": "Imèl",
+    "emailPlaceholder": "non@egzanp.com",
+    "passwordLabel": "Modpas",
+    "passwordHint": "Omwen 8 karaktè",
+    "roleLabel": "Kalite kont",
+    "roleBuyer": "Achtè — Mwen vle achte",
+    "roleSeller": "Vandè — Mwen vle vann",
+    "loginSubmit": "Konekte",
+    "registerSubmit": "Kreye kont mwen",
+    "submitting": "Tanpri tann...",
+    "noAccount": "Ou poko gen kont?",
+    "createAccountLink": "Kreye yon kont",
+    "hasAccount": "Ou deja gen yon kont?",
+    "signInLink": "Konekte",
+    "errors": {
+      "INVALID_CREDENTIALS": "Imèl oswa modpas la pa kòrèk.",
+      "EMAIL_ALREADY_EXISTS": "Gen yon kont ki deja egziste ak imèl sa a.",
+      "VALIDATION_ERROR": "Done yo pa valid. Tanpri verifye chan yo.",
+      "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò."
+    }
+  },
   "footer": {
-    "rights": "© {{year}} HTeasy Marketplace. Tout dwa rezève.",
+    "rights": "© {{year}} HTEasy Marketplace. Tout dwa rezève.",
     "catalog": "Katalòg",
     "myAccount": "Kont mwen",
     "cart": "Panye"
   },
   "pages": {
     "catalogTitle": "Katalòg Pwodwi yo",
-    "loginTitle": "Konekte sou kont ou",
     "cartTitle": "Panye Acha",
     "underConstruction": "Paj sa a nan konstriksyon pou MVP 1.0."
   }

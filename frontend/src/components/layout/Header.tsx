@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Search, ShoppingCart, User } from 'lucide-react';
+import { LogOut, Search, ShoppingCart, User } from 'lucide-react';
+import { useAuth } from '../../contexts/AuthContext';
 
 export function Header() {
   const { t } = useTranslation();
+  const { user, logout } = useAuth();
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
@@ -14,6 +16,11 @@ export function Header() {
     if (trimmed) {
       navigate(`/catalog?q=${encodeURIComponent(trimmed)}`);
     }
+  }
+
+  function handleLogout() {
+    logout();
+    navigate('/');
   }
 
   return (
@@ -47,10 +54,29 @@ export function Header() {
           <Link to="/catalog" className="transition hover:text-brand-highlight">
             {t('header.catalog')}
           </Link>
-          <Link to="/login" className="flex items-center gap-1.5 transition hover:text-brand-highlight">
-            <User size={18} />
-            <span>{t('header.signIn')}</span>
-          </Link>
+
+          {user ? (
+            <div className="flex items-center gap-3">
+              <span className="flex items-center gap-1.5 text-blue-100">
+                <User size={18} />
+                <span>{user.name.split(' ')[0]}</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex cursor-pointer items-center gap-1 transition hover:text-brand-highlight"
+              >
+                <LogOut size={16} />
+                <span>{t('header.signOut')}</span>
+              </button>
+            </div>
+          ) : (
+            <Link to="/login" className="flex items-center gap-1.5 transition hover:text-brand-highlight">
+              <User size={18} />
+              <span>{t('header.signIn')}</span>
+            </Link>
+          )}
+
           <Link
             to="/cart"
             aria-label={t('header.cartAria')}

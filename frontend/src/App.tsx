@@ -1,8 +1,11 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AuthProvider } from './contexts/AuthContext';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { HomePage } from './pages/HomePage';
+import { LoginPage } from './pages/LoginPage';
+import { RegisterPage } from './pages/RegisterPage';
 
 function PlaceholderPage({ titleKey }: { titleKey: string }) {
   const { t } = useTranslation();
@@ -17,20 +20,23 @@ function PlaceholderPage({ titleKey }: { titleKey: string }) {
 
 export function App() {
   return (
-    <BrowserRouter>
-      <div className="flex min-h-screen flex-col">
-        <Header />
-        <main className="flex-1">
-          <Routes>
-            <Route path="/" element={<HomePage />} />
-            <Route path="/catalog" element={<PlaceholderPage titleKey="pages.catalogTitle" />} />
-            <Route path="/login" element={<PlaceholderPage titleKey="pages.loginTitle" />} />
-            <Route path="/cart" element={<PlaceholderPage titleKey="pages.cartTitle" />} />
-          </Routes>
-        </main>
-        <Footer />
-      </div>
-    </BrowserRouter>
+    <AuthProvider>
+      <BrowserRouter>
+        <div className="flex min-h-screen flex-col">
+          <Header />
+          <main className="flex-1">
+            <Routes>
+              <Route path="/" element={<HomePage />} />
+              <Route path="/catalog" element={<PlaceholderPage titleKey="pages.catalogTitle" />} />
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
+              <Route path="/cart" element={<PlaceholderPage titleKey="pages.cartTitle" />} />
+            </Routes>
+          </main>
+          <Footer />
+        </div>
+      </BrowserRouter>
+    </AuthProvider>
   );
 }
 
