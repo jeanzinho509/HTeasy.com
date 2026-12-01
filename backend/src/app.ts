@@ -10,6 +10,7 @@ import { sellerRoutes } from './routes/seller.routes';
 import { adminRoutes } from './routes/admin.routes';
 import { paymentRoutes } from './routes/payment.routes';
 import { profileRoutes } from './routes/profile.routes';
+import { uploadRoutes, uploadsDir } from './routes/upload.routes';
 import { errorHandler } from './middlewares/errorHandler';
 
 export const app = express();
@@ -21,6 +22,7 @@ app.use(
   })
 );
 app.use(express.json());
+app.use('/uploads', express.static(uploadsDir));
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -41,4 +43,6 @@ app.use('/api/seller', sellerRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/profile', profileRoutes);
+app.use('/api/uploads', uploadRoutes);
+
 app.use(errorHandler);

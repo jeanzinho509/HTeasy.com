@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import multer from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../lib/appError';
 
@@ -12,6 +13,19 @@ export function errorHandler(
     return res.status(err.statusCode).json({
       code: err.code,
       message: err.message,
+    });
+  }
+
+  if (err instanceof multer.MulterError) {
+    if (err.code === 'LIMIT_FILE_SIZE') {
+      return res.status(400).json({
+        code: 'FILE_TOO_LARGE',
+        message: 'Imaj la twò gwo. Limit maksimòm lan se 5 MB.',
+      });
+    }
+    return res.status(400).json({
+      code: 'UPLOAD_ERROR',
+      message: 'Nou pa t ka telechaje imaj la.',
     });
   }
 

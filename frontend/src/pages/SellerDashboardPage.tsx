@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
@@ -9,11 +16,13 @@ import {
   DollarSign,
   Eye,
   EyeOff,
+  ImagePlus,
   MapPin,
   Package,
   Pencil,
   Plus,
   ShoppingBag,
+  Star,
   Store,
   Trash2,
   Truck,
@@ -21,7 +30,9 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatPrice } from '../lib/formatPrice';
+import { uploadImageBlob } from '../lib/uploadImage';
 import { useAuth } from '../contexts/AuthContext';
+import { ImageCropperModal } from '../components/common/ImageCropperModal';
 import type {
   Category,
   OrderStatus,
@@ -30,6 +41,8 @@ import type {
   SellerStats,
   ShipmentStatus,
 } from '../types';
+
+const MAX_PRODUCT_IMAGES = 6;
 
 const ORDER_STATUSES: OrderStatus[] = [
   'PENDING',
@@ -170,6 +183,7 @@ export function SellerDashboardPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Estado do formulário de criação/edição de produto
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -177,9 +191,15 @@ export function SellerDashboardPage() {
   const [priceUsd, setPriceUsd] = useState('');
   const [stock, setStock] = useState('1');
   const [description, setDescription] = useState('');
-  const [imagesText, setImagesText] = useState('');
+  const [imageUrls, setImageUrls] = useState<string[]>([]);
   const [active, setActive] = useState(true);
   const [saving, setSaving] = useState(false);
+
+  // Upload e reenquadramento das fotos do produto
+  const productImageInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingProductFile, setPendingProductFile] = useState<File | null>(
+    null
+  );
 
   const isAllowed = user && (user.role === 'SELLER' || user.role === 'ADMIN');
 
@@ -205,12 +225,13 @@ export function SellerDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [statsRes, productsRes, ordersRes, categoriesRes] = await Promise.all([
-        api.get<{ stats: SellerStats }>('/seller/stats'),
-        api.get<{ products: Product[] }>('/seller/products'),
-        api.get<{ orders: SellerOrder[] }>('/seller/orders'),
-        api.get<{ categories: Category[] }>('/categories'),
-      ]);
+      const [statsRes, productsRes, ordersRes, categoriesRes] =
+        await Promise.all([
+          api.get<{ stats: SellerStats }>('/seller/stats'),
+          api.get<{ products: Product[] }>('/seller/products'),
+          api.get<{ orders: SellerOrder[] }>('/seller/orders'),
+          api.get<{ categories: Category[] }>('/categories'),
+        ]);
 
       setStats(statsRes.data.stats);
       setProducts(productsRes.data.products);
@@ -235,7 +256,7 @@ export function SellerDashboardPage() {
     setPriceUsd('');
     setStock('1');
     setDescription('');
-    setImagesText('');
+    setImageUrls([]);
     setActive(true);
     setError(null);
     setNotice(null);
@@ -249,7 +270,7 @@ export function SellerDashboardPage() {
     setPriceUsd((product.priceCents / 100).toFixed(2));
     setStock(String(product.stock));
     setDescription(product.description);
-    setImagesText(product.images.map((img) => img.url).join('\n'));
+    setImageUrls(product.images.map((img) => img.url));
     setActive(product.active);
     setError(null);
     setNotice(null);
@@ -259,6 +280,41 @@ export function SellerDashboardPage() {
   function closeForm() {
     setShowForm(false);
     setEditingId(null);
+    setPendingProductFile(null);
+  }
+
+  function handleProductFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    setPendingProductFile(file);
+  }
+
+  async function handleConfirmProductCrop(blob: Blob) {
+    setError(null);
+    try {
+      const uploadedUrl = await uploadImageBlob(blob, 'product.jpg');
+      setImageUrls((prev) => [...prev, uploadedUrl]);
+      setPendingProductFile(null);
+    } catch {
+      setError(t('upload.uploadError'));
+      setPendingProductFile(null);
+    }
+  }
+
+  function handleRemoveImage(index: number) {
+    setImageUrls((prev) => prev.filter((_, i) => i !== index));
+  }
+
+  function handleMakePrimaryImage(index: number) {
+    setImageUrls((prev) => {
+      if (index <= 0 || index >= prev.length) return prev;
+      const next = [...prev];
+      const [chosen] = next.splice(index, 1);
+      next.unshift(chosen);
+      return next;
+    });
   }
 
   async function handleSaveProduct(e: FormEvent) {
@@ -274,10 +330,6 @@ export function SellerDashboardPage() {
 
     const priceCents = Math.round(parsedPrice * 100);
     const parsedStock = Math.max(0, Number.parseInt(stock, 10) || 0);
-    const images = imagesText
-      .split('\n')
-      .map((line) => line.trim())
-      .filter(Boolean);
 
     setSaving(true);
     try {
@@ -289,7 +341,7 @@ export function SellerDashboardPage() {
           stock: parsedStock,
           description: description.trim(),
           active,
-          images,
+          images: imageUrls,
         });
       } else {
         await api.post('/products', {
@@ -298,7 +350,7 @@ export function SellerDashboardPage() {
           priceCents,
           stock: parsedStock,
           description: description.trim(),
-          images: images.length > 0 ? images : undefined,
+          images: imageUrls.length > 0 ? imageUrls : undefined,
         });
       }
 
@@ -367,7 +419,9 @@ export function SellerDashboardPage() {
           <h1 className="mt-4 text-xl font-bold text-gray-900">
             {t('seller.accessDeniedTitle')}
           </h1>
-          <p className="mt-2 text-sm text-gray-500">{t('seller.accessDeniedDesc')}</p>
+          <p className="mt-2 text-sm text-gray-500">
+            {t('seller.accessDeniedDesc')}
+          </p>
           <Link
             to="/login"
             className="mt-6 inline-block rounded-lg bg-brand-primary px-6 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary"
@@ -387,7 +441,9 @@ export function SellerDashboardPage() {
           <h1 className="mt-4 text-xl font-bold text-gray-900">
             {t('seller.accessDeniedTitle')}
           </h1>
-          <p className="mt-2 text-sm text-gray-500">{t('seller.accessDeniedDesc')}</p>
+          <p className="mt-2 text-sm text-gray-500">
+            {t('seller.accessDeniedDesc')}
+          </p>
         </div>
       </div>
     );
@@ -397,7 +453,9 @@ export function SellerDashboardPage() {
     <div className="mx-auto max-w-6xl px-4 py-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">{t('seller.title')}</h1>
+          <h1 className="text-2xl font-bold text-gray-900">
+            {t('seller.title')}
+          </h1>
           <p className="mt-1 text-sm text-gray-500">{t('seller.subtitle')}</p>
         </div>
 
@@ -416,7 +474,9 @@ export function SellerDashboardPage() {
         <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-gray-500">
-              <span className="text-xs font-medium">{t('seller.stats.revenue')}</span>
+              <span className="text-xs font-medium">
+                {t('seller.stats.revenue')}
+              </span>
               <DollarSign size={18} className="text-brand-primary" />
             </div>
             <p className="mt-2 text-2xl font-black text-gray-900">
@@ -432,23 +492,33 @@ export function SellerDashboardPage() {
 
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-gray-500">
-              <span className="text-xs font-medium">{t('seller.stats.orders')}</span>
+              <span className="text-xs font-medium">
+                {t('seller.stats.orders')}
+              </span>
               <ShoppingBag size={18} className="text-brand-primary" />
             </div>
-            <p className="mt-2 text-2xl font-black text-gray-900">{stats.totalOrders}</p>
+            <p className="mt-2 text-2xl font-black text-gray-900">
+              {stats.totalOrders}
+            </p>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-gray-500">
-              <span className="text-xs font-medium">{t('seller.stats.unitsSold')}</span>
+              <span className="text-xs font-medium">
+                {t('seller.stats.unitsSold')}
+              </span>
               <Package size={18} className="text-brand-primary" />
             </div>
-            <p className="mt-2 text-2xl font-black text-gray-900">{stats.unitsSold}</p>
+            <p className="mt-2 text-2xl font-black text-gray-900">
+              {stats.unitsSold}
+            </p>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-gray-500">
-              <span className="text-xs font-medium">{t('seller.stats.products')}</span>
+              <span className="text-xs font-medium">
+                {t('seller.stats.products')}
+              </span>
               <Store size={18} className="text-brand-primary" />
             </div>
             <p className="mt-2 text-2xl font-black text-gray-900">
@@ -498,7 +568,10 @@ export function SellerDashboardPage() {
 
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label htmlFor="prod-title" className="block text-sm font-medium text-gray-700">
+              <label
+                htmlFor="prod-title"
+                className="block text-sm font-medium text-gray-700"
+              >
                 {t('seller.form.titleLabel')}
               </label>
               <input
@@ -514,7 +587,10 @@ export function SellerDashboardPage() {
             </div>
 
             <div>
-              <label htmlFor="prod-category" className="block text-sm font-medium text-gray-700">
+              <label
+                htmlFor="prod-category"
+                className="block text-sm font-medium text-gray-700"
+              >
                 {t('seller.form.categoryLabel')}
               </label>
               <select
@@ -534,7 +610,10 @@ export function SellerDashboardPage() {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="prod-price" className="block text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="prod-price"
+                  className="block text-sm font-medium text-gray-700"
+                >
                   {t('seller.form.priceLabel')}
                 </label>
                 <input
@@ -551,7 +630,10 @@ export function SellerDashboardPage() {
               </div>
 
               <div>
-                <label htmlFor="prod-stock" className="block text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="prod-stock"
+                  className="block text-sm font-medium text-gray-700"
+                >
                   {t('seller.form.stockLabel')}
                 </label>
                 <input
@@ -567,7 +649,10 @@ export function SellerDashboardPage() {
             </div>
 
             <div className="sm:col-span-2">
-              <label htmlFor="prod-desc" className="block text-sm font-medium text-gray-700">
+              <label
+                htmlFor="prod-desc"
+                className="block text-sm font-medium text-gray-700"
+              >
                 {t('seller.form.descriptionLabel')}
               </label>
               <textarea
@@ -582,18 +667,84 @@ export function SellerDashboardPage() {
               />
             </div>
 
+            {/* Anexo de fotos do dispositivo + galeria */}
             <div className="sm:col-span-2">
-              <label htmlFor="prod-images" className="block text-sm font-medium text-gray-700">
-                {t('seller.form.imagesLabel')}
-              </label>
-              <textarea
-                id="prod-images"
-                rows={2}
-                value={imagesText}
-                onChange={(e) => setImagesText(e.target.value)}
-                placeholder={t('seller.form.imagesPlaceholder')}
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
-              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="block text-sm font-medium text-gray-700">
+                    {t('upload.addProductImage')} ({imageUrls.length}/
+                    {MAX_PRODUCT_IMAGES})
+                  </span>
+                  <p className="text-xs text-gray-500">
+                    {t('upload.productImagesHint')}
+                  </p>
+                </div>
+
+                <input
+                  ref={productImageInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={handleProductFileChange}
+                  className="hidden"
+                />
+
+                <button
+                  type="button"
+                  disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
+                  onClick={() => productImageInputRef.current?.click()}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand-primary bg-brand-light px-3.5 py-2 text-xs font-bold text-brand-primary transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <ImagePlus size={16} />
+                  {t('upload.addProductImage')}
+                </button>
+              </div>
+
+              {imageUrls.length > 0 && (
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
+                  {imageUrls.map((url, index) => (
+                    <div
+                      key={`${url}-${index}`}
+                      className={`group relative overflow-hidden rounded-lg border bg-gray-50 ${
+                        index === 0
+                          ? 'border-brand-primary ring-1 ring-brand-primary/30'
+                          : 'border-gray-200'
+                      }`}
+                    >
+                      <div className="aspect-square w-full overflow-hidden">
+                        <img
+                          src={url}
+                          alt={`Foto ${index + 1}`}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveImage(index)}
+                        title={t('seller.delete')}
+                        className="absolute right-1.5 top-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-red-600"
+                      >
+                        <X size={13} />
+                      </button>
+
+                      {index === 0 ? (
+                        <span className="block bg-brand-primary py-1 text-center text-[10px] font-bold text-white">
+                          {t('upload.primaryBadge')}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleMakePrimaryImage(index)}
+                          className="flex w-full cursor-pointer items-center justify-center gap-1 bg-white py-1 text-[10px] font-semibold text-gray-700 hover:bg-brand-light hover:text-brand-primary"
+                        >
+                          <Star size={10} />
+                          {t('upload.makePrimary')}
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {editingId && (
@@ -705,7 +856,9 @@ export function SellerDashboardPage() {
                             : 'bg-gray-200 text-gray-700'
                         }`}
                       >
-                        {product.active ? t('seller.activeBadge') : t('seller.pausedBadge')}
+                        {product.active
+                          ? t('seller.activeBadge')
+                          : t('seller.pausedBadge')}
                       </span>
                     </div>
 
@@ -733,8 +886,14 @@ export function SellerDashboardPage() {
                       onClick={() => handleToggleActive(product)}
                       className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-gray-300 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50"
                     >
-                      {product.active ? <EyeOff size={14} /> : <Eye size={14} />}
-                      {product.active ? t('seller.pause') : t('seller.activate')}
+                      {product.active ? (
+                        <EyeOff size={14} />
+                      ) : (
+                        <Eye size={14} />
+                      )}
+                      {product.active
+                        ? t('seller.pause')
+                        : t('seller.activate')}
                     </button>
 
                     <button
@@ -766,22 +925,22 @@ export function SellerDashboardPage() {
                 key={order.id}
                 className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
               >
-                {/* Cabeçalho do card */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-gray-50 px-5 py-3.5 text-sm">
                   <div>
                     <span className="font-bold text-gray-900">
-                      {t('orders.orderNumber', { id: order.id.slice(0, 8).toUpperCase() })}
+                      {t('orders.orderNumber', {
+                        id: order.id.slice(0, 8).toUpperCase(),
+                      })}
                     </span>
                     <span className="ml-3 text-xs text-gray-500">
                       {new Date(order.createdAt).toLocaleDateString()}
                     </span>
                     <p className="mt-0.5 text-xs text-gray-600">
-                      {t('seller.buyerLabel')}: <strong>{order.buyer.name}</strong> (
-                      {order.buyer.email})
+                      {t('seller.buyerLabel')}:{' '}
+                      <strong>{order.buyer.name}</strong> ({order.buyer.email})
                     </p>
                   </div>
 
-                  {/* Badge do pagamento + status do pedido */}
                   <div className="flex flex-wrap items-center gap-2">
                     {order.payment && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
@@ -802,7 +961,10 @@ export function SellerDashboardPage() {
                       value={order.status}
                       disabled={order.status === 'CANCELLED'}
                       onChange={(e) =>
-                        handleStatusChange(order.id, e.target.value as OrderStatus)
+                        handleStatusChange(
+                          order.id,
+                          e.target.value as OrderStatus
+                        )
                       }
                       className="rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 outline-none focus:border-brand-primary disabled:opacity-50"
                     >
@@ -815,7 +977,6 @@ export function SellerDashboardPage() {
                   </div>
                 </div>
 
-                {/* Itens do pedido */}
                 <div className="divide-y divide-gray-100 px-5">
                   {order.items.map((item) => (
                     <div
@@ -823,7 +984,9 @@ export function SellerDashboardPage() {
                       className="flex items-center justify-between gap-4 py-3 text-sm"
                     >
                       <div>
-                        <p className="font-medium text-gray-800">{item.product.title}</p>
+                        <p className="font-medium text-gray-800">
+                          {item.product.title}
+                        </p>
                         <p className="text-xs text-gray-500">
                           {t('orders.quantityShort', { count: item.quantity })} ·{' '}
                           {formatPrice(item.unitPriceCents)}
@@ -836,7 +999,6 @@ export function SellerDashboardPage() {
                   ))}
                 </div>
 
-                {/* Editor de rastreamento (logo antes do rodapé de endereço) */}
                 <ShipmentEditor
                   order={order}
                   onSaved={async () => {
@@ -846,17 +1008,21 @@ export function SellerDashboardPage() {
                   onError={(err) => setError(extractError(err))}
                 />
 
-                {/* Rodapé de endereço e resumo financeiro */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/60 px-5 py-3 text-xs text-gray-600 sm:text-sm">
                   <div className="flex items-center gap-1.5">
-                    <MapPin size={15} className="shrink-0 text-brand-primary" />
+                    <MapPin
+                      size={15}
+                      className="shrink-0 text-brand-primary"
+                    />
                     <span>{order.shippingAddress}</span>
                   </div>
                   <p className="text-xs font-bold text-gray-900 sm:text-sm">
                     {t('seller.sellerSubtotal', {
                       gross: formatPrice(order.sellerTotalCents),
                       fee: formatPrice(order.sellerFeeCents ?? 0),
-                      net: formatPrice(order.sellerNetCents ?? order.sellerTotalCents),
+                      net: formatPrice(
+                        order.sellerNetCents ?? order.sellerTotalCents
+                      ),
                     })}
                   </p>
                 </div>
@@ -864,6 +1030,18 @@ export function SellerDashboardPage() {
             ))
           )}
         </div>
+      )}
+
+      {/* Modal de reenquadramento da foto do produto */}
+      {pendingProductFile && (
+        <ImageCropperModal
+          file={pendingProductFile}
+          shape="square"
+          outputSize={800}
+          title={t('upload.cropProductTitle')}
+          onCancel={() => setPendingProductFile(null)}
+          onConfirm={handleConfirmProductCrop}
+        />
       )}
     </div>
   );

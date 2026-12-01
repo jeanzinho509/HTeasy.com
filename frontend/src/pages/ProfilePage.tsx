@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import {
   AlertTriangle,
   Briefcase,
+  Camera,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -21,7 +29,9 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import { uploadImageBlob } from '../lib/uploadImage';
 import { useAuth } from '../contexts/AuthContext';
+import { ImageCropperModal } from '../components/common/ImageCropperModal';
 import type { Address, AddressType, PaymentProvider, User } from '../types';
 
 type ProfileTab = 'info' | 'addresses' | 'payment' | 'security' | 'privacy';
@@ -60,6 +70,10 @@ export function ProfilePage() {
   const [avatarUrl, setAvatarUrl] = useState('');
   const [taxAddress, setTaxAddress] = useState('');
   const [savingInfo, setSavingInfo] = useState(false);
+
+  // Upload e reenquadramento da foto de perfil
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null);
 
   // Aba 2: Endereços
   const [showAddressForm, setShowAddressForm] = useState(false);
@@ -132,6 +146,10 @@ export function ProfilePage() {
   }, []);
 
   const userId = user?.id;
+  const hydrateRef = useRef(hydrateUserFields);
+  hydrateRef.current = hydrateUserFields;
+  const extractErrorRef = useRef(extractError);
+  extractErrorRef.current = extractError;
 
   useEffect(() => {
     if (authLoading) return;
@@ -148,12 +166,11 @@ export function ProfilePage() {
       .get<{ user: User; addresses: Address[] }>('/profile')
       .then(({ data }) => {
         if (cancelled) return;
-        hydrateUserFields(data.user);
-        updateUser(data.user);
+        hydrateRef.current(data.user);
         setAddresses(data.addresses);
       })
       .catch((err) => {
-        if (!cancelled) setError(extractError(err));
+        if (!cancelled) setError(extractErrorRef.current(err));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -162,12 +179,54 @@ export function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, userId, hydrateUserFields, updateUser, extractError]);
+  }, [authLoading, userId]);
 
   function selectTab(tab: ProfileTab) {
     setNotice(null);
     setError(null);
     setSearchParams({ tab });
+  }
+
+  function handleAvatarFileChange(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(null);
+    setNotice(null);
+    setPendingAvatarFile(file);
+  }
+
+  async function handleConfirmAvatarCrop(blob: Blob) {
+    setError(null);
+    setNotice(null);
+    try {
+      const uploadedUrl = await uploadImageBlob(blob, 'avatar.jpg');
+      const { data } = await api.patch<{ user: User }>('/profile', {
+        avatarUrl: uploadedUrl,
+      });
+      hydrateUserFields(data.user);
+      updateUser(data.user);
+      setPendingAvatarFile(null);
+      setNotice(t('profile.savedNotice'));
+    } catch {
+      setError(t('upload.uploadError'));
+      setPendingAvatarFile(null);
+    }
+  }
+
+  async function handleRemoveAvatar() {
+    setError(null);
+    setNotice(null);
+    try {
+      const { data } = await api.patch<{ user: User }>('/profile', {
+        avatarUrl: null,
+      });
+      hydrateUserFields(data.user);
+      updateUser(data.user);
+      setNotice(t('profile.savedNotice'));
+    } catch (err) {
+      setError(extractError(err));
+    }
   }
 
   async function handleSaveInfo(e: FormEvent) {
@@ -287,7 +346,11 @@ export function ProfilePage() {
   }
 
   async function handleDeleteAddress(addr: Address) {
-    if (!window.confirm(t('profile.addresses.confirmDelete', { label: addr.label }))) {
+    if (
+      !window.confirm(
+        t('profile.addresses.confirmDelete', { label: addr.label })
+      )
+    ) {
       return;
     }
     setNotice(null);
@@ -485,9 +548,14 @@ export function ProfilePage() {
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      {/* Cabeçalho do perfil */}
+      {/* Cabeçalho do perfil com botão rápido de trocar foto */}
       <div className="flex flex-wrap items-center gap-4 rounded-xl border border-gray-200 bg-white p-5 shadow-sm">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-light text-xl font-black text-brand-primary">
+        <button
+          type="button"
+          onClick={() => avatarInputRef.current?.click()}
+          title={t('upload.chooseAvatar')}
+          className="group relative flex h-16 w-16 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full bg-brand-light text-xl font-black text-brand-primary ring-2 ring-transparent transition hover:ring-brand-primary"
+        >
           {avatarUrl ? (
             <img
               src={avatarUrl}
@@ -497,7 +565,19 @@ export function ProfilePage() {
           ) : (
             initials
           )}
-        </div>
+          <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-white opacity-0 transition group-hover:opacity-100">
+            <Camera size={18} />
+          </span>
+        </button>
+
+        <input
+          ref={avatarInputRef}
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          onChange={handleAvatarFileChange}
+          className="hidden"
+        />
+
         <div>
           <h1 className="text-2xl font-bold text-gray-900">{displayName}</h1>
           <p className="text-sm text-gray-500">
@@ -598,20 +678,48 @@ export function ProfilePage() {
             <h2 className="text-base font-bold text-gray-900">
               {t('profile.info.personalSection')}
             </h2>
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label className="block text-sm font-medium text-gray-700">
-                  {t('profile.info.avatarLabel')}
-                </label>
-                <input
-                  type="url"
-                  value={avatarUrl}
-                  onChange={(e) => setAvatarUrl(e.target.value)}
-                  placeholder={t('profile.info.avatarPlaceholder')}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
-                />
+
+            {/* Upload de foto do dispositivo */}
+            <div className="mt-4 flex flex-wrap items-center gap-4 rounded-lg border border-gray-100 bg-gray-50/70 p-4">
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-brand-light text-2xl font-black text-brand-primary">
+                {avatarUrl ? (
+                  <img
+                    src={avatarUrl}
+                    alt={displayName}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
               </div>
 
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-primary px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-secondary"
+                  >
+                    <Camera size={15} />
+                    {t('upload.chooseAvatar')}
+                  </button>
+
+                  {avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={handleRemoveAvatar}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                    >
+                      <Trash2 size={14} />
+                      {t('upload.removeAvatar')}
+                    </button>
+                  )}
+                </div>
+                <p className="text-xs text-gray-500">{t('upload.avatarHint')}</p>
+              </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-sm font-medium text-gray-700">
                   {t('profile.info.fullNameLabel')}
@@ -1391,6 +1499,18 @@ export function ProfilePage() {
             </button>
           </form>
         </div>
+      )}
+
+      {/* Modal de reenquadramento da foto de perfil */}
+      {pendingAvatarFile && (
+        <ImageCropperModal
+          file={pendingAvatarFile}
+          shape="circle"
+          outputSize={400}
+          title={t('upload.cropAvatarTitle')}
+          onCancel={() => setPendingAvatarFile(null)}
+          onConfirm={handleConfirmAvatarCrop}
+        />
       )}
     </div>
   );

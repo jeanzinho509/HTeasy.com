@@ -444,6 +444,26 @@
       "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò."
     }
   },
+  "upload": {
+    "cropTitle": "Ajiste ak koupe imaj la",
+    "cropAvatarTitle": "Ajiste foto pwofil ou",
+    "cropProductTitle": "Ajiste foto pwodwi a",
+    "dragHint": "Trennen imaj la epi itilize zoum pou mete l byen nan kad la.",
+    "zoomIn": "Agranndi",
+    "zoomOut": "Redwi",
+    "reset": "Reyajiste",
+    "cancel": "Anile",
+    "confirm": "Konfime ak voye",
+    "uploading": "Ap voye imaj la...",
+    "chooseAvatar": "Chwazi foto sou aparèy la",
+    "removeAvatar": "Retire foto a",
+    "avatarHint": "JPG, PNG oswa WEBP · jiska 5 MB",
+    "addProductImage": "Ajoute foto sou aparèy la",
+    "productImagesHint": "Ou ka ajoute jiska 6 foto. Premye a ap foto prensipal la.",
+    "primaryBadge": "Prensipal",
+    "makePrimary": "Mete prensipal",
+    "uploadError": "Nou pa t ka voye imaj la. Verifye fòma a (JPG, PNG, WEBP) ak gwosè a (maks 5 MB)."
+  },
   "footer": {
     "rights": "© {{year}} HTEasy Marketplace. Tout dwa rezève.",
     "catalog": "Katalòg",
