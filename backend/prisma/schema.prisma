@@ -21,6 +21,27 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum PaymentProvider {
+  STRIPE
+  PAYPAL
+  CASHAPP
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  REFUNDED
+}
+
+enum ShipmentStatus {
+  PREPARING
+  IN_TRANSIT
+  OUT_FOR_DELIVERY
+  DELIVERED
+  RETURNED
+}
+
 model User {
   id           String    @id @default(uuid())
   name         String
@@ -106,16 +127,22 @@ model CartItem {
 }
 
 model Order {
-  id              String      @id @default(uuid())
-  buyerId         String      @map("buyer_id")
-  status          OrderStatus @default(PENDING)
-  totalCents      Int         @map("total_cents")
-  shippingAddress String      @map("shipping_address")
-  createdAt       DateTime    @default(now()) @map("created_at")
-  updatedAt       DateTime    @updatedAt @map("updated_at")
+  id                String      @id @default(uuid())
+  buyerId           String      @map("buyer_id")
+  status            OrderStatus @default(PENDING)
+  subtotalCents     Int         @default(0) @map("subtotal_cents")
+  shippingCents     Int         @default(0) @map("shipping_cents")
+  platformFeeCents  Int         @default(0) @map("platform_fee_cents")
+  sellerPayoutCents Int         @default(0) @map("seller_payout_cents")
+  totalCents        Int         @map("total_cents")
+  shippingAddress   String      @map("shipping_address")
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
 
-  buyer User        @relation(fields: [buyerId], references: [id])
-  items OrderItem[]
+  buyer    User        @relation(fields: [buyerId], references: [id])
+  items    OrderItem[]
+  payment  Payment?
+  shipment Shipment?
 
   @@map("orders")
 }
@@ -131,4 +158,42 @@ model OrderItem {
   product Product @relation(fields: [productId], references: [id])
 
   @@map("order_items")
+}
+
+model Payment {
+  id                String          @id @default(uuid())
+  orderId           String          @unique @map("order_id")
+  provider          PaymentProvider
+  mode              String          @default("sandbox")
+  status            PaymentStatus   @default(PENDING)
+  amountCents       Int             @map("amount_cents")
+  platformFeeCents  Int             @default(0) @map("platform_fee_cents")
+  sellerPayoutCents Int             @default(0) @map("seller_payout_cents")
+  externalId        String          @unique @map("external_id")
+  failureReason     String?         @map("failure_reason")
+  paidAt            DateTime?       @map("paid_at")
+  refundedAt        DateTime?       @map("refunded_at")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model Shipment {
+  id                String         @id @default(uuid())
+  orderId           String         @unique @map("order_id")
+  carrier           String?
+  trackingCode      String?        @map("tracking_code")
+  status            ShipmentStatus @default(PREPARING)
+  estimatedDelivery DateTime?      @map("estimated_delivery")
+  shippedAt         DateTime?      @map("shipped_at")
+  deliveredAt       DateTime?      @map("delivered_at")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("shipments")
 }

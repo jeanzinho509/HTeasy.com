@@ -8,6 +8,7 @@ import { cartRoutes } from './routes/cart.routes';
 import { orderRoutes } from './routes/order.routes';
 import { sellerRoutes } from './routes/seller.routes';
 import { adminRoutes } from './routes/admin.routes';
+import { paymentRoutes } from './routes/payment.routes';
 import { errorHandler } from './middlewares/errorHandler';
 
 export const app = express();
@@ -37,5 +38,5 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/seller', sellerRoutes);
 app.use('/api/admin', adminRoutes);
-
+app.use('/api/payments', paymentRoutes);
 app.use(errorHandler);

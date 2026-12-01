@@ -20,7 +20,7 @@ export const adminService = {
       prisma.order.count(),
       prisma.order.aggregate({
         where: { status: { not: 'CANCELLED' } },
-        _sum: { totalCents: true },
+        _sum: { totalCents: true, platformFeeCents: true }
       }),
     ]);
 
@@ -31,6 +31,7 @@ export const adminService = {
       totalCategories,
       totalOrders,
       totalRevenueCents: revenueAgg._sum.totalCents ?? 0,
+      totalPlatformFeesCents: revenueAgg._sum.platformFeeCents ?? 0,
     };
   },
 
@@ -97,6 +98,8 @@ export const adminService = {
                 id: true,
                 title: true,
                 slug: true,
+                payment: true,
+                shipment: true,
                 seller: { select: { id: true, name: true } },
               },
             },

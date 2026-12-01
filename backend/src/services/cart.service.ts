@@ -1,5 +1,6 @@
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
+import { calculateOrderFinancials } from '../lib/pricing';
 
 const cartInclude = {
   items: {
@@ -25,10 +26,15 @@ const cartInclude = {
 
 export const cartService = {
   async getCart(userId: string) {
-    const cart = await prisma.cart.findUnique({
-      where: { userId },
-      include: cartInclude,
-    });
+    const [cart, previousOrderCount] = await Promise.all([
+      prisma.cart.findUnique({
+        where: { userId },
+        include: cartInclude,
+      }),
+      prisma.order.count({
+        where: { buyerId: userId, status: { not: 'CANCELLED' } },
+      }),
+    ]);
 
     const items = cart?.items ?? [];
     const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -37,10 +43,19 @@ export const cartService = {
       0
     );
 
+    const financials = calculateOrderFinancials(
+      subtotalCents,
+      previousOrderCount === 0
+    );
+
     return {
       items,
       itemCount,
-      subtotalCents,
+      subtotalCents: financials.subtotalCents,
+      shippingCents: financials.shippingCents,
+      freeShipping: financials.freeShipping,
+      freeShippingReason: financials.freeShippingReason,
+      totalCents: financials.totalCents,
     };
   },
 
@@ -167,6 +182,6 @@ export const cartService = {
     if (cart) {
       await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
     }
-    return { items: [], itemCount: 0, subtotalCents: 0 };
+    return this.getCart(userId);
   },
 };

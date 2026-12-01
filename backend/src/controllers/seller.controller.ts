@@ -6,6 +6,19 @@ const updateOrderStatusSchema = z.object({
   status: z.enum(['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED']),
 });
 
+const updateShipmentSchema = z.object({
+  carrier: z.string().trim().max(80).optional(),
+  trackingCode: z.string().trim().max(100).optional(),
+  status: z.enum([
+    'PREPARING',
+    'IN_TRANSIT',
+    'OUT_FOR_DELIVERY',
+    'DELIVERED',
+    'RETURNED',
+  ]),
+  estimatedDelivery: z.string().datetime().optional(),
+});
+
 export const sellerController = {
   async stats(req: Request, res: Response, next: NextFunction) {
     try {
@@ -40,6 +53,17 @@ export const sellerController = {
       const { status } = updateOrderStatusSchema.parse(req.body);
       const order = await sellerService.updateOrderStatus(id, req.user!, status);
       return res.json({ order });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async updateShipment(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = String(req.params.id);
+      const data = updateShipmentSchema.parse(req.body);
+      const shipment = await sellerService.updateShipment(id, req.user!, data);
+      return res.json({ shipment });
     } catch (err) {
       return next(err);
     }

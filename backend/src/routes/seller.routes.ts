@@ -10,3 +10,4 @@ sellerRoutes.get('/stats', sellerController.stats);
 sellerRoutes.get('/products', sellerController.listProducts);
 sellerRoutes.get('/orders', sellerController.listOrders);
 sellerRoutes.patch('/orders/:id/status', sellerController.updateOrderStatus);
+sellerRoutes.patch('/orders/:id/shipment', sellerController.updateShipment);

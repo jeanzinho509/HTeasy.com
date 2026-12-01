@@ -1,6 +1,8 @@
-import type { Role } from '@prisma/client';
+import crypto from 'node:crypto';
+import type { PaymentProvider, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
+import { calculateOrderFinancials } from '../lib/pricing';
 
 const orderInclude = {
   items: {
@@ -18,19 +20,30 @@ const orderInclude = {
       },
     },
   },
+  payment: true,
+  shipment: true,
 };
 
 export const orderService = {
-  async createFromCart(buyerId: string, shippingAddress: string) {
+  async createFromCart(
+    buyerId: string,
+    shippingAddress: string,
+    paymentProvider: PaymentProvider = 'STRIPE'
+  ) {
     return prisma.$transaction(async (tx) => {
-      const cart = await tx.cart.findUnique({
-        where: { userId: buyerId },
-        include: {
-          items: {
-            include: { product: true },
+      const [cart, previousOrderCount] = await Promise.all([
+        tx.cart.findUnique({
+          where: { userId: buyerId },
+          include: {
+            items: {
+              include: { product: true },
+            },
           },
-        },
-      });
+        }),
+        tx.order.count({
+          where: { buyerId, status: { not: 'CANCELLED' } },
+        }),
+      ]);
 
       if (!cart || cart.items.length === 0) {
         throw new AppError(
@@ -40,7 +53,7 @@ export const orderService = {
         );
       }
 
-      let totalCents = 0;
+      let subtotalCents = 0;
 
       for (const item of cart.items) {
         if (!item.product.active) {
@@ -70,13 +83,25 @@ export const orderService = {
           );
         }
 
-        totalCents += item.product.priceCents * item.quantity;
+        subtotalCents += item.product.priceCents * item.quantity;
       }
+
+      const financials = calculateOrderFinancials(
+        subtotalCents,
+        previousOrderCount === 0
+      );
+
+      const mode = process.env.PAYMENT_MODE || 'sandbox';
+      const externalId = `sim_${paymentProvider.toLowerCase()}_${crypto.randomBytes(6).toString('hex')}`;
 
       const order = await tx.order.create({
         data: {
           buyerId,
-          totalCents,
+          subtotalCents: financials.subtotalCents,
+          shippingCents: financials.shippingCents,
+          platformFeeCents: financials.platformFeeCents,
+          sellerPayoutCents: financials.sellerPayoutCents,
+          totalCents: financials.totalCents,
           shippingAddress: shippingAddress.trim(),
           items: {
             create: cart.items.map((item) => ({
@@ -84,6 +109,22 @@ export const orderService = {
               quantity: item.quantity,
               unitPriceCents: item.product.priceCents,
             })),
+          },
+          payment: {
+            create: {
+              provider: paymentProvider,
+              mode,
+              status: 'PENDING',
+              amountCents: financials.totalCents,
+              platformFeeCents: financials.platformFeeCents,
+              sellerPayoutCents: financials.sellerPayoutCents,
+              externalId,
+            },
+          },
+          shipment: {
+            create: {
+              status: 'PREPARING',
+            },
           },
         },
         include: orderInclude,

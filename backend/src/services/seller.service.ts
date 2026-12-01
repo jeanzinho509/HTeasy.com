@@ -1,6 +1,14 @@
-import type { OrderStatus, Role } from '@prisma/client';
+import type { OrderStatus, Role, ShipmentStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
+import { getPlatformFeePercent } from '../lib/pricing';
+
+interface UpdateShipmentInput {
+  carrier?: string;
+  trackingCode?: string;
+  status: ShipmentStatus;
+  estimatedDelivery?: string;
+}
 
 export const sellerService = {
   async getStats(sellerId: string) {
@@ -34,6 +42,10 @@ export const sellerService = {
       0
     );
 
+    const feePercent = getPlatformFeePercent();
+    const platformFeeCents = Math.round((revenueCents * feePercent) / 100);
+    const netPayoutCents = Math.max(0, revenueCents - platformFeeCents);
+
     const unitsSold = validOrderItems.reduce(
       (sum, item) => sum + item.quantity,
       0
@@ -46,6 +58,8 @@ export const sellerService = {
       totalOrders,
       unitsSold,
       revenueCents,
+      platformFeeCents,
+      netPayoutCents,
     };
   },
 
@@ -72,6 +86,8 @@ export const sellerService = {
         buyer: {
           select: { id: true, name: true, email: true },
         },
+        payment: true,
+        shipment: true,
         items: {
           where: { product: { sellerId } },
           include: {
@@ -91,14 +107,21 @@ export const sellerService = {
       },
     });
 
+    const feePercent = getPlatformFeePercent();
+
     return orders.map((order) => {
       const sellerTotalCents = order.items.reduce(
         (sum, item) => sum + item.unitPriceCents * item.quantity,
         0
       );
+      const sellerFeeCents = Math.round((sellerTotalCents * feePercent) / 100);
+      const sellerNetCents = Math.max(0, sellerTotalCents - sellerFeeCents);
+
       return {
         ...order,
         sellerTotalCents,
+        sellerFeeCents,
+        sellerNetCents,
       };
     });
   },
@@ -144,7 +167,6 @@ export const sellerService = {
         );
       }
 
-      // Devolve o estoque caso o pedido seja cancelado pela primeira vez
       if (existing.status !== 'CANCELLED' && status === 'CANCELLED') {
         for (const item of existing.items) {
           await tx.product.update({
@@ -164,6 +186,100 @@ export const sellerService = {
           updatedAt: true,
         },
       });
+    });
+  },
+
+  async updateShipment(
+    orderId: string,
+    actor: { id: string; role: Role },
+    input: UpdateShipmentInput
+  ) {
+    return prisma.$transaction(async (tx) => {
+      const existing = await tx.order.findUnique({
+        where: { id: orderId },
+        include: {
+          shipment: true,
+          items: {
+            include: {
+              product: { select: { sellerId: true } },
+            },
+          },
+        },
+      });
+
+      if (!existing) {
+        throw new AppError('ORDER_NOT_FOUND', 'Kòmand la pa jwenn.', 404);
+      }
+
+      const ownsItem = existing.items.some(
+        (item) => item.product.sellerId === actor.id
+      );
+
+      if (!ownsItem && actor.role !== 'ADMIN') {
+        throw new AppError(
+          'FORBIDDEN',
+          'Ou pa gen pèmisyon pou modifye livrezon kòmand sa a.',
+          403
+        );
+      }
+
+      const now = new Date();
+      const shippedAt =
+        input.status === 'IN_TRANSIT' || input.status === 'OUT_FOR_DELIVERY'
+          ? existing.shipment?.shippedAt ?? now
+          : existing.shipment?.shippedAt ?? null;
+      const deliveredAt =
+        input.status === 'DELIVERED'
+          ? existing.shipment?.deliveredAt ?? now
+          : existing.shipment?.deliveredAt ?? null;
+
+      const shipment = await tx.shipment.upsert({
+        where: { orderId },
+        create: {
+          orderId,
+          carrier: input.carrier?.trim() || null,
+          trackingCode: input.trackingCode?.trim() || null,
+          status: input.status,
+          estimatedDelivery: input.estimatedDelivery
+            ? new Date(input.estimatedDelivery)
+            : null,
+          shippedAt,
+          deliveredAt,
+        },
+        update: {
+          carrier: input.carrier !== undefined ? input.carrier.trim() || null : undefined,
+          trackingCode:
+            input.trackingCode !== undefined
+              ? input.trackingCode.trim() || null
+              : undefined,
+          status: input.status,
+          estimatedDelivery: input.estimatedDelivery
+            ? new Date(input.estimatedDelivery)
+            : undefined,
+          shippedAt,
+          deliveredAt,
+        },
+      });
+
+      // Sincroniza o status do pedido conforme o avanço da entrega
+      if (existing.status !== 'CANCELLED') {
+        if (input.status === 'DELIVERED') {
+          await tx.order.update({
+            where: { id: orderId },
+            data: { status: 'DELIVERED' },
+          });
+        } else if (
+          input.status === 'IN_TRANSIT' ||
+          input.status === 'OUT_FOR_DELIVERY'
+        ) {
+          await tx.order.update({
+            where: { id: orderId },
+            data: { status: 'SHIPPED' },
+          });
+        }
+      }
+
+      return shipment;
     });
   },
 };
