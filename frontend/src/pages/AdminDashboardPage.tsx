@@ -196,6 +196,14 @@ export function AdminDashboardPage() {
             <p className="mt-2 text-2xl font-black text-gray-900">
               {formatPrice(overview.totalRevenueCents)}
             </p>
+            <p className="mt-2 text-2xl font-black text-gray-900">
+                {formatPrice(overview.totalRevenueCents)}
+              </p>
+              <p className="mt-1 text-xs font-medium text-brand-primary">
+                {t('admin.overview.platformFees', {
+                  fees: formatPrice(overview.totalPlatformFeesCents ?? 0),
+                })}
+              </p>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">

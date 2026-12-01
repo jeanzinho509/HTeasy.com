@@ -112,17 +112,74 @@
     "itemsLabel": "Atik ({{count}})",
     "shippingLabel": "Livrezon",
     "shippingFree": "Gratis",
+    "freeFirstOrder": "Livrezon gratis sou premye acha ou!",
+    "freeThreshold": "Livrezon gratis apati $50.00!",
+    "shippingHint": "Livrezon gratis pou kòmand apati $50.00.",
+    "paymentMethodLabel": "Metòd peman",
     "totalLabel": "Total",
     "addressLabel": "Adrès livrezon",
     "addressPlaceholder": "Egzanp: 12 Rue Capois, Port-au-Prince, Haiti",
-    "placeOrder": "Konfime kòmand la",
-    "placingOrder": "Ap anrejistre kòmand la...",
+    "placeOrder": "Kontinye nan peman an",
+    "placingOrder": "Ap kreye kòmand la...",
     "errors": {
       "INSUFFICIENT_STOCK": "Pa gen ase stòk pou kantite ou mande a.",
       "PRODUCT_UNAVAILABLE": "Youn nan pwodwi yo pa disponib ankò.",
       "EMPTY_CART": "Panye ou an vid.",
       "VALIDATION_ERROR": "Tanpri antre yon adrès livrezon ki valid (omwen 5 karaktè).",
       "GENERIC": "Nou pa t ka trete demann lan. Tanpri eseye ankò."
+    }
+  },
+  "payment": {
+    "title": "Peman Kòmand la",
+    "sandboxBanner": "Mòd Tès (Sandbox): okenn lajan reyèl pap retire. Sèvi ak bouton ki anba yo pou teste konfimasyon oswa refi peman an.",
+    "loading": "Ap chaje detay peman an...",
+    "notFound": "Kòmand sa a pa jwenn.",
+    "backToOrders": "Ale nan kòmand mwen yo",
+    "chooseProvider": "Chwazi oswa chanje metòd peman an",
+    "providers": {
+      "STRIPE": "Stripe (Kat kredi / debi)",
+      "PAYPAL": "PayPal",
+      "CASHAPP": "Cash App Pay"
+    },
+    "status": {
+      "PENDING": "Peman an atant",
+      "SUCCEEDED": "Peman konfime",
+      "FAILED": "Peman refize",
+      "REFUNDED": "Ranbouse"
+    },
+    "reference": "Referans: {{id}}",
+    "subtotal": "Soutotal",
+    "shipping": "Livrezon",
+    "totalToPay": "Total pou peye",
+    "approveButton": "Konfime peman ({{provider}})",
+    "declineButton": "Simile peman refize",
+    "processing": "Ap trete peman an...",
+    "alreadyPaid": "Kòmand sa a deja peye avèk siksè!",
+    "alreadyCancelled": "Kòmand sa a anile oswa ranbouse.",
+    "failedNotice": "Peman an refize. Ou ka eseye ankò oswa chwazi yon lòt metòd.",
+    "errors": {
+      "SANDBOX_DISABLED": "Mòd tès peman an dezaktive.",
+      "INVALID_PAYMENT_STATE": "Estati peman an pa pèmèt aksyon sa a.",
+      "GENERIC": "Gen yon erè pandan tretman peman an."
+    }
+  },
+  "shipment": {
+    "title": "Swivi Livrezon",
+    "carrier": "Konpayi livrezon",
+    "carrierPlaceholder": "Egzanp: HTEasy Express, DHL",
+    "trackingCode": "Kòd swivi",
+    "trackingPlaceholder": "Egzanp: HTE-2026-0001",
+    "noTracking": "Kòd swivi a poko disponib",
+    "statusLabel": "Estati livrezon",
+    "saveButton": "Mete ajou livrezon an",
+    "saving": "Ap anrejistre...",
+    "updatedNotice": "Enfòmasyon livrezon an mete ajou!",
+    "status": {
+      "PREPARING": "Ap prepare",
+      "IN_TRANSIT": "An wout",
+      "OUT_FOR_DELIVERY": "Soti pou livre",
+      "DELIVERED": "Livre",
+      "RETURNED": "Retounen"
     }
   },
   "orders": {
@@ -133,10 +190,17 @@
     "emptyTitle": "Ou poko pase okenn kòmand",
     "emptyDesc": "Lè ou fin achte, tout kòmand ou yo ap parèt isit la.",
     "orderCreated": "Kòmand ou an anrejistre avèk siksè!",
+    "orderPaid": "Peman an konfime avèk siksè! Kòmand ou an ap prepare pou livrezon.",
+    "orderRefunded": "Ranbousman tès la fèt epi stòk pwodwi a retounen.",
     "orderNumber": "Kòmand #{{id}}",
     "shippingTo": "Adrès livrezon",
     "quantityShort": "Kt: {{count}}",
+    "subtotal": "Soutotal",
+    "shipping": "Livrezon",
     "total": "Total",
+    "payNow": "Peye kounye a",
+    "simulateRefund": "Simile ranbousman (Tès)",
+    "confirmRefund": "Èske ou vle simile yon ranbousman pou kòmand sa a? Sa ap anile kòmand la epi retounen stòk la.",
     "status": {
       "PENDING": "An atant",
       "PAID": "Peye",
@@ -147,12 +211,13 @@
   },
   "seller": {
     "title": "Espas Vandè",
-    "subtitle": "Jere pwodwi ou yo, stòk ou ak kòmand kliyan yo.",
+    "subtitle": "Jere pwodwi ou yo, stòk ou, kòmand yo ak livrezon kliyan yo.",
     "loading": "Ap chaje espas vandè a...",
     "accessDeniedTitle": "Aksè rezève pou vandè yo",
     "accessDeniedDesc": "Kont ou a dwe gen wòl Vandè oswa Administratè pou aksè paj sa a.",
     "stats": {
-      "revenue": "Revni total",
+      "revenue": "Revni nèt ou",
+      "grossAndFee": "Brit {{gross}} · Komisyon {{fee}}",
       "orders": "Kòmand resevwa",
       "unitsSold": "Inite vann",
       "products": "Pwodwi aktif",
@@ -193,7 +258,7 @@
     "emptyOrders": "Ou poko resevwa okenn kòmand.",
     "buyerLabel": "Achtè",
     "statusLabel": "Estati kòmand la",
-    "sellerSubtotal": "Total ou",
+    "sellerSubtotal": "Brit: {{gross}} · Komisyon: {{fee}} · Nèt: {{net}}",
     "savedNotice": "Chanjman yo anrejistre avèk siksè!",
     "errors": {
       "INVALID_PRICE": "Antre yon pri USD ki valid (plis pase 0).",
@@ -204,12 +269,13 @@
   },
   "admin": {
     "title": "Pano Administrasyon",
-    "subtitle": "Siveye itilizatè yo, kategori yo ak tout kòmand sou HTEasy.",
+    "subtitle": "Siveye itilizatè yo, kategori yo, komisyon yo ak tout kòmand sou HTEasy.",
     "loading": "Ap chaje pano administrasyon an...",
     "accessDeniedTitle": "Aksè rezève pou administratè yo",
     "accessDeniedDesc": "Se sèlman kont Administratè ki ka jere platfòm nan.",
     "overview": {
       "revenue": "Revni platfòm nan",
+      "platformFees": "Komisyon HTEasy: {{fees}}",
       "orders": "Total kòmand",
       "users": "Itilizatè ({{sellers}} vandè)",
       "catalog": "Pwodwi / Kategori"

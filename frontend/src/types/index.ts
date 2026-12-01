@@ -7,6 +7,17 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED';
 
+export type PaymentProvider = 'STRIPE' | 'PAYPAL' | 'CASHAPP';
+
+export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
+
+export type ShipmentStatus =
+  | 'PREPARING'
+  | 'IN_TRANSIT'
+  | 'OUT_FOR_DELIVERY'
+  | 'DELIVERED'
+  | 'RETURNED';
+
 export interface User {
   id: string;
   name: string;
@@ -70,6 +81,37 @@ export interface Cart {
   items: CartItem[];
   itemCount: number;
   subtotalCents: number;
+  shippingCents: number;
+  freeShipping: boolean;
+  freeShippingReason: 'FIRST_ORDER' | 'ORDER_THRESHOLD' | null;
+  totalCents: number;
+}
+
+export interface Payment {
+  id: string;
+  orderId: string;
+  provider: PaymentProvider;
+  mode: string;
+  status: PaymentStatus;
+  amountCents: number;
+  platformFeeCents: number;
+  sellerPayoutCents: number;
+  externalId: string;
+  failureReason: string | null;
+  paidAt: string | null;
+  refundedAt: string | null;
+  createdAt: string;
+}
+
+export interface Shipment {
+  id: string;
+  orderId: string;
+  carrier: string | null;
+  trackingCode: string | null;
+  status: ShipmentStatus;
+  estimatedDelivery: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
 }
 
 export interface OrderItem {
@@ -88,10 +130,16 @@ export interface OrderItem {
 export interface Order {
   id: string;
   status: OrderStatus;
+  subtotalCents: number;
+  shippingCents: number;
+  platformFeeCents: number;
+  sellerPayoutCents: number;
   totalCents: number;
   shippingAddress: string;
   createdAt: string;
   items: OrderItem[];
+  payment?: Payment | null;
+  shipment?: Shipment | null;
 }
 
 export interface SellerStats {
@@ -101,6 +149,8 @@ export interface SellerStats {
   totalOrders: number;
   unitsSold: number;
   revenueCents: number;
+  platformFeeCents: number;
+  netPayoutCents: number;
 }
 
 export interface SellerOrder {
@@ -108,6 +158,8 @@ export interface SellerOrder {
   status: OrderStatus;
   totalCents: number;
   sellerTotalCents: number;
+  sellerFeeCents: number;
+  sellerNetCents: number;
   shippingAddress: string;
   createdAt: string;
   buyer: {
@@ -115,6 +167,8 @@ export interface SellerOrder {
     name: string;
     email: string;
   };
+  payment?: Payment | null;
+  shipment?: Shipment | null;
   items: OrderItem[];
 }
 
@@ -125,6 +179,7 @@ export interface AdminOverview {
   totalCategories: number;
   totalOrders: number;
   totalRevenueCents: number;
+  totalPlatformFeesCents?: number;
 }
 
 export interface AdminUser {
@@ -150,6 +205,8 @@ export interface AdminOrder {
     name: string;
     email: string;
   };
+  payment?: Payment | null;
+  shipment?: Shipment | null;
   items: Array<{
     id: string;
     productId: string;

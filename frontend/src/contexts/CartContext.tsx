@@ -24,6 +24,10 @@ const EMPTY_CART: Cart = {
   items: [],
   itemCount: 0,
   subtotalCents: 0,
+  shippingCents: 0,
+  freeShipping: true,
+  freeShippingReason: null,
+  totalCents: 0,
 };
 
 const CartContext = createContext<CartContextValue | null>(null);

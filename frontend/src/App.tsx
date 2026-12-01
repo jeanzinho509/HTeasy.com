@@ -12,7 +12,7 @@ import { CartPage } from './pages/CartPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { SellerDashboardPage } from './pages/SellerDashboardPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
-
+import { PaymentCheckoutPage } from './pages/PaymentCheckoutPage';
 export function App() {
   return (
     <AuthProvider>
@@ -31,6 +31,7 @@ export function App() {
                 <Route path="/orders" element={<OrdersPage />} />
                 <Route path="/seller" element={<SellerDashboardPage />} />
                 <Route path="/admin" element={<AdminDashboardPage />} />
+                <Route path="/payment/:orderId" element={<PaymentCheckoutPage />} />
               </Routes>
             </main>
             <Footer />

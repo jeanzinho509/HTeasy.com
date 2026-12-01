@@ -5,6 +5,7 @@ import axios from 'axios';
 import {
   AlertTriangle,
   CheckCircle2,
+  CreditCard,
   DollarSign,
   Eye,
   EyeOff,
@@ -15,6 +16,7 @@ import {
   ShoppingBag,
   Store,
   Trash2,
+  Truck,
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
@@ -26,6 +28,7 @@ import type {
   Product,
   SellerOrder,
   SellerStats,
+  ShipmentStatus,
 } from '../types';
 
 const ORDER_STATUSES: OrderStatus[] = [
@@ -36,6 +39,14 @@ const ORDER_STATUSES: OrderStatus[] = [
   'CANCELLED',
 ];
 
+const SHIPMENT_STATUSES: ShipmentStatus[] = [
+  'PREPARING',
+  'IN_TRANSIT',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'RETURNED',
+];
+
 const STATUS_STYLES: Record<OrderStatus, string> = {
   PENDING: 'bg-yellow-100 text-yellow-800',
   PAID: 'bg-blue-100 text-blue-800',
@@ -43,6 +54,108 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
   DELIVERED: 'bg-green-100 text-green-800',
   CANCELLED: 'bg-red-100 text-red-800',
 };
+
+function ShipmentEditor({
+  order,
+  onSaved,
+  onError,
+}: {
+  order: SellerOrder;
+  onSaved: () => Promise<void>;
+  onError: (err: unknown) => void;
+}) {
+  const { t } = useTranslation();
+  const [carrier, setCarrier] = useState(order.shipment?.carrier || '');
+  const [trackingCode, setTrackingCode] = useState(
+    order.shipment?.trackingCode || ''
+  );
+  const [status, setStatus] = useState<ShipmentStatus>(
+    order.shipment?.status || 'PREPARING'
+  );
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setCarrier(order.shipment?.carrier || '');
+    setTrackingCode(order.shipment?.trackingCode || '');
+    setStatus(order.shipment?.status || 'PREPARING');
+  }, [order.shipment]);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api.patch(`/seller/orders/${order.id}/shipment`, {
+        carrier,
+        trackingCode,
+        status,
+      });
+      await onSaved();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="grid grid-cols-1 gap-2 border-t border-gray-100 bg-blue-50/40 px-5 py-3.5 sm:grid-cols-4 sm:items-end"
+    >
+      <div>
+        <label className="block text-[11px] font-semibold text-gray-600">
+          {t('shipment.carrier')}
+        </label>
+        <input
+          type="text"
+          value={carrier}
+          onChange={(e) => setCarrier(e.target.value)}
+          placeholder={t('shipment.carrierPlaceholder')}
+          className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-primary"
+        />
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-semibold text-gray-600">
+          {t('shipment.trackingCode')}
+        </label>
+        <input
+          type="text"
+          value={trackingCode}
+          onChange={(e) => setTrackingCode(e.target.value)}
+          placeholder={t('shipment.trackingPlaceholder')}
+          className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-primary"
+        />
+      </div>
+
+      <div>
+        <label className="block text-[11px] font-semibold text-gray-600">
+          {t('shipment.statusLabel')}
+        </label>
+        <select
+          value={status}
+          onChange={(e) => setStatus(e.target.value as ShipmentStatus)}
+          className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-primary"
+        >
+          {SHIPMENT_STATUSES.map((s) => (
+            <option key={s} value={s}>
+              {t(`shipment.status.${s}`)}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <button
+        type="submit"
+        disabled={saving || order.status === 'CANCELLED'}
+        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md bg-brand-primary px-3 py-1.5 text-xs font-bold text-white transition hover:bg-brand-secondary disabled:opacity-50"
+      >
+        <Truck size={14} />
+        {saving ? t('shipment.saving') : t('shipment.saveButton')}
+      </button>
+    </form>
+  );
+}
 
 export function SellerDashboardPage() {
   const { t } = useTranslation();
@@ -57,7 +170,6 @@ export function SellerDashboardPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  // Estado do formulário de criação/edição de produto
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [title, setTitle] = useState('');
@@ -308,7 +420,13 @@ export function SellerDashboardPage() {
               <DollarSign size={18} className="text-brand-primary" />
             </div>
             <p className="mt-2 text-2xl font-black text-gray-900">
-              {formatPrice(stats.revenueCents)}
+              {formatPrice(stats.netPayoutCents ?? stats.revenueCents)}
+            </p>
+            <p className="mt-1 text-[11px] text-gray-500">
+              {t('seller.stats.grossAndFee', {
+                gross: formatPrice(stats.revenueCents),
+                fee: formatPrice(stats.platformFeeCents ?? 0),
+              })}
             </p>
           </div>
 
@@ -648,6 +766,7 @@ export function SellerDashboardPage() {
                 key={order.id}
                 className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm"
               >
+                {/* Cabeçalho do card */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-gray-50 px-5 py-3.5 text-sm">
                   <div>
                     <span className="font-bold text-gray-900">
@@ -662,7 +781,16 @@ export function SellerDashboardPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  {/* Badge do pagamento + status do pedido */}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {order.payment && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
+                        <CreditCard size={12} />
+                        {order.payment.provider} ·{' '}
+                        {t(`payment.status.${order.payment.status}`)}
+                      </span>
+                    )}
+
                     <span
                       className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLES[order.status]}`}
                     >
@@ -687,6 +815,7 @@ export function SellerDashboardPage() {
                   </div>
                 </div>
 
+                {/* Itens do pedido */}
                 <div className="divide-y divide-gray-100 px-5">
                   {order.items.map((item) => (
                     <div
@@ -707,13 +836,28 @@ export function SellerDashboardPage() {
                   ))}
                 </div>
 
+                {/* Editor de rastreamento (logo antes do rodapé de endereço) */}
+                <ShipmentEditor
+                  order={order}
+                  onSaved={async () => {
+                    setNotice(t('shipment.updatedNotice'));
+                    await loadData();
+                  }}
+                  onError={(err) => setError(extractError(err))}
+                />
+
+                {/* Rodapé de endereço e resumo financeiro */}
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/60 px-5 py-3 text-xs text-gray-600 sm:text-sm">
                   <div className="flex items-center gap-1.5">
                     <MapPin size={15} className="shrink-0 text-brand-primary" />
                     <span>{order.shippingAddress}</span>
                   </div>
-                  <p className="font-extrabold text-gray-900">
-                    {t('seller.sellerSubtotal')}: {formatPrice(order.sellerTotalCents)}
+                  <p className="text-xs font-bold text-gray-900 sm:text-sm">
+                    {t('seller.sellerSubtotal', {
+                      gross: formatPrice(order.sellerTotalCents),
+                      fee: formatPrice(order.sellerFeeCents ?? 0),
+                      net: formatPrice(order.sellerNetCents ?? order.sellerTotalCents),
+                    })}
                   </p>
                 </div>
               </div>

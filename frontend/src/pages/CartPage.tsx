@@ -2,19 +2,33 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Minus, Package, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import {
+  CreditCard,
+  Minus,
+  Package,
+  Plus,
+  ShoppingCart,
+  Trash2,
+  Truck,
+} from 'lucide-react';
 import { api } from '../lib/api';
 import { formatPrice } from '../lib/formatPrice';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
+import type { Order, PaymentProvider } from '../types';
+
+const PAYMENT_PROVIDERS: PaymentProvider[] = ['STRIPE', 'PAYPAL', 'CASHAPP'];
 
 export function CartPage() {
   const { t } = useTranslation();
   const { user, isLoading: authLoading } = useAuth();
-  const { cart, isLoading, updateItem, removeItem, clearCart, refreshCart } = useCart();
+  const { cart, isLoading, updateItem, removeItem, clearCart, refreshCart } =
+    useCart();
   const navigate = useNavigate();
 
   const [shippingAddress, setShippingAddress] = useState('');
+  const [paymentProvider, setPaymentProvider] =
+    useState<PaymentProvider>('STRIPE');
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,9 +73,12 @@ export function CartPage() {
     setSubmittingOrder(true);
 
     try {
-      await api.post('/orders', { shippingAddress: shippingAddress.trim() });
+      const { data } = await api.post<{ order: Order }>('/orders', {
+        shippingAddress: shippingAddress.trim(),
+        paymentProvider,
+      });
       await refreshCart();
-      navigate('/orders?created=1');
+      navigate(`/payment/${data.order.id}`);
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -85,7 +102,9 @@ export function CartPage() {
           <h1 className="mt-4 text-xl font-bold text-gray-900">
             {t('cart.loginRequiredTitle')}
           </h1>
-          <p className="mt-2 text-sm text-gray-500">{t('cart.loginRequiredDesc')}</p>
+          <p className="mt-2 text-sm text-gray-500">
+            {t('cart.loginRequiredDesc')}
+          </p>
           <Link
             to="/login"
             className="mt-6 inline-block rounded-lg bg-brand-primary px-6 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary"
@@ -102,7 +121,9 @@ export function CartPage() {
       <div className="mx-auto max-w-md px-4 py-16 text-center">
         <div className="rounded-xl border border-gray-200 bg-white p-8 shadow-sm">
           <ShoppingCart size={40} className="mx-auto text-gray-400" />
-          <h1 className="mt-4 text-xl font-bold text-gray-900">{t('cart.emptyTitle')}</h1>
+          <h1 className="mt-4 text-xl font-bold text-gray-900">
+            {t('cart.emptyTitle')}
+          </h1>
           <p className="mt-2 text-sm text-gray-500">{t('cart.emptyDesc')}</p>
           <Link
             to="/catalog"
@@ -177,7 +198,9 @@ export function CartPage() {
                       <button
                         type="button"
                         disabled={isBusy || item.quantity <= 1}
-                        onClick={() => handleQuantityChange(item.id, item.quantity - 1)}
+                        onClick={() =>
+                          handleQuantityChange(item.id, item.quantity - 1)
+                        }
                         className="cursor-pointer px-2.5 py-1 text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Minus size={14} />
@@ -188,7 +211,9 @@ export function CartPage() {
                       <button
                         type="button"
                         disabled={isBusy || item.quantity >= item.product.stock}
-                        onClick={() => handleQuantityChange(item.id, item.quantity + 1)}
+                        onClick={() =>
+                          handleQuantityChange(item.id, item.quantity + 1)
+                        }
                         className="cursor-pointer px-2.5 py-1 text-gray-600 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <Plus size={14} />
@@ -217,27 +242,79 @@ export function CartPage() {
           })}
         </div>
 
-        {/* Resumo e Checkout */}
+        {/* Resumo, frete e método de pagamento */}
         <form
           onSubmit={handleCheckout}
           className="h-fit rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-4"
         >
-          <h2 className="text-lg font-bold text-gray-900">{t('cart.summaryTitle')}</h2>
+          <h2 className="text-lg font-bold text-gray-900">
+            {t('cart.summaryTitle')}
+          </h2>
 
           <div className="mt-4 space-y-2.5 border-b border-gray-100 pb-4 text-sm">
             <div className="flex justify-between text-gray-600">
               <span>{t('cart.itemsLabel', { count: cart.itemCount })}</span>
               <span>{formatPrice(cart.subtotalCents)}</span>
             </div>
+
             <div className="flex justify-between text-gray-600">
               <span>{t('cart.shippingLabel')}</span>
-              <span className="font-medium text-green-600">{t('cart.shippingFree')}</span>
+              {cart.freeShipping ? (
+                <span className="font-semibold text-green-600">
+                  {t('cart.shippingFree')}
+                </span>
+              ) : (
+                <span className="font-medium text-gray-900">
+                  {formatPrice(cart.shippingCents)}
+                </span>
+              )}
             </div>
+
+            <p className="flex items-center gap-1.5 text-xs text-gray-500">
+              <Truck size={14} className="shrink-0 text-brand-primary" />
+              <span>
+                {cart.freeShippingReason === 'FIRST_ORDER'
+                  ? t('cart.freeFirstOrder')
+                  : cart.freeShippingReason === 'ORDER_THRESHOLD'
+                    ? t('cart.freeThreshold')
+                    : t('cart.shippingHint')}
+              </span>
+            </p>
           </div>
 
           <div className="mt-4 flex justify-between text-lg font-extrabold text-gray-900">
             <span>{t('cart.totalLabel')}</span>
-            <span>{formatPrice(cart.subtotalCents)}</span>
+            <span>{formatPrice(cart.totalCents)}</span>
+          </div>
+
+          {/* Seletor de provedor */}
+          <div className="mt-5">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
+              <CreditCard size={16} className="text-brand-primary" />
+              {t('cart.paymentMethodLabel')}
+            </p>
+            <div className="mt-2 space-y-2">
+              {PAYMENT_PROVIDERS.map((provider) => (
+                <label
+                  key={provider}
+                  className={`flex cursor-pointer items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition ${
+                    paymentProvider === provider
+                      ? 'border-brand-primary bg-brand-light/60 font-semibold text-brand-secondary'
+                      : 'border-gray-200 text-gray-700 hover:border-gray-300'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="paymentProvider"
+                    value={provider}
+                    checked={paymentProvider === provider}
+                    onChange={() => setPaymentProvider(provider)}
+                    className="accent-brand-primary"
+                  />
+                  <span>{t(`payment.providers.${provider}`)}</span>
+                </label>
+              ))}
+            </div>
           </div>
 
           <div className="mt-5">
