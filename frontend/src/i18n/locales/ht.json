@@ -1,0 +1,43 @@
+{
+  "header": {
+    "searchPlaceholder": "Chèche pwodwi, mak ak plis ankò...",
+    "searchAria": "Chèche",
+    "catalog": "Katalòg",
+    "signIn": "Konekte",
+    "cartAria": "Panye"
+  },
+  "home": {
+    "heroTitle": "LIVREZON GRATIS",
+    "heroSubtitle": "Sou premye acha ou sou HTEasy Marketplace.",
+    "exploreOffers": "Dekouvri òf yo",
+    "highlights": {
+      "shippingTitle": "Livrezon gratis",
+      "shippingDesc": "Sou premye acha ou",
+      "paymentTitle": "Peman an sekirite",
+      "paymentDesc": "Peye rapid epi an sekirite",
+      "offersTitle": "Òf chak jou",
+      "offersDesc": "Rabè nan plizyè kategori",
+      "guaranteeTitle": "Acha garanti",
+      "guaranteeDesc": "Retou senp epi gratis"
+    },
+    "popularCategories": "Kategori popilè",
+    "categories": {
+      "electronics": "Elektwonik",
+      "fashion": "Mòd",
+      "home": "Kay",
+      "sports": "Espò"
+    }
+  },
+  "footer": {
+    "rights": "© {{year}} HTEasy Marketplace. Tout dwa rezève.",
+    "catalog": "Katalòg",
+    "myAccount": "Kont mwen",
+    "cart": "Panye"
+  },
+  "pages": {
+    "catalogTitle": "Katalòg Pwodwi yo",
+    "loginTitle": "Konekte sou kont ou",
+    "cartTitle": "Panye Acha",
+    "underConstruction": "Paj sa a nan konstriksyon pou MVP 1.0."
+  }
+}

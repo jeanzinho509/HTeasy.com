@@ -1,13 +1,16 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { HomePage } from './pages/HomePage';
 
-function PlaceholderPage({ title }: { title: string }) {
+function PlaceholderPage({ titleKey }: { titleKey: string }) {
+  const { t } = useTranslation();
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-12">
-      <h1 className="text-2xl font-bold text-gray-800">{title}</h1>
-      <p className="mt-2 text-gray-600">Página em construção para o MVP 1.0.</p>
+      <h1 className="text-2xl font-bold text-gray-800">{t(titleKey)}</h1>
+      <p className="mt-2 text-gray-600">{t('pages.underConstruction')}</p>
     </div>
   );
 }
@@ -20,9 +23,9 @@ export function App() {
         <main className="flex-1">
           <Routes>
             <Route path="/" element={<HomePage />} />
-            <Route path="/catalog" element={<PlaceholderPage title="Catálogo de Produtos" />} />
-            <Route path="/login" element={<PlaceholderPage title="Entrar na conta" />} />
-            <Route path="/cart" element={<PlaceholderPage title="Carrinho de Compras" />} />
+            <Route path="/catalog" element={<PlaceholderPage titleKey="pages.catalogTitle" />} />
+            <Route path="/login" element={<PlaceholderPage titleKey="pages.loginTitle" />} />
+            <Route path="/cart" element={<PlaceholderPage titleKey="pages.cartTitle" />} />
           </Routes>
         </main>
         <Footer />

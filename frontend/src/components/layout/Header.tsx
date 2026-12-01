@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { Search, ShoppingCart, User } from 'lucide-react';
 
 export function Header() {
+  const { t } = useTranslation();
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
@@ -29,12 +31,12 @@ export function Header() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Buscar produtos, marcas e muito mais..."
+            placeholder={t('header.searchPlaceholder')}
             className="w-full px-4 py-2 text-sm text-gray-800 outline-none"
           />
           <button
             type="submit"
-            aria-label="Pesquisar"
+            aria-label={t('header.searchAria')}
             className="cursor-pointer bg-brand-light px-4 text-brand-primary transition hover:bg-blue-100"
           >
             <Search size={18} />
@@ -43,15 +45,15 @@ export function Header() {
 
         <nav className="flex items-center gap-5 text-sm font-medium">
           <Link to="/catalog" className="transition hover:text-brand-highlight">
-            Catálogo
+            {t('header.catalog')}
           </Link>
           <Link to="/login" className="flex items-center gap-1.5 transition hover:text-brand-highlight">
             <User size={18} />
-            <span>Entrar</span>
+            <span>{t('header.signIn')}</span>
           </Link>
           <Link
             to="/cart"
-            aria-label="Carrinho"
+            aria-label={t('header.cartAria')}
             className="flex items-center transition hover:text-brand-highlight"
           >
             <ShoppingCart size={20} />
