@@ -35,6 +35,7 @@ export function Header() {
 
   const canSell = user?.role === 'SELLER' || user?.role === 'ADMIN';
   const isAdmin = user?.role === 'ADMIN';
+  const shortName = (user?.preferredName || user?.name || '').split(' ')[0];
 
   return (
     <header className="bg-brand-primary text-white shadow-md">
@@ -87,10 +88,22 @@ export function Header() {
                 <span className="hidden lg:inline">{t('header.orders')}</span>
               </Link>
 
-              <span className="hidden items-center gap-1 text-blue-100 sm:flex">
-                <User size={18} />
-                <span>{user.name.split(' ')[0]}</span>
-              </span>
+              <Link
+                to="/profile"
+                title={t('header.profile')}
+                className="flex items-center gap-1.5 text-blue-100 transition hover:text-brand-highlight"
+              >
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt={shortName}
+                    className="h-6 w-6 rounded-full object-cover ring-1 ring-white/50"
+                  />
+                ) : (
+                  <User size={18} />
+                )}
+                <span className="hidden sm:inline">{shortName}</span>
+              </Link>
 
               <button
                 type="button"

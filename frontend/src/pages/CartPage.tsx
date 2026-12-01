@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import {
   CreditCard,
+  MapPin,
   Minus,
   Package,
   Plus,
@@ -15,7 +16,7 @@ import { api } from '../lib/api';
 import { formatPrice } from '../lib/formatPrice';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
-import type { Order, PaymentProvider } from '../types';
+import type { Address, Order, PaymentProvider } from '../types';
 
 const PAYMENT_PROVIDERS: PaymentProvider[] = ['STRIPE', 'PAYPAL', 'CASHAPP'];
 
@@ -26,12 +27,56 @@ export function CartPage() {
     useCart();
   const navigate = useNavigate();
 
+  const [savedAddresses, setSavedAddresses] = useState<Address[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>('');
+  const [useManualAddress, setUseManualAddress] = useState(false);
   const [shippingAddress, setShippingAddress] = useState('');
-  const [paymentProvider, setPaymentProvider] =
-    useState<PaymentProvider>('STRIPE');
+  const [paymentProvider, setPaymentProvider] = useState<PaymentProvider>(
+    user?.preferredPaymentProvider || 'STRIPE'
+  );
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (user?.preferredPaymentProvider) {
+      setPaymentProvider(user.preferredPaymentProvider);
+    }
+  }, [user?.preferredPaymentProvider]);
+
+  useEffect(() => {
+    if (!user) {
+      setSavedAddresses([]);
+      setSelectedAddressId('');
+      return;
+    }
+
+    let cancelled = false;
+    api
+      .get<{ addresses: Address[] }>('/profile/addresses')
+      .then((res) => {
+        if (cancelled) return;
+        const list = res.data.addresses;
+        setSavedAddresses(list);
+        if (list.length > 0) {
+          const defaultAddr = list.find((a) => a.isDefault) || list[0];
+          setSelectedAddressId(defaultAddr.id);
+          setUseManualAddress(false);
+        } else {
+          setUseManualAddress(true);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSavedAddresses([]);
+          setUseManualAddress(true);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   function extractError(err: unknown): string {
     if (axios.isAxiosError(err)) {
@@ -73,10 +118,12 @@ export function CartPage() {
     setSubmittingOrder(true);
 
     try {
-      const { data } = await api.post<{ order: Order }>('/orders', {
-        shippingAddress: shippingAddress.trim(),
-        paymentProvider,
-      });
+      const payload =
+        !useManualAddress && selectedAddressId
+          ? { addressId: selectedAddressId, paymentProvider }
+          : { shippingAddress: shippingAddress.trim(), paymentProvider };
+
+      const { data } = await api.post<{ order: Order }>('/orders', payload);
       await refreshCart();
       navigate(`/payment/${data.order.id}`);
     } catch (err) {
@@ -157,7 +204,7 @@ export function CartPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Lista de itens */}
-        <div className="space-y-4 lg:col-span-8">
+        <div className="space-y-4 lg:col-span-7">
           {cart.items.map((item) => {
             const cover = item.product.images[0]?.url;
             const isBusy = busyItemId === item.id;
@@ -242,10 +289,10 @@ export function CartPage() {
           })}
         </div>
 
-        {/* Resumo, frete e método de pagamento */}
+        {/* Resumo, endereço salvo e método de pagamento */}
         <form
           onSubmit={handleCheckout}
-          className="h-fit rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-4"
+          className="h-fit rounded-xl border border-gray-200 bg-white p-5 shadow-sm lg:col-span-5"
         >
           <h2 className="text-lg font-bold text-gray-900">
             {t('cart.summaryTitle')}
@@ -287,6 +334,96 @@ export function CartPage() {
             <span>{formatPrice(cart.totalCents)}</span>
           </div>
 
+          {/* Seleção de endereço */}
+          <div className="mt-5">
+            <div className="flex items-center justify-between gap-2">
+              <p className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
+                <MapPin size={16} className="text-brand-primary" />
+                {t('cart.addressLabel')}
+              </p>
+              <Link
+                to="/profile?tab=addresses"
+                className="text-xs font-semibold text-brand-primary hover:underline"
+              >
+                {t('cart.manageAddresses')}
+              </Link>
+            </div>
+
+            {savedAddresses.length > 0 && !useManualAddress ? (
+              <div className="mt-2.5 space-y-2">
+                {savedAddresses.map((addr) => (
+                  <label
+                    key={addr.id}
+                    className={`flex cursor-pointer items-start gap-2.5 rounded-lg border p-3 text-xs transition ${
+                      selectedAddressId === addr.id
+                        ? 'border-brand-primary bg-brand-light/60 text-brand-secondary'
+                        : 'border-gray-200 text-gray-700 hover:border-gray-300'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="savedAddress"
+                      checked={selectedAddressId === addr.id}
+                      onChange={() => setSelectedAddressId(addr.id)}
+                      className="mt-0.5 accent-brand-primary"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5 font-semibold text-gray-900">
+                        <span>{addr.label}</span>
+                        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600">
+                          {t(`profile.addresses.types.${addr.type}`)}
+                        </span>
+                        {addr.isDefault && (
+                          <span className="rounded bg-brand-light px-1.5 py-0.5 text-[10px] font-bold text-brand-primary">
+                            {t('cart.defaultBadge')}
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-gray-600">
+                        {addr.recipientName} — {addr.street}, {addr.city}
+                      </p>
+                      {addr.businessHours && (
+                        <p className="mt-0.5 text-[11px] text-gray-500">
+                          {addr.businessHours}
+                        </p>
+                      )}
+                    </div>
+                  </label>
+                ))}
+
+                <button
+                  type="button"
+                  onClick={() => setUseManualAddress(true)}
+                  className="cursor-pointer text-xs font-medium text-brand-primary hover:underline"
+                >
+                  {t('cart.useManualAddress')}
+                </button>
+              </div>
+            ) : (
+              <div className="mt-2">
+                <textarea
+                  id="shippingAddress"
+                  required
+                  minLength={5}
+                  rows={3}
+                  value={shippingAddress}
+                  onChange={(e) => setShippingAddress(e.target.value)}
+                  placeholder={t('cart.addressPlaceholder')}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
+                />
+                {savedAddresses.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setUseManualAddress(false)}
+                    className="mt-1 cursor-pointer text-xs font-medium text-brand-primary hover:underline"
+                  >
+                    {t('cart.useSavedAddress')}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Seletor de provedor */}
           <div className="mt-5">
             <p className="flex items-center gap-1.5 text-sm font-medium text-gray-700">
@@ -315,25 +452,6 @@ export function CartPage() {
                 </label>
               ))}
             </div>
-          </div>
-
-          <div className="mt-5">
-            <label
-              htmlFor="shippingAddress"
-              className="block text-sm font-medium text-gray-700"
-            >
-              {t('cart.addressLabel')}
-            </label>
-            <textarea
-              id="shippingAddress"
-              required
-              minLength={5}
-              rows={3}
-              value={shippingAddress}
-              onChange={(e) => setShippingAddress(e.target.value)}
-              placeholder={t('cart.addressPlaceholder')}
-              className="mt-1.5 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
-            />
           </div>
 
           <button

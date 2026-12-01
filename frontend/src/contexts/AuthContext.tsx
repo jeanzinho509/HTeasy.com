@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
@@ -26,6 +27,7 @@ interface AuthContextValue {
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => void;
+  updateUser: (nextUser: User) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -51,31 +53,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false));
   }, []);
 
-  async function login(input: LoginInput) {
+  const login = useCallback(async (input: LoginInput) => {
     const { data } = await api.post<{ user: User; token: string }>(
       '/auth/login',
       input
     );
     localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
     setUser(data.user);
-  }
+  }, []);
 
-  async function register(input: RegisterInput) {
+  const register = useCallback(async (input: RegisterInput) => {
     const { data } = await api.post<{ user: User; token: string }>(
       '/auth/register',
       input
     );
     localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
     setUser(data.user);
-  }
+  }, []);
 
-  function logout() {
+  const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     setUser(null);
-  }
+  }, []);
+
+  const updateUser = useCallback((nextUser: User) => {
+    setUser(nextUser);
+  }, []);
 
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, isLoading, login, register, logout, updateUser }}
+    >
       {children}
     </AuthContext.Provider>
   );

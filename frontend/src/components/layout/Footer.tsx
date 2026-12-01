@@ -12,7 +12,7 @@ export function Footer() {
           <Link to="/catalog" className="hover:text-white">
             {t('footer.catalog')}
           </Link>
-          <Link to="/login" className="hover:text-white">
+          <Link to="/profile" className="hover:text-white">
             {t('footer.myAccount')}
           </Link>
           <Link to="/cart" className="hover:text-white">

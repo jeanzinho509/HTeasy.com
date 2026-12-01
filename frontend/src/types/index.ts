@@ -1,5 +1,7 @@
 export type Role = 'BUYER' | 'SELLER' | 'ADMIN';
 
+export type AddressType = 'HOME' | 'WORK' | 'OTHER';
+
 export type OrderStatus =
   | 'PENDING'
   | 'PAID'
@@ -21,8 +23,37 @@ export type ShipmentStatus =
 export interface User {
   id: string;
   name: string;
+  preferredName?: string | null;
+  username?: string | null;
   email: string;
+  phone?: string | null;
+  avatarUrl?: string | null;
+  taxAddress?: string | null;
   role: Role;
+  preferredPaymentProvider?: PaymentProvider | null;
+  locationPermission?: boolean;
+  twoFactorEnabled?: boolean;
+  emailVerified?: boolean;
+  phoneVerified?: boolean;
+  cookieAnalytics?: boolean;
+  cookieMarketing?: boolean;
+  createdAt: string;
+}
+
+export interface Address {
+  id: string;
+  label: string;
+  recipientName: string;
+  phone: string | null;
+  street: string;
+  city: string;
+  state: string | null;
+  postalCode: string | null;
+  country: string;
+  type: AddressType;
+  businessHours: string | null;
+  notes: string | null;
+  isDefault: boolean;
   createdAt: string;
 }
 

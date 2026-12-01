@@ -10,9 +10,11 @@ import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { CartPage } from './pages/CartPage';
 import { OrdersPage } from './pages/OrdersPage';
+import { PaymentCheckoutPage } from './pages/PaymentCheckoutPage';
 import { SellerDashboardPage } from './pages/SellerDashboardPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
-import { PaymentCheckoutPage } from './pages/PaymentCheckoutPage';
+import { ProfilePage } from './pages/ProfilePage';
+
 export function App() {
   return (
     <AuthProvider>
@@ -29,9 +31,10 @@ export function App() {
                 <Route path="/register" element={<RegisterPage />} />
                 <Route path="/cart" element={<CartPage />} />
                 <Route path="/orders" element={<OrdersPage />} />
+                <Route path="/payment/:orderId" element={<PaymentCheckoutPage />} />
                 <Route path="/seller" element={<SellerDashboardPage />} />
                 <Route path="/admin" element={<AdminDashboardPage />} />
-                <Route path="/payment/:orderId" element={<PaymentCheckoutPage />} />
+                <Route path="/profile" element={<ProfilePage />} />
               </Routes>
             </main>
             <Footer />
