@@ -1,0 +1,12 @@
+import { Router } from 'express';
+import { sellerController } from '../controllers/seller.controller';
+import { requireAuth, requireRole } from '../middlewares/auth';
+
+export const sellerRoutes = Router();
+
+sellerRoutes.use(requireAuth, requireRole('SELLER', 'ADMIN'));
+
+sellerRoutes.get('/stats', sellerController.stats);
+sellerRoutes.get('/products', sellerController.listProducts);
+sellerRoutes.get('/orders', sellerController.listOrders);
+sellerRoutes.patch('/orders/:id/status', sellerController.updateOrderStatus);
