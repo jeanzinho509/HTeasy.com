@@ -233,7 +233,7 @@ export function ImageCropperModal({
           </div>
 
           {/* Controles de Zoom */}
-          <div className="mt-5 flex w-full max-w-[280px] items-center gap-2.5">
+          <div className="mt-5 flex w-full max-w-70 items-center gap-2.5">
             <button
               type="button"
               onClick={() => handleZoomChange(zoom - 0.15)}
