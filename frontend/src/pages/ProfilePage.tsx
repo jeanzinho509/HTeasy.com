@@ -44,8 +44,14 @@ const VALID_TABS: ProfileTab[] = [
   'privacy',
 ];
 
-const PAYMENT_PROVIDERS: PaymentProvider[] = ['STRIPE', 'PAYPAL', 'CASHAPP'];
-
+const PAYMENT_PROVIDERS: PaymentProvider[] = [
+  'MONCASH',
+  'NATCASH',
+  'HAITI_CARD',
+  'STRIPE',
+  'PAYPAL',
+  'CASHAPP',
+];
 export function ProfilePage() {
   const { t } = useTranslation();
   const { user, isLoading: authLoading, updateUser, logout } = useAuth();

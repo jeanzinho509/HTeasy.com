@@ -9,7 +9,17 @@ export type OrderStatus =
   | 'DELIVERED'
   | 'CANCELLED';
 
-export type PaymentProvider = 'STRIPE' | 'PAYPAL' | 'CASHAPP';
+export type FulfillmentType = 'DELIVERY' | 'PICKUP';
+
+export type Currency = 'USD' | 'HTG';
+
+export type PaymentProvider =
+  | 'MONCASH'
+  | 'NATCASH'
+  | 'HAITI_CARD'
+  | 'STRIPE'
+  | 'PAYPAL'
+  | 'CASHAPP';
 
 export type PaymentStatus = 'PENDING' | 'SUCCEEDED' | 'FAILED' | 'REFUNDED';
 
@@ -19,6 +29,22 @@ export type ShipmentStatus =
   | 'OUT_FOR_DELIVERY'
   | 'DELIVERED'
   | 'RETURNED';
+
+export interface PaymentMethodCatalogItem {
+  provider: PaymentProvider;
+  region: 'HAITI_LOCAL' | 'INTERNATIONAL';
+  supportedCurrencies: Currency[];
+  defaultCurrency: Currency;
+  requiresPhone: boolean;
+  requiresCardDetails: boolean;
+}
+
+export interface PaymentMethodsResponse {
+  mode: string;
+  baseCurrency: 'USD';
+  htgExchangeRate: number;
+  methods: PaymentMethodCatalogItem[];
+}
 
 export interface User {
   id: string;
@@ -114,7 +140,7 @@ export interface Cart {
   subtotalCents: number;
   shippingCents: number;
   freeShipping: boolean;
-  freeShippingReason: 'FIRST_ORDER' | 'ORDER_THRESHOLD' | null;
+  freeShippingReason: 'FIRST_ORDER' | 'ORDER_THRESHOLD' | 'SELLER_PICKUP' | null;
   totalCents: number;
 }
 
@@ -125,6 +151,10 @@ export interface Payment {
   mode: string;
   status: PaymentStatus;
   amountCents: number;
+  currency: Currency;
+  chargedAmountCents: number;
+  exchangeRate: number;
+  payerPhone?: string | null;
   platformFeeCents: number;
   sellerPayoutCents: number;
   externalId: string;
@@ -154,6 +184,11 @@ export interface OrderItem {
     id: string;
     title: string;
     slug: string;
+    seller?: {
+      id: string;
+      name: string;
+      phone?: string | null;
+    };
     images: ProductImage[];
   };
 }
@@ -161,6 +196,13 @@ export interface OrderItem {
 export interface Order {
   id: string;
   status: OrderStatus;
+  fulfillmentType: FulfillmentType;
+  isGiftForOther: boolean;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  recipientNote: string | null;
+  pickupCode: string | null;
+  pickedUpAt: string | null;
   subtotalCents: number;
   shippingCents: number;
   platformFeeCents: number;
@@ -187,6 +229,13 @@ export interface SellerStats {
 export interface SellerOrder {
   id: string;
   status: OrderStatus;
+  fulfillmentType: FulfillmentType;
+  isGiftForOther: boolean;
+  recipientName: string | null;
+  recipientPhone: string | null;
+  recipientNote: string | null;
+  pickupCode?: string | null;
+  pickedUpAt: string | null;
   totalCents: number;
   sellerTotalCents: number;
   sellerFeeCents: number;
@@ -228,6 +277,9 @@ export interface AdminUser {
 export interface AdminOrder {
   id: string;
   status: OrderStatus;
+  fulfillmentType?: FulfillmentType;
+  isGiftForOther?: boolean;
+  recipientName?: string | null;
   totalCents: number;
   shippingAddress: string;
   createdAt: string;
