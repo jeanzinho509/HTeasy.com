@@ -3,12 +3,21 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.paymentService = void 0;
 const prisma_1 = require("../lib/prisma");
 const appError_1 = require("../lib/appError");
+const payments_1 = require("../lib/payments");
 function ensureSandboxEnabled() {
     if ((process.env.PAYMENT_MODE || 'sandbox') !== 'sandbox') {
         throw new appError_1.AppError('SANDBOX_DISABLED', 'Mòd tès peman an dezaktive nan anviwònman sa a.', 403);
     }
 }
 exports.paymentService = {
+    getMethods() {
+        return {
+            mode: process.env.PAYMENT_MODE || 'sandbox',
+            baseCurrency: 'USD',
+            htgExchangeRate: (0, payments_1.getHtgExchangeRate)(),
+            methods: payments_1.PAYMENT_METHODS_CATALOG,
+        };
+    },
     async applyEventByOrderId(orderId, event, failureReason) {
         return prisma_1.prisma.$transaction(async (tx) => {
             const order = await tx.order.findUnique({
@@ -88,7 +97,7 @@ exports.paymentService = {
             return { order: updatedOrder, payment: updatedPayment };
         }, { maxWait: 10000, timeout: 20000 });
     },
-    async simulateAction(orderId, actor, event, provider, failureReason) {
+    async simulateAction(orderId, actor, event, options = {}) {
         ensureSandboxEnabled();
         const order = await prisma_1.prisma.order.findUnique({
             where: { id: orderId },
@@ -102,14 +111,25 @@ exports.paymentService = {
         if (!isBuyer && !isAdmin) {
             throw new appError_1.AppError('FORBIDDEN', 'Ou pa gen pèmisyon pou aksyon sa a.', 403);
         }
-        // Permite trocar o provedor (Stripe / PayPal / Cash App) antes de concluir o pagamento
-        if (provider && order.payment.status !== 'SUCCEEDED' && order.payment.status !== 'REFUNDED') {
+        const nextProvider = options.provider ?? order.payment.provider;
+        const canModifyMethod = order.payment.status !== 'SUCCEEDED' && order.payment.status !== 'REFUNDED';
+        if (canModifyMethod &&
+            (options.provider || options.currency || options.payerPhone !== undefined)) {
+            const charge = (0, payments_1.resolvePaymentCharge)(order.payment.amountCents, nextProvider, options.currency);
             await prisma_1.prisma.payment.update({
                 where: { id: order.payment.id },
-                data: { provider },
+                data: {
+                    provider: nextProvider,
+                    currency: charge.currency,
+                    chargedAmountCents: charge.chargedAmountCents,
+                    exchangeRate: charge.exchangeRate,
+                    payerPhone: options.payerPhone !== undefined
+                        ? options.payerPhone.trim() || null
+                        : order.payment.payerPhone,
+                },
             });
         }
-        return this.applyEventByOrderId(orderId, event, failureReason);
+        return this.applyEventByOrderId(orderId, event, options.failureReason);
     },
     async handleWebhook(externalId, event, failureReason) {
         const payment = await prisma_1.prisma.payment.findUnique({

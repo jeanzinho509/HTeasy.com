@@ -1,13 +1,10 @@
 "use strict";
-var __importDefault = (this && this.__importDefault) || function (mod) {
-    return (mod && mod.__esModule) ? mod : { "default": mod };
-};
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.orderService = void 0;
-const node_crypto_1 = __importDefault(require("node:crypto"));
 const prisma_1 = require("../lib/prisma");
 const appError_1 = require("../lib/appError");
 const pricing_1 = require("../lib/pricing");
+const payments_1 = require("../lib/payments");
 const orderInclude = {
     items: {
         include: {
@@ -16,6 +13,13 @@ const orderInclude = {
                     id: true,
                     title: true,
                     slug: true,
+                    seller: {
+                        select: {
+                            id: true,
+                            name: true,
+                            phone: true,
+                        },
+                    },
                     images: {
                         orderBy: { position: 'asc' },
                         take: 1,
@@ -45,47 +49,37 @@ function formatSavedAddress(address) {
 }
 exports.orderService = {
     async createFromCart(buyerId, input) {
-        // Leituras prévias fora da transação para reduzir tempo de lock no Neon
-        const [buyer, savedAddress] = await Promise.all([
-            prisma_1.prisma.user.findUnique({
-                where: { id: buyerId },
-                select: { preferredPaymentProvider: true },
-            }),
-            input.addressId
-                ? prisma_1.prisma.address.findFirst({
-                    where: { id: input.addressId, userId: buyerId },
-                })
-                : !input.shippingAddress?.trim()
-                    ? prisma_1.prisma.address.findFirst({
-                        where: { userId: buyerId },
-                        orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
-                    })
-                    : Promise.resolve(null),
-        ]);
-        let resolvedAddressId = null;
-        let resolvedShippingAddress = input.shippingAddress?.trim() || '';
-        if (input.addressId) {
-            if (!savedAddress) {
-                throw new appError_1.AppError('ADDRESS_NOT_FOUND', 'Adrès livrezon an pa jwenn.', 404);
-            }
-            resolvedAddressId = savedAddress.id;
-            resolvedShippingAddress = formatSavedAddress(savedAddress);
-        }
-        else if (!resolvedShippingAddress) {
-            if (!savedAddress) {
-                throw new appError_1.AppError('ADDRESS_REQUIRED', 'Tanpri chwazi oswa antre yon adrès livrezon.', 400);
-            }
-            resolvedAddressId = savedAddress.id;
-            resolvedShippingAddress = formatSavedAddress(savedAddress);
-        }
-        const paymentProvider = input.paymentProvider || buyer?.preferredPaymentProvider || 'STRIPE';
-        const createdOrderId = await prisma_1.prisma.$transaction(async (tx) => {
-            const [cart, previousOrderCount] = await Promise.all([
+        return prisma_1.prisma.$transaction(async (tx) => {
+            const [buyer, cart, previousOrderCount] = await Promise.all([
+                tx.user.findUnique({
+                    where: { id: buyerId },
+                    select: {
+                        name: true,
+                        phone: true,
+                        preferredPaymentProvider: true,
+                    },
+                }),
                 tx.cart.findUnique({
                     where: { userId: buyerId },
                     include: {
                         items: {
-                            include: { product: true },
+                            include: {
+                                product: {
+                                    include: {
+                                        seller: {
+                                            select: {
+                                                id: true,
+                                                name: true,
+                                                phone: true,
+                                                addresses: {
+                                                    orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+                                                    take: 1,
+                                                },
+                                            },
+                                        },
+                                    },
+                                },
+                            },
                         },
                     },
                 }),
@@ -96,6 +90,82 @@ exports.orderService = {
             if (!cart || cart.items.length === 0) {
                 throw new appError_1.AppError('EMPTY_CART', 'Panye ou an vid. Ajoute pwodwi anvan ou pase kòmand.', 400);
             }
+            const fulfillmentType = input.fulfillmentType || 'DELIVERY';
+            const isGiftForOther = Boolean(input.isGiftForOther);
+            let resolvedAddressId = null;
+            let resolvedShippingAddress = input.shippingAddress?.trim() || '';
+            let resolvedRecipientName = input.recipientName?.trim() || '';
+            let resolvedRecipientPhone = input.recipientPhone?.trim() || '';
+            const resolvedRecipientNote = input.recipientNote?.trim() || null;
+            if (fulfillmentType === 'PICKUP') {
+                if (!resolvedRecipientName) {
+                    resolvedRecipientName = buyer?.name || '';
+                }
+                if (!resolvedRecipientPhone) {
+                    resolvedRecipientPhone = buyer?.phone || '';
+                }
+                if (isGiftForOther && (!input.recipientName?.trim() || !input.recipientPhone?.trim())) {
+                    throw new appError_1.AppError('RECIPIENT_REQUIRED', 'Antre non ak nimewo telefòn moun an Ayiti ki pral pran kòmand la.', 400);
+                }
+                if (!resolvedRecipientName || !resolvedRecipientPhone) {
+                    throw new appError_1.AppError('RECIPIENT_REQUIRED', 'Antre non ak nimewo telefòn moun ki pral fè retrè a kay vandè a.', 400);
+                }
+                // Monta resumo do(s) ponto(s) de retirada a partir dos endereços dos vendedores
+                const sellerLocations = new Map();
+                for (const item of cart.items) {
+                    const seller = item.product.seller;
+                    if (!sellerLocations.has(seller.id)) {
+                        const sellerAddr = seller.addresses[0];
+                        if (sellerAddr) {
+                            sellerLocations.set(seller.id, `${seller.name}: ${formatSavedAddress(sellerAddr)}`);
+                        }
+                        else {
+                            const phoneSuffix = seller.phone ? ` (${seller.phone})` : '';
+                            sellerLocations.set(seller.id, `${seller.name}${phoneSuffix}`);
+                        }
+                    }
+                }
+                resolvedShippingAddress = `Retrè dirèk kay vandè a — ${Array.from(sellerLocations.values()).join(' | ')}`;
+            }
+            else {
+                if (input.addressId) {
+                    const saved = await tx.address.findFirst({
+                        where: { id: input.addressId, userId: buyerId },
+                    });
+                    if (!saved) {
+                        throw new appError_1.AppError('ADDRESS_NOT_FOUND', 'Adrès livrezon an pa jwenn.', 404);
+                    }
+                    resolvedAddressId = saved.id;
+                    resolvedShippingAddress = formatSavedAddress(saved);
+                    if (!resolvedRecipientName)
+                        resolvedRecipientName = saved.recipientName;
+                    if (!resolvedRecipientPhone)
+                        resolvedRecipientPhone = saved.phone || '';
+                }
+                else if (!resolvedShippingAddress) {
+                    const defaultAddress = await tx.address.findFirst({
+                        where: { userId: buyerId },
+                        orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+                    });
+                    if (!defaultAddress) {
+                        throw new appError_1.AppError('ADDRESS_REQUIRED', 'Tanpri chwazi oswa antre yon adrès livrezon an Ayiti.', 400);
+                    }
+                    resolvedAddressId = defaultAddress.id;
+                    resolvedShippingAddress = formatSavedAddress(defaultAddress);
+                    if (!resolvedRecipientName)
+                        resolvedRecipientName = defaultAddress.recipientName;
+                    if (!resolvedRecipientPhone)
+                        resolvedRecipientPhone = defaultAddress.phone || '';
+                }
+                if (isGiftForOther && (!resolvedRecipientName || !resolvedRecipientPhone)) {
+                    throw new appError_1.AppError('RECIPIENT_REQUIRED', 'Antre non ak telefòn moun an Ayiti ki pral resevwa livrezon an.', 400);
+                }
+                if (!resolvedRecipientName)
+                    resolvedRecipientName = buyer?.name || '';
+                if (!resolvedRecipientPhone)
+                    resolvedRecipientPhone = buyer?.phone || '';
+            }
+            const paymentProvider = input.paymentProvider || buyer?.preferredPaymentProvider || 'STRIPE';
             let subtotalCents = 0;
             for (const item of cart.items) {
                 if (!item.product.active) {
@@ -116,13 +186,21 @@ exports.orderService = {
                 }
                 subtotalCents += item.product.priceCents * item.quantity;
             }
-            const financials = (0, pricing_1.calculateOrderFinancials)(subtotalCents, previousOrderCount === 0);
+            const financials = (0, pricing_1.calculateOrderFinancials)(subtotalCents, previousOrderCount === 0, fulfillmentType);
+            const charge = (0, payments_1.resolvePaymentCharge)(financials.totalCents, paymentProvider, input.paymentCurrency);
             const mode = process.env.PAYMENT_MODE || 'sandbox';
-            const externalId = `sim_${paymentProvider.toLowerCase()}_${node_crypto_1.default.randomBytes(6).toString('hex')}`;
+            const externalId = (0, payments_1.generateExternalPaymentId)(paymentProvider);
+            const pickupCode = fulfillmentType === 'PICKUP' ? (0, payments_1.generatePickupCode)() : null;
             const order = await tx.order.create({
                 data: {
                     buyerId,
                     addressId: resolvedAddressId,
+                    fulfillmentType,
+                    isGiftForOther,
+                    recipientName: resolvedRecipientName || null,
+                    recipientPhone: resolvedRecipientPhone || null,
+                    recipientNote: resolvedRecipientNote,
+                    pickupCode,
                     subtotalCents: financials.subtotalCents,
                     shippingCents: financials.shippingCents,
                     platformFeeCents: financials.platformFeeCents,
@@ -142,6 +220,10 @@ exports.orderService = {
                             mode,
                             status: 'PENDING',
                             amountCents: financials.totalCents,
+                            currency: charge.currency,
+                            chargedAmountCents: charge.chargedAmountCents,
+                            exchangeRate: charge.exchangeRate,
+                            payerPhone: input.payerPhone?.trim() || null,
                             platformFeeCents: financials.platformFeeCents,
                             sellerPayoutCents: financials.sellerPayoutCents,
                             externalId,
@@ -149,21 +231,18 @@ exports.orderService = {
                     },
                     shipment: {
                         create: {
+                            carrier: fulfillmentType === 'PICKUP' ? 'Retrè kay vandè a' : null,
                             status: 'PREPARING',
                         },
                     },
                 },
-                select: { id: true },
+                include: orderInclude,
             });
             await tx.cartItem.deleteMany({
                 where: { cartId: cart.id },
             });
-            return order.id;
+            return order;
         }, { maxWait: 10000, timeout: 20000 });
-        return prisma_1.prisma.order.findUniqueOrThrow({
-            where: { id: createdOrderId },
-            include: orderInclude,
-        });
     },
     async listByBuyer(buyerId) {
         return prisma_1.prisma.order.findMany({

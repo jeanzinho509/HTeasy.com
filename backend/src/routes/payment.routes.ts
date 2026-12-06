@@ -4,5 +4,6 @@ import { requireAuth } from '../middlewares/auth';
 
 export const paymentRoutes = Router();
 
+paymentRoutes.get('/methods', paymentController.methods);
 paymentRoutes.post('/webhook/simulated', paymentController.simulatedWebhook);
 paymentRoutes.post('/:orderId/simulate', requireAuth, paymentController.simulate);

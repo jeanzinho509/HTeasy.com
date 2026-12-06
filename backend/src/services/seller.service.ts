@@ -282,4 +282,113 @@ export const sellerService = {
       return shipment;
     });
   },
+      async verifyPickup(
+        orderId: string,
+        actor: { id: string; role: Role },
+        pickupCode: string
+      ) {
+        return prisma.$transaction(
+          async (tx) => {
+            const existing = await tx.order.findUnique({
+              where: { id: orderId },
+              include: {
+                payment: true,
+                shipment: true,
+                items: {
+                  include: {
+                    product: { select: { sellerId: true } },
+                  },
+                },
+              },
+            });
+
+            if (!existing) {
+              throw new AppError('ORDER_NOT_FOUND', 'Kòmand la pa jwenn.', 404);
+            }
+
+            const ownsItem = existing.items.some(
+              (item) => item.product.sellerId === actor.id
+            );
+
+            if (!ownsItem && actor.role !== 'ADMIN') {
+              throw new AppError(
+                'FORBIDDEN',
+                'Ou pa gen pèmisyon pou konfime retrè kòmand sa a.',
+                403
+              );
+            }
+
+            if (existing.fulfillmentType !== 'PICKUP') {
+              throw new AppError(
+                'NOT_A_PICKUP_ORDER',
+                'Kòmand sa a se pou livrezon, li pa pou retrè kay vandè a.',
+                400
+              );
+            }
+
+            if (existing.status === 'CANCELLED') {
+              throw new AppError(
+                'ORDER_ALREADY_CANCELLED',
+                'Kòmand sa a anile.',
+                400
+              );
+            }
+
+            if (existing.payment?.status !== 'SUCCEEDED') {
+              throw new AppError(
+                'PAYMENT_NOT_CONFIRMED',
+                'Peman kòmand sa a poko konfime. Pa remèt pwodwi a anvan peman an konfime.',
+                400
+              );
+            }
+
+            if (existing.pickedUpAt) {
+              throw new AppError(
+                'ALREADY_PICKED_UP',
+                'Kòmand sa a deja retire.',
+                400
+              );
+            }
+
+            const normalizedInput = pickupCode.trim().toUpperCase();
+            const expectedCode = (existing.pickupCode || '').trim().toUpperCase();
+
+            if (!expectedCode || normalizedInput !== expectedCode) {
+              throw new AppError(
+                'INVALID_PICKUP_CODE',
+                'Kòd retrè a pa kòrèk. Verifye kòd la ak moun ki vin pran kòmand la.',
+                400
+              );
+            }
+
+            const now = new Date();
+
+            const [updatedOrder, updatedShipment] = await Promise.all([
+              tx.order.update({
+                where: { id: orderId },
+                data: {
+                  status: 'DELIVERED',
+                  pickedUpAt: now,
+                },
+              }),
+              tx.shipment.upsert({
+                where: { orderId },
+                create: {
+                  orderId,
+                  carrier: 'Retrè kay vandè a',
+                  status: 'DELIVERED',
+                  deliveredAt: now,
+                },
+                update: {
+                  status: 'DELIVERED',
+                  deliveredAt: now,
+                },
+              }),
+            ]);
+
+            return { order: updatedOrder, shipment: updatedShipment };
+          },
+          { maxWait: 10000, timeout: 20000 }
+        );
+      },
 };

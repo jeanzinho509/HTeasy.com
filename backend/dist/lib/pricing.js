@@ -11,8 +11,10 @@ function getPlatformFeePercent() {
         return 10;
     return parsed;
 }
-function calculateOrderFinancials(subtotalCents, isFirstPurchase) {
+function calculateOrderFinancials(subtotalCents, isFirstPurchase, fulfillmentType = 'DELIVERY') {
+    const isPickup = fulfillmentType === 'PICKUP';
     const freeShipping = subtotalCents === 0 ||
+        isPickup ||
         isFirstPurchase ||
         subtotalCents >= exports.FREE_SHIPPING_THRESHOLD_CENTS;
     const shippingCents = freeShipping ? 0 : exports.STANDARD_SHIPPING_CENTS;
@@ -26,11 +28,13 @@ function calculateOrderFinancials(subtotalCents, isFirstPurchase) {
         freeShipping,
         freeShippingReason: subtotalCents === 0
             ? null
-            : isFirstPurchase
-                ? 'FIRST_ORDER'
-                : subtotalCents >= exports.FREE_SHIPPING_THRESHOLD_CENTS
-                    ? 'ORDER_THRESHOLD'
-                    : null,
+            : isPickup
+                ? 'SELLER_PICKUP'
+                : isFirstPurchase
+                    ? 'FIRST_ORDER'
+                    : subtotalCents >= exports.FREE_SHIPPING_THRESHOLD_CENTS
+                        ? 'ORDER_THRESHOLD'
+                        : null,
         totalCents,
         platformFeePercent: feePercent,
         platformFeeCents,

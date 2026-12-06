@@ -4,10 +4,14 @@ exports.paymentController = void 0;
 const zod_1 = require("zod");
 const appError_1 = require("../lib/appError");
 const payment_service_1 = require("../services/payment.service");
+const payments_1 = require("../lib/payments");
 const simulateSchema = zod_1.z.object({
     event: zod_1.z.enum(['payment.succeeded', 'payment.failed', 'payment.refunded']),
-    provider: zod_1.z.enum(['STRIPE', 'PAYPAL', 'CASHAPP']).optional(),
+    provider: zod_1.z.enum(payments_1.ALL_PAYMENT_PROVIDERS).optional(),
+    currency: zod_1.z.enum(['USD', 'HTG']).optional(),
+    payerPhone: zod_1.z.string().trim().max(40).optional(),
     failureReason: zod_1.z.string().trim().max(200).optional(),
+    preferredPaymentProvider: zod_1.z.enum(payments_1.ALL_PAYMENT_PROVIDERS).nullable().optional(),
 });
 const webhookSchema = zod_1.z.object({
     externalId: zod_1.z.string().min(3),
@@ -15,11 +19,19 @@ const webhookSchema = zod_1.z.object({
     failureReason: zod_1.z.string().trim().max(200).optional(),
 });
 exports.paymentController = {
+    methods(_req, res) {
+        return res.json(payment_service_1.paymentService.getMethods());
+    },
     async simulate(req, res, next) {
         try {
             const orderId = String(req.params.orderId);
-            const { event, provider, failureReason } = simulateSchema.parse(req.body);
-            const result = await payment_service_1.paymentService.simulateAction(orderId, req.user, event, provider, failureReason);
+            const { event, provider, currency, payerPhone, failureReason } = simulateSchema.parse(req.body);
+            const result = await payment_service_1.paymentService.simulateAction(orderId, req.user, event, {
+                provider,
+                currency,
+                payerPhone,
+                failureReason,
+            });
             return res.json(result);
         }
         catch (err) {

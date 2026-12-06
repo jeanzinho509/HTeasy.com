@@ -1,8 +1,14 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { orderService } from '../services/order.service';
+import { ALL_PAYMENT_PROVIDERS } from '../lib/payments';
 
 const createOrderSchema = z.object({
+  fulfillmentType: z.enum(['DELIVERY', 'PICKUP']).default('DELIVERY'),
+  isGiftForOther: z.boolean().default(false),
+  recipientName: z.string().trim().max(120).optional(),
+  recipientPhone: z.string().trim().max(40).optional(),
+  recipientNote: z.string().trim().max(300).optional(),
   addressId: z.string().uuid('Adrès la pa valid.').optional(),
   shippingAddress: z
     .string()
@@ -10,7 +16,9 @@ const createOrderSchema = z.object({
     .min(5, 'Antre yon adrès livrezon ki valid (omwen 5 karaktè).')
     .max(300, 'Adrès livrezon an twò long.')
     .optional(),
-  paymentProvider: z.enum(['STRIPE', 'PAYPAL', 'CASHAPP']).optional(),
+  paymentProvider: z.enum(ALL_PAYMENT_PROVIDERS).optional(),
+  paymentCurrency: z.enum(['USD', 'HTG']).optional(),
+  payerPhone: z.string().trim().max(40).optional(),
 });
 
 export const orderController = {

@@ -27,7 +27,20 @@ enum OrderStatus {
   CANCELLED
 }
 
+enum FulfillmentType {
+  DELIVERY
+  PICKUP
+}
+
+enum Currency {
+  USD
+  HTG
+}
+
 enum PaymentProvider {
+  MONCASH
+  NATCASH
+  HAITI_CARD
   STRIPE
   PAYPAL
   CASHAPP
@@ -178,18 +191,25 @@ model CartItem {
 }
 
 model Order {
-  id                String      @id @default(uuid())
-  buyerId           String      @map("buyer_id")
-  addressId         String?     @map("address_id")
-  status            OrderStatus @default(PENDING)
-  subtotalCents     Int         @default(0) @map("subtotal_cents")
-  shippingCents     Int         @default(0) @map("shipping_cents")
-  platformFeeCents  Int         @default(0) @map("platform_fee_cents")
-  sellerPayoutCents Int         @default(0) @map("seller_payout_cents")
-  totalCents        Int         @map("total_cents")
-  shippingAddress   String      @map("shipping_address")
-  createdAt         DateTime    @default(now()) @map("created_at")
-  updatedAt         DateTime    @updatedAt @map("updated_at")
+  id                String          @id @default(uuid())
+  buyerId           String          @map("buyer_id")
+  addressId         String?         @map("address_id")
+  status            OrderStatus     @default(PENDING)
+  fulfillmentType   FulfillmentType @default(DELIVERY) @map("fulfillment_type")
+  isGiftForOther    Boolean         @default(false) @map("is_gift_for_other")
+  recipientName     String?         @map("recipient_name")
+  recipientPhone    String?         @map("recipient_phone")
+  recipientNote     String?         @map("recipient_note")
+  pickupCode        String?         @unique @map("pickup_code")
+  pickedUpAt        DateTime?       @map("picked_up_at")
+  subtotalCents     Int             @default(0) @map("subtotal_cents")
+  shippingCents     Int             @default(0) @map("shipping_cents")
+  platformFeeCents  Int             @default(0) @map("platform_fee_cents")
+  sellerPayoutCents Int             @default(0) @map("seller_payout_cents")
+  totalCents        Int             @map("total_cents")
+  shippingAddress   String          @map("shipping_address")
+  createdAt         DateTime        @default(now()) @map("created_at")
+  updatedAt         DateTime        @updatedAt @map("updated_at")
 
   buyer    User        @relation(fields: [buyerId], references: [id])
   address  Address?    @relation(fields: [addressId], references: [id], onDelete: SetNull)
@@ -214,20 +234,24 @@ model OrderItem {
 }
 
 model Payment {
-  id                String          @id @default(uuid())
-  orderId           String          @unique @map("order_id")
-  provider          PaymentProvider
-  mode              String          @default("sandbox")
-  status            PaymentStatus   @default(PENDING)
-  amountCents       Int             @map("amount_cents")
-  platformFeeCents  Int             @default(0) @map("platform_fee_cents")
-  sellerPayoutCents Int             @default(0) @map("seller_payout_cents")
-  externalId        String          @unique @map("external_id")
-  failureReason     String?         @map("failure_reason")
-  paidAt            DateTime?       @map("paid_at")
-  refundedAt        DateTime?       @map("refunded_at")
-  createdAt         DateTime        @default(now()) @map("created_at")
-  updatedAt         DateTime        @updatedAt @map("updated_at")
+  id                 String          @id @default(uuid())
+  orderId            String          @unique @map("order_id")
+  provider           PaymentProvider
+  mode               String          @default("sandbox")
+  status             PaymentStatus   @default(PENDING)
+  amountCents        Int             @map("amount_cents")
+  currency           Currency        @default(USD)
+  chargedAmountCents Int             @default(0) @map("charged_amount_cents")
+  exchangeRate       Float           @default(1) @map("exchange_rate")
+  payerPhone         String?         @map("payer_phone")
+  platformFeeCents   Int             @default(0) @map("platform_fee_cents")
+  sellerPayoutCents  Int             @default(0) @map("seller_payout_cents")
+  externalId         String          @unique @map("external_id")
+  failureReason      String?         @map("failure_reason")
+  paidAt             DateTime?       @map("paid_at")
+  refundedAt         DateTime?       @map("refunded_at")
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
 
   order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
 

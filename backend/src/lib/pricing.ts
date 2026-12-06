@@ -1,3 +1,5 @@
+import type { FulfillmentType } from '@prisma/client';
+
 export const FREE_SHIPPING_THRESHOLD_CENTS = 5000; // $50.00
 export const STANDARD_SHIPPING_CENTS = 599; // $5.99
 
@@ -9,10 +11,14 @@ export function getPlatformFeePercent(): number {
 
 export function calculateOrderFinancials(
   subtotalCents: number,
-  isFirstPurchase: boolean
+  isFirstPurchase: boolean,
+  fulfillmentType: FulfillmentType = 'DELIVERY'
 ) {
+  const isPickup = fulfillmentType === 'PICKUP';
+
   const freeShipping =
     subtotalCents === 0 ||
+    isPickup ||
     isFirstPurchase ||
     subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS;
 
@@ -30,11 +36,13 @@ export function calculateOrderFinancials(
     freeShippingReason:
       subtotalCents === 0
         ? null
-        : isFirstPurchase
-          ? 'FIRST_ORDER'
-          : subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
-            ? 'ORDER_THRESHOLD'
-            : null,
+        : isPickup
+          ? 'SELLER_PICKUP'
+          : isFirstPurchase
+            ? 'FIRST_ORDER'
+            : subtotalCents >= FREE_SHIPPING_THRESHOLD_CENTS
+              ? 'ORDER_THRESHOLD'
+              : null,
     totalCents,
     platformFeePercent: feePercent,
     platformFeeCents,

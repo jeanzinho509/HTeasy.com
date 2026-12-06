@@ -11,3 +11,4 @@ exports.sellerRoutes.get('/products', seller_controller_1.sellerController.listP
 exports.sellerRoutes.get('/orders', seller_controller_1.sellerController.listOrders);
 exports.sellerRoutes.patch('/orders/:id/status', seller_controller_1.sellerController.updateOrderStatus);
 exports.sellerRoutes.patch('/orders/:id/shipment', seller_controller_1.sellerController.updateShipment);
+exports.sellerRoutes.post('/orders/:id/verify-pickup', seller_controller_1.sellerController.verifyPickup);

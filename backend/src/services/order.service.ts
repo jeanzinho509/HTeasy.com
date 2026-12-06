@@ -1,13 +1,30 @@
-import crypto from 'node:crypto';
-import type { Address, PaymentProvider, Role } from '@prisma/client';
+import type {
+  Address,
+  Currency,
+  FulfillmentType,
+  PaymentProvider,
+  Role,
+} from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import { calculateOrderFinancials } from '../lib/pricing';
+import {
+  generateExternalPaymentId,
+  generatePickupCode,
+  resolvePaymentCharge,
+} from '../lib/payments';
 
-interface CreateOrderInput {
+export interface CreateOrderInput {
+  fulfillmentType?: FulfillmentType;
+  isGiftForOther?: boolean;
+  recipientName?: string;
+  recipientPhone?: string;
+  recipientNote?: string;
   addressId?: string;
   shippingAddress?: string;
   paymentProvider?: PaymentProvider;
+  paymentCurrency?: Currency;
+  payerPhone?: string;
 }
 
 const orderInclude = {
@@ -18,6 +35,13 @@ const orderInclude = {
           id: true,
           title: true,
           slug: true,
+          seller: {
+            select: {
+              id: true,
+              name: true,
+              phone: true,
+            },
+          },
           images: {
             orderBy: { position: 'asc' as const },
             take: 1,
@@ -51,56 +75,38 @@ function formatSavedAddress(address: Address): string {
 
 export const orderService = {
   async createFromCart(buyerId: string, input: CreateOrderInput) {
-    // Leituras prévias fora da transação para reduzir tempo de lock no Neon
-    const [buyer, savedAddress] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: buyerId },
-        select: { preferredPaymentProvider: true },
-      }),
-      input.addressId
-        ? prisma.address.findFirst({
-            where: { id: input.addressId, userId: buyerId },
-          })
-        : !input.shippingAddress?.trim()
-          ? prisma.address.findFirst({
-              where: { userId: buyerId },
-              orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
-            })
-          : Promise.resolve(null),
-    ]);
-
-    let resolvedAddressId: string | null = null;
-    let resolvedShippingAddress = input.shippingAddress?.trim() || '';
-
-    if (input.addressId) {
-      if (!savedAddress) {
-        throw new AppError('ADDRESS_NOT_FOUND', 'Adrès livrezon an pa jwenn.', 404);
-      }
-      resolvedAddressId = savedAddress.id;
-      resolvedShippingAddress = formatSavedAddress(savedAddress);
-    } else if (!resolvedShippingAddress) {
-      if (!savedAddress) {
-        throw new AppError(
-          'ADDRESS_REQUIRED',
-          'Tanpri chwazi oswa antre yon adrès livrezon.',
-          400
-        );
-      }
-      resolvedAddressId = savedAddress.id;
-      resolvedShippingAddress = formatSavedAddress(savedAddress);
-    }
-
-    const paymentProvider: PaymentProvider =
-      input.paymentProvider || buyer?.preferredPaymentProvider || 'STRIPE';
-
-    const createdOrderId = await prisma.$transaction(
+    return prisma.$transaction(
       async (tx) => {
-        const [cart, previousOrderCount] = await Promise.all([
+        const [buyer, cart, previousOrderCount] = await Promise.all([
+          tx.user.findUnique({
+            where: { id: buyerId },
+            select: {
+              name: true,
+              phone: true,
+              preferredPaymentProvider: true,
+            },
+          }),
           tx.cart.findUnique({
             where: { userId: buyerId },
             include: {
               items: {
-                include: { product: true },
+                include: {
+                  product: {
+                    include: {
+                      seller: {
+                        select: {
+                          id: true,
+                          name: true,
+                          phone: true,
+                          addresses: {
+                            orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+                            take: 1,
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
               },
             },
           }),
@@ -116,6 +122,108 @@ export const orderService = {
             400
           );
         }
+
+        const fulfillmentType: FulfillmentType = input.fulfillmentType || 'DELIVERY';
+        const isGiftForOther = Boolean(input.isGiftForOther);
+
+        let resolvedAddressId: string | null = null;
+        let resolvedShippingAddress = input.shippingAddress?.trim() || '';
+        let resolvedRecipientName = input.recipientName?.trim() || '';
+        let resolvedRecipientPhone = input.recipientPhone?.trim() || '';
+        const resolvedRecipientNote = input.recipientNote?.trim() || null;
+
+        if (fulfillmentType === 'PICKUP') {
+          if (!resolvedRecipientName) {
+            resolvedRecipientName = buyer?.name || '';
+          }
+          if (!resolvedRecipientPhone) {
+            resolvedRecipientPhone = buyer?.phone || '';
+          }
+
+          if (isGiftForOther && (!input.recipientName?.trim() || !input.recipientPhone?.trim())) {
+            throw new AppError(
+              'RECIPIENT_REQUIRED',
+              'Antre non ak nimewo telefòn moun an Ayiti ki pral pran kòmand la.',
+              400
+            );
+          }
+
+          if (!resolvedRecipientName || !resolvedRecipientPhone) {
+            throw new AppError(
+              'RECIPIENT_REQUIRED',
+              'Antre non ak nimewo telefòn moun ki pral fè retrè a kay vandè a.',
+              400
+            );
+          }
+
+          // Monta resumo do(s) ponto(s) de retirada a partir dos endereços dos vendedores
+          const sellerLocations = new Map<string, string>();
+          for (const item of cart.items) {
+            const seller = item.product.seller;
+            if (!sellerLocations.has(seller.id)) {
+              const sellerAddr = seller.addresses[0];
+              if (sellerAddr) {
+                sellerLocations.set(
+                  seller.id,
+                  `${seller.name}: ${formatSavedAddress(sellerAddr)}`
+                );
+              } else {
+                const phoneSuffix = seller.phone ? ` (${seller.phone})` : '';
+                sellerLocations.set(
+                  seller.id,
+                  `${seller.name}${phoneSuffix}`
+                );
+              }
+            }
+          }
+
+          resolvedShippingAddress = `Retrè dirèk kay vandè a — ${Array.from(
+            sellerLocations.values()
+          ).join(' | ')}`;
+        } else {
+          if (input.addressId) {
+            const saved = await tx.address.findFirst({
+              where: { id: input.addressId, userId: buyerId },
+            });
+            if (!saved) {
+              throw new AppError('ADDRESS_NOT_FOUND', 'Adrès livrezon an pa jwenn.', 404);
+            }
+            resolvedAddressId = saved.id;
+            resolvedShippingAddress = formatSavedAddress(saved);
+            if (!resolvedRecipientName) resolvedRecipientName = saved.recipientName;
+            if (!resolvedRecipientPhone) resolvedRecipientPhone = saved.phone || '';
+          } else if (!resolvedShippingAddress) {
+            const defaultAddress = await tx.address.findFirst({
+              where: { userId: buyerId },
+              orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+            });
+            if (!defaultAddress) {
+              throw new AppError(
+                'ADDRESS_REQUIRED',
+                'Tanpri chwazi oswa antre yon adrès livrezon an Ayiti.',
+                400
+              );
+            }
+            resolvedAddressId = defaultAddress.id;
+            resolvedShippingAddress = formatSavedAddress(defaultAddress);
+            if (!resolvedRecipientName) resolvedRecipientName = defaultAddress.recipientName;
+            if (!resolvedRecipientPhone) resolvedRecipientPhone = defaultAddress.phone || '';
+          }
+
+          if (isGiftForOther && (!resolvedRecipientName || !resolvedRecipientPhone)) {
+            throw new AppError(
+              'RECIPIENT_REQUIRED',
+              'Antre non ak telefòn moun an Ayiti ki pral resevwa livrezon an.',
+              400
+            );
+          }
+
+          if (!resolvedRecipientName) resolvedRecipientName = buyer?.name || '';
+          if (!resolvedRecipientPhone) resolvedRecipientPhone = buyer?.phone || '';
+        }
+
+        const paymentProvider: PaymentProvider =
+          input.paymentProvider || buyer?.preferredPaymentProvider || 'STRIPE';
 
         let subtotalCents = 0;
 
@@ -152,16 +260,30 @@ export const orderService = {
 
         const financials = calculateOrderFinancials(
           subtotalCents,
-          previousOrderCount === 0
+          previousOrderCount === 0,
+          fulfillmentType
+        );
+
+        const charge = resolvePaymentCharge(
+          financials.totalCents,
+          paymentProvider,
+          input.paymentCurrency
         );
 
         const mode = process.env.PAYMENT_MODE || 'sandbox';
-        const externalId = `sim_${paymentProvider.toLowerCase()}_${crypto.randomBytes(6).toString('hex')}`;
+        const externalId = generateExternalPaymentId(paymentProvider);
+        const pickupCode = fulfillmentType === 'PICKUP' ? generatePickupCode() : null;
 
         const order = await tx.order.create({
           data: {
             buyerId,
             addressId: resolvedAddressId,
+            fulfillmentType,
+            isGiftForOther,
+            recipientName: resolvedRecipientName || null,
+            recipientPhone: resolvedRecipientPhone || null,
+            recipientNote: resolvedRecipientNote,
+            pickupCode,
             subtotalCents: financials.subtotalCents,
             shippingCents: financials.shippingCents,
             platformFeeCents: financials.platformFeeCents,
@@ -181,6 +303,10 @@ export const orderService = {
                 mode,
                 status: 'PENDING',
                 amountCents: financials.totalCents,
+                currency: charge.currency,
+                chargedAmountCents: charge.chargedAmountCents,
+                exchangeRate: charge.exchangeRate,
+                payerPhone: input.payerPhone?.trim() || null,
                 platformFeeCents: financials.platformFeeCents,
                 sellerPayoutCents: financials.sellerPayoutCents,
                 externalId,
@@ -188,26 +314,22 @@ export const orderService = {
             },
             shipment: {
               create: {
+                carrier: fulfillmentType === 'PICKUP' ? 'Retrè kay vandè a' : null,
                 status: 'PREPARING',
               },
             },
           },
-          select: { id: true },
+          include: orderInclude,
         });
 
         await tx.cartItem.deleteMany({
           where: { cartId: cart.id },
         });
 
-        return order.id;
+        return order;
       },
       { maxWait: 10000, timeout: 20000 }
     );
-
-    return prisma.order.findUniqueOrThrow({
-      where: { id: createdOrderId },
-      include: orderInclude,
-    });
   },
 
   async listByBuyer(buyerId: string) {

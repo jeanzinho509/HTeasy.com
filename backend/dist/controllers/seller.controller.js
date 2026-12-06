@@ -18,6 +18,13 @@ const updateShipmentSchema = zod_1.z.object({
     ]),
     estimatedDelivery: zod_1.z.string().datetime().optional(),
 });
+const verifyPickupSchema = zod_1.z.object({
+    pickupCode: zod_1.z
+        .string()
+        .trim()
+        .min(4, 'Antre kòd retrè a.')
+        .max(20, 'Kòd retrè a pa valid.'),
+});
 exports.sellerController = {
     async stats(req, res, next) {
         try {
@@ -52,6 +59,17 @@ exports.sellerController = {
             const { status } = updateOrderStatusSchema.parse(req.body);
             const order = await seller_service_1.sellerService.updateOrderStatus(id, req.user, status);
             return res.json({ order });
+        }
+        catch (err) {
+            return next(err);
+        }
+    },
+    async verifyPickup(req, res, next) {
+        try {
+            const id = String(req.params.id);
+            const { pickupCode } = verifyPickupSchema.parse(req.body);
+            const result = await seller_service_1.sellerService.verifyPickup(id, req.user, pickupCode);
+            return res.json(result);
         }
         catch (err) {
             return next(err);

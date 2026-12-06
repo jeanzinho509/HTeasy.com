@@ -2,11 +2,15 @@ import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { AppError } from '../lib/appError';
 import { paymentService } from '../services/payment.service';
+import { ALL_PAYMENT_PROVIDERS } from '../lib/payments';
 
 const simulateSchema = z.object({
   event: z.enum(['payment.succeeded', 'payment.failed', 'payment.refunded']),
-  provider: z.enum(['STRIPE', 'PAYPAL', 'CASHAPP']).optional(),
+  provider: z.enum(ALL_PAYMENT_PROVIDERS).optional(),
+  currency: z.enum(['USD', 'HTG']).optional(),
+  payerPhone: z.string().trim().max(40).optional(),
   failureReason: z.string().trim().max(200).optional(),
+  preferredPaymentProvider: z.enum(ALL_PAYMENT_PROVIDERS).nullable().optional(),
 });
 
 const webhookSchema = z.object({
@@ -16,17 +20,23 @@ const webhookSchema = z.object({
 });
 
 export const paymentController = {
+  methods(_req: Request, res: Response) {
+    return res.json(paymentService.getMethods());
+  },
+
   async simulate(req: Request, res: Response, next: NextFunction) {
     try {
       const orderId = String(req.params.orderId);
-      const { event, provider, failureReason } = simulateSchema.parse(req.body);
-      const result = await paymentService.simulateAction(
-        orderId,
-        req.user!,
-        event,
+      const { event, provider, currency, payerPhone, failureReason } =
+        simulateSchema.parse(req.body);
+
+      const result = await paymentService.simulateAction(orderId, req.user!, event, {
         provider,
-        failureReason
-      );
+        currency,
+        payerPhone,
+        failureReason,
+      });
+
       return res.json(result);
     } catch (err) {
       return next(err);
