@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { profileService } from '../services/profile.service';
+import { ALL_PAYMENT_PROVIDERS } from '../lib/payments';
 
 const optionalString = z.string().trim().max(250).nullable().optional();
 
@@ -28,7 +29,7 @@ const updateProfileSchema = z.object({
     .optional(),
   taxAddress: optionalString,
   preferredPaymentProvider: z
-    .enum(['STRIPE', 'PAYPAL', 'CASHAPP'])
+    .enum(ALL_PAYMENT_PROVIDERS)
     .nullable()
     .optional(),
 });
