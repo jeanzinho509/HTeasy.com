@@ -1,1 +1,11 @@
-backend/uploads/
+node_modules/
+.env
+.env.local
+.env.*.local
+dist/
+build/
+.vite/
+*.log
+.DS_Store
+Thumbs.db
+uploads/
