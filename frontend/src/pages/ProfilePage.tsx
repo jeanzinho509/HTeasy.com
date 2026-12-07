@@ -33,6 +33,7 @@ import { uploadImageBlob } from '../lib/uploadImage';
 import { useAuth } from '../contexts/AuthContext';
 import { ImageCropperModal } from '../components/common/ImageCropperModal';
 import type { Address, AddressType, PaymentProvider, User } from '../types';
+import { PasswordInput } from '../components/common/PasswordInput';
 
 type ProfileTab = 'info' | 'addresses' | 'payment' | 'security' | 'privacy';
 
@@ -1327,16 +1328,11 @@ export function ProfilePage() {
             </h2>
 
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-sm font-medium text-gray-700">
-                  {t('profile.security.currentPassword')}
-                </label>
-                <input
-                  type="password"
+              <div className="mt-1">
+                <PasswordInput
                   required
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
                 />
               </div>
 
@@ -1344,13 +1340,10 @@ export function ProfilePage() {
                 <label className="block text-sm font-medium text-gray-700">
                   {t('profile.security.newPassword')}
                 </label>
-                <input
-                  type="password"
+                <PasswordInput
                   required
-                  minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
                 />
               </div>
             </div>
@@ -1485,13 +1478,14 @@ export function ProfilePage() {
               <label className="block text-sm font-medium text-red-900">
                 {t('profile.privacy.confirmPasswordLabel')}
               </label>
-              <input
-                type="password"
-                required
-                value={deactivatePassword}
-                onChange={(e) => setDeactivatePassword(e.target.value)}
-                className="mt-1 w-full rounded-md border border-red-300 bg-white px-3 py-2 text-sm outline-none focus:border-red-500"
-              />
+              <div className="mt-1">
+                <PasswordInput
+                  required
+                  value={deactivatePassword}
+                  onChange={(e) => setDeactivatePassword(e.target.value)}
+                  className="border-red-300 bg-white focus:border-red-500"
+                />
+              </div>
             </div>
 
             <button

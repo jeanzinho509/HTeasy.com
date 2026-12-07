@@ -63,12 +63,33 @@
     "createAccountLink": "Criar uma conta",
     "hasAccount": "Já tem uma conta?",
     "signInLink": "Entrar",
+    "showPassword": "Mostrar senha",
+    "hidePassword": "Ocultar senha",
+    "forgotPasswordLink": "Esqueceu sua senha?",
+    "forgotTitle": "Recuperar senha",
+    "forgotSubtitle": "Digite o e-mail da sua conta para receber um link de redefinição.",
+    "forgotSubmit": "Enviar link de recuperação",
+    "forgotSuccessTitle": "Verifique seu e-mail!",
+    "forgotSuccessDesc": "Se este e-mail estiver cadastrado no HTEasy, você receberá um link válido por 1 hora.",
+    "devResetLinkLabel": "Modo teste (sem SMTP): clique aqui para redefinir a senha diretamente",
+    "backToLogin": "Voltar para o login",
+    "resetTitle": "Definir nova senha",
+    "resetSubtitle": "Digite sua nova senha (mínimo de 8 caracteres).",
+    "newPasswordLabel": "Nova senha",
+    "confirmPasswordLabel": "Confirmar nova senha",
+    "confirmPasswordPlaceholder": "Digite a nova senha novamente",
+    "resetSubmit": "Salvar nova senha",
+    "resetSuccessTitle": "Senha alterada com sucesso!",
+    "resetSuccessDesc": "Agora você já pode entrar usando sua nova senha.",
+    "missingTokenError": "O link de redefinição está incompleto. Solicite um novo link.",
+    "passwordMismatch": "As senhas não conferem.",
     "errors": {
       "INVALID_CREDENTIALS": "E-mail ou senha incorretos.",
       "ACCOUNT_DISABLED": "Esta conta está cancelada ou desativada.",
       "EMAIL_ALREADY_EXISTS": "Já existe uma conta cadastrada com este e-mail.",
       "VALIDATION_ERROR": "Dados inválidos. Verifique os campos preenchidos.",
-      "GENERIC": "Ocorreu um erro. Tente novamente."
+      "GENERIC": "Ocorreu um erro. Tente novamente.",
+      "INVALID_OR_EXPIRED_TOKEN": "Este link de redefinição é inválido ou expirou."
     }
   },
   "catalog": {
@@ -621,6 +642,35 @@
       "s3Title": "3. Como alterar sua escolha",
       "s3Body": "Você pode atualizar ou revogar seu consentimento para cookies não essenciais a qualquer momento pelo botão abaixo ou nas configurações do seu navegador.",
       "manageButton": "Gerenciar preferências de cookies"
+    }
+  },
+  "reviews": {
+    "title": "Avaliações de Clientes",
+    "subtitle": "O que os compradores acham deste produto.",
+    "averageOutOf": "{{rating}} de 5",
+    "count": "{{count}} avaliação(ões)",
+    "noReviewsYet": "Este produto ainda não tem avaliações.",
+    "beFirst": "Seja o primeiro a avaliar!",
+    "verifiedPurchase": "Compra verificada",
+    "writeTitle": "Escrever avaliação",
+    "editTitle": "Editar sua avaliação",
+    "ratingLabel": "Sua nota",
+    "commentLabel": "Seu comentário (opcional)",
+    "commentPlaceholder": "Compartilhe sua experiência com este produto...",
+    "submitButton": "Publicar avaliação",
+    "updateButton": "Atualizar avaliação",
+    "submitting": "Salvando...",
+    "savedNotice": "Sua avaliação foi salva com sucesso!",
+    "deletedNotice": "Avaliação excluída.",
+    "deleteButton": "Excluir",
+    "confirmDelete": "Tem certeza que deseja excluir esta avaliação?",
+    "loginToReview": "Entre na sua conta para avaliar este produto.",
+    "ownProductNotice": "Você não pode avaliar seu próprio produto.",
+    "starAria": "{{count}} estrelas",
+    "errors": {
+      "CANNOT_REVIEW_OWN_PRODUCT": "Você não pode avaliar seu próprio produto.",
+      "VALIDATION_ERROR": "Escolha uma nota entre 1 e 5 estrelas.",
+      "GENERIC": "Não foi possível salvar sua avaliação. Tente novamente."
     }
   },
   "footer": {

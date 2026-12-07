@@ -21,6 +21,8 @@ import { CookieConsentBanner } from './components/layout/CookieConsentBanner';
 import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
 import { TermsPage } from './pages/legal/TermsPage';
 import { CookiePolicyPage } from './pages/legal/CookiePolicyPage';
+import {ForgotPasswordPage} from './pages/ForgotPasswordPage';
+import {ResetPasswordPage} from './pages/ResetPasswordPage';
 
 export function App() {
   return (
@@ -38,6 +40,8 @@ export function App() {
                   <Route path="/product/:slug" element={<ProductDetailPage />} />
                   <Route path="/login" element={<LoginPage />} />
                   <Route path="/register" element={<RegisterPage />} />
+                  <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                  <Route path="/reset-password" element={<ResetPasswordPage />} />
                   <Route path="/cart" element={<CartPage />} />
                   <Route path="/orders" element={<OrdersPage />} />
                   <Route

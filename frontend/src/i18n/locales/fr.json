@@ -63,12 +63,33 @@
     "createAccountLink": "Créer un compte",
     "hasAccount": "Vous avez déjà un compte ?",
     "signInLink": "Se connecter",
+    "showPassword": "Afficher le mot de passe",
+    "hidePassword": "Masquer le mot de passe",
+    "forgotPasswordLink": "Mot de passe oublié ?",
+    "forgotTitle": "Récupérer votre mot de passe",
+    "forgotSubtitle": "Entrez l'e-mail de votre compte pour recevoir un lien de réinitialisation.",
+    "forgotSubmit": "Envoyer le lien de réinitialisation",
+    "forgotSuccessTitle": "Vérifiez votre boîte de réception !",
+    "forgotSuccessDesc": "Si cet e-mail est enregistré sur HTEasy, vous recevrez un lien valable pendant 1 heure.",
+    "devResetLinkLabel": "Mode test (sans SMTP) : cliquez ici pour réinitialiser directement",
+    "backToLogin": "Retour à la connexion",
+    "resetTitle": "Choisir un nouveau mot de passe",
+    "resetSubtitle": "Entrez votre nouveau mot de passe (au moins 8 caractères).",
+    "newPasswordLabel": "Nouveau mot de passe",
+    "confirmPasswordLabel": "Confirmer le nouveau mot de passe",
+    "confirmPasswordPlaceholder": "Retapez le nouveau mot de passe",
+    "resetSubmit": "Enregistrer le nouveau mot de passe",
+    "resetSuccessTitle": "Mot de passe modifié avec succès !",
+    "resetSuccessDesc": "Vous pouvez maintenant vous connecter avec votre nouveau mot de passe.",
+    "missingTokenError": "Le lien de réinitialisation est incomplet. Demandez un nouveau lien.",
+    "passwordMismatch": "Les deux mots de passe ne correspondent pas.",
     "errors": {
       "INVALID_CREDENTIALS": "L'e-mail ou le mot de passe est incorrect.",
       "ACCOUNT_DISABLED": "Ce compte est annulé ou désactivé.",
       "EMAIL_ALREADY_EXISTS": "Un compte existe déjà avec cet e-mail.",
       "VALIDATION_ERROR": "Les données ne sont pas valides. Veuillez vérifier les champs.",
-      "GENERIC": "Une erreur s'est produite. Veuillez réessayer."
+      "GENERIC": "Une erreur s'est produite. Veuillez réessayer.",
+      "INVALID_OR_EXPIRED_TOKEN": "Le lien de réinitialisation est invalide ou expiré."
     }
   },
   "catalog": {
@@ -621,6 +642,35 @@
       "s3Title": "3. Modifier vos choix",
       "s3Body": "Vous pouvez modifier ou retirer votre consentement aux cookies non essentiels à tout moment via le bouton ci-dessous ou les paramètres de votre navigateur.",
       "manageButton": "Gérer les préférences de cookies"
+    }
+  },
+  "reviews": {
+    "title": "Avis Clients",
+    "subtitle": "Ce que les acheteurs pensent de ce produit.",
+    "averageOutOf": "{{rating}} sur 5",
+    "count": "{{count}} avis",
+    "noReviewsYet": "Aucun avis pour ce produit pour le moment.",
+    "beFirst": "Soyez le premier à laisser un avis !",
+    "verifiedPurchase": "Achat vérifié",
+    "writeTitle": "Laisser un avis",
+    "editTitle": "Modifier votre avis",
+    "ratingLabel": "Votre note",
+    "commentLabel": "Votre commentaire (facultatif)",
+    "commentPlaceholder": "Partagez votre expérience avec ce produit...",
+    "submitButton": "Publier l'avis",
+    "updateButton": "Mettre à jour l'avis",
+    "submitting": "Enregistrement...",
+    "savedNotice": "Votre avis a été enregistré avec succès !",
+    "deletedNotice": "Avis supprimé.",
+    "deleteButton": "Supprimer",
+    "confirmDelete": "Voulez-vous vraiment supprimer cet avis ?",
+    "loginToReview": "Connectez-vous à votre compte pour évaluer ce produit.",
+    "ownProductNotice": "Vous ne pouvez pas évaluer votre propre produit.",
+    "starAria": "{{count}} étoiles",
+    "errors": {
+      "CANNOT_REVIEW_OWN_PRODUCT": "Vous ne pouvez pas évaluer votre propre produit.",
+      "VALIDATION_ERROR": "Choisissez une note entre 1 et 5 étoiles.",
+      "GENERIC": "Impossible d'enregistrer l'avis. Veuillez réessayer."
     }
   },
   "footer": {

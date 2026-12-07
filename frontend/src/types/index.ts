@@ -106,6 +106,8 @@ export interface Product {
   priceCents: number;
   stock: number;
   active: boolean;
+  ratingAverage?: number;
+  reviewCount?: number;
   createdAt: string;
   category: {
     id: string;
@@ -305,4 +307,31 @@ export interface AdminOrder {
       };
     };
   }>;
+}
+export interface ProductReview {
+  id: string;
+  productId: string;
+  userId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  updatedAt: string;
+  verifiedPurchase: boolean;
+  user: {
+    id: string;
+    name: string;
+    preferredName?: string | null;
+    avatarUrl?: string | null;
+  };
+}
+
+export interface ReviewsSummary {
+  averageRating: number;
+  reviewCount: number;
+  distribution: Record<number, number>;
+}
+
+export interface ReviewsResponse {
+  reviews: ProductReview[];
+  summary: ReviewsSummary;
 }

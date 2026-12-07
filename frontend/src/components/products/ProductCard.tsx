@@ -1,10 +1,9 @@
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Package } from 'lucide-react';
+import { Package, Star } from 'lucide-react';
 import type { Product } from '../../types';
 import { translateCategory } from '../../lib/translateCategory';
 import { PriceDisplay } from '../common/PriceDisplay';
-
 interface ProductCardProps {
   product: Product;
 }
@@ -41,6 +40,16 @@ export function ProductCard({ product }: ProductCardProps) {
         <h3 className="mt-1 line-clamp-2 text-sm font-semibold text-gray-800 group-hover:text-brand-primary">
           {product.title}
         </h3>
+
+        {(product.reviewCount ?? 0) > 0 && (
+          <div className="mt-1.5 flex items-center gap-1 text-xs text-gray-600">
+            <Star size={13} className="fill-amber-400 text-amber-400" />
+            <span className="font-bold text-gray-800">
+              {(product.ratingAverage ?? 0).toFixed(1)}
+            </span>
+            <span className="text-gray-400">({product.reviewCount})</span>
+          </div>
+        )}
 
         <div className="mt-auto pt-3">
           <PriceDisplay priceCents={product.priceCents} size="md" />

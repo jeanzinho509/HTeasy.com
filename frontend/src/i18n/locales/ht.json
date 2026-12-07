@@ -63,12 +63,33 @@
     "createAccountLink": "Kreye yon kont",
     "hasAccount": "Ou deja gen yon kont?",
     "signInLink": "Konekte",
+    "showPassword": "Montre modpas la",
+    "hidePassword": "Kache modpas la",
+    "forgotPasswordLink": "Ou bliye modpas ou?",
+    "forgotTitle": "Rekipere modpas ou",
+    "forgotSubtitle": "Antre imèl kont ou a pou resevwa yon lyen pou chanje modpas ou.",
+    "forgotSubmit": "Voye lyen reyinisyalizasyon an",
+    "forgotSuccessTitle": "Verifye bwat imèl ou!",
+    "forgotSuccessDesc": "Si imèl sa a anrejistre sou HTEasy, w ap resevwa yon lyen ki valid pandan 1 èdtan.",
+    "devResetLinkLabel": "Mòd tès (san SMTP): klike isit la pou chanje modpas ou dirèkteman",
+    "backToLogin": "Retounen nan koneksyon an",
+    "resetTitle": "Chwazi yon nouvo modpas",
+    "resetSubtitle": "Antre nouvo modpas ou a (omwen 8 karaktè).",
+    "newPasswordLabel": "Nouvo modpas",
+    "confirmPasswordLabel": "Konfime nouvo modpas la",
+    "confirmPasswordPlaceholder": "Retape nouvo modpas la",
+    "resetSubmit": "Anrejistre nouvo modpas la",
+    "resetSuccessTitle": "Modpas ou a chanje avèk siksè!",
+    "resetSuccessDesc": "Kounye a ou ka konekte ak nouvo modpas ou a.",
+    "missingTokenError": "Lyen reyinisyalizasyon an pa konplè. Mande yon nouvo lyen.",
+    "passwordMismatch": "De modpas yo pa menm.",
     "errors": {
       "INVALID_CREDENTIALS": "Imèl oswa modpas la pa kòrèk.",
       "ACCOUNT_DISABLED": "Kont sa a anile oswa dezaktive.",
       "EMAIL_ALREADY_EXISTS": "Gen yon kont ki deja egziste ak imèl sa a.",
       "VALIDATION_ERROR": "Done yo pa valid. Tanpri verifye chan yo.",
-      "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò."
+      "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò.",
+      "INVALID_OR_EXPIRED_TOKEN": "Lyen reyinisyalizasyon an pa valid oswa li ekspire."
     }
   },
   "catalog": {
@@ -621,6 +642,35 @@
       "s3Title": "3. Kijan pou modifye chwa ou",
       "s3Body": "Ou ka chanje oswa retire konsantman ou pou bonbon ki pa esansyèl yo nenpòt ki lè sou bouton ki anba a oswa nan paramèt navigatè ou.",
       "manageButton": "Jere preferans bonbon yo"
+    }
+  },
+  "reviews": {
+    "title": "Evalyasyon Kliyan yo",
+    "subtitle": "Sa achtè yo panse de pwodwi sa a.",
+    "averageOutOf": "{{rating}} sou 5",
+    "count": "{{count}} evalyasyon",
+    "noReviewsYet": "Poko gen evalyasyon pou pwodwi sa a.",
+    "beFirst": "Se ou menm ki ka kite premye evalyasyon an!",
+    "verifiedPurchase": "Acha verifye",
+    "writeTitle": "Kite yon evalyasyon",
+    "editTitle": "Modifye evalyasyon ou an",
+    "ratingLabel": "Nòt ou",
+    "commentLabel": "Kòmantè ou (opsyonèl)",
+    "commentPlaceholder": "Pataje eksperyans ou ak pwodwi sa a...",
+    "submitButton": "Pibliye evalyasyon an",
+    "updateButton": "Mete evalyasyon an ajou",
+    "submitting": "Ap anrejistre...",
+    "savedNotice": "Evalyasyon ou an anrejistre avèk siksè!",
+    "deletedNotice": "Evalyasyon an efase.",
+    "deleteButton": "Efase",
+    "confirmDelete": "Èske ou sèten ou vle efase evalyasyon sa a?",
+    "loginToReview": "Konekte sou kont ou pou evalye pwodwi sa a.",
+    "ownProductNotice": "Ou pa ka evalye pwòp pwodwi pa ou.",
+    "starAria": "{{count}} etwal",
+    "errors": {
+      "CANNOT_REVIEW_OWN_PRODUCT": "Ou pa ka evalye pwòp pwodwi pa ou.",
+      "VALIDATION_ERROR": "Chwazi yon nòt ant 1 ak 5 etwal.",
+      "GENERIC": "Nou pa t ka anrejistre evalyasyon an. Eseye ankò."
     }
   },
   "footer": {

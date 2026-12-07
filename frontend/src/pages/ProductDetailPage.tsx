@@ -14,11 +14,14 @@ import {
   Truck,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import type { Product } from '../types';
+import type { Product, ReviewsSummary } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { translateCategory } from '../lib/translateCategory';
 import { PriceDisplay } from '../components/common/PriceDisplay';
+import {Star} from "lucide-react";
+import {ProductReviews} from "../components/products/ProductReviews";
+
 
 export function ProductDetailPage() {
   const { t } = useTranslation();
@@ -194,6 +197,19 @@ export function ProductDetailPage() {
                 {product.title}
               </h1>
 
+              {(product.reviewCount ?? 0) > 0 && (
+                <a
+                  href="#reviews"
+                  className="mt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-gray-700 hover:text-brand-primary"
+                >
+                  <Star size={15} className="fill-amber-400 text-amber-400" />
+                  <span>{(product.ratingAverage ?? 0).toFixed(1)}</span>
+                  <span className="text-gray-400">
+                    ({t('reviews.count', { count: product.reviewCount })})
+                  </span>
+                </a>
+              )}
+
               <PriceDisplay priceCents={product.priceCents} size="lg" />
 
               <p
@@ -297,6 +313,21 @@ export function ProductDetailPage() {
           </p>
         </div>
       </div>
+      <ProductReviews
+        productId={product.id}
+        sellerId={product.seller.id}
+        onSummaryChange={(summary: ReviewsSummary) =>
+          setProduct((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  ratingAverage: summary.averageRating,
+                  reviewCount: summary.reviewCount,
+                }
+              : prev
+          )
+        }
+      />
     </div>
   );
 }
