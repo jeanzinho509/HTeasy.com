@@ -18,6 +18,7 @@ import type { Product } from '../types';
 import { formatPrice } from '../lib/formatPrice';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
+import { translateCategory } from '../lib/translateCategory';
 
 export function ProductDetailPage() {
   const { t } = useTranslation();
@@ -130,7 +131,7 @@ export function ProductDetailPage() {
           to={`/catalog?category=${product.category.slug}`}
           className="hover:text-brand-primary"
         >
-          {product.category.name}
+          {translateCategory(product.category, t)}
         </Link>
         <span>/</span>
         <span className="truncate font-medium text-gray-800">{product.title}</span>
@@ -163,7 +164,7 @@ export function ProductDetailPage() {
               </div>
             )}
 
-            <div className="flex h-72 flex-1 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-gray-50 p-4 sm:h-96 lg:h-[420px]">
+            <div className="flex h-72 flex-1 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-gray-50 p-4 sm:h-96 lg:h-105">
               {activeImageUrl ? (
                 <img
                   src={activeImageUrl}
@@ -186,7 +187,7 @@ export function ProductDetailPage() {
                 to={`/catalog?category=${product.category.slug}`}
                 className="inline-block rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand-primary"
               >
-                {product.category.name}
+                {translateCategory(product.category, t)}
               </Link>
 
               <h1 className="mt-3 text-xl font-bold leading-snug text-gray-900 sm:text-2xl">

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Package } from 'lucide-react';
 import type { Product } from '../../types';
 import { formatPrice } from '../../lib/formatPrice';
+import { translateCategory } from '../../lib/translateCategory';
 
 interface ProductCardProps {
   product: Product;
@@ -34,7 +35,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
       <div className="flex flex-1 flex-col p-3 sm:p-4">
         <span className="text-[11px] font-medium text-brand-primary sm:text-xs">
-          {product.category.name}
+          {translateCategory(product.category, t)}
         </span>
 
         <h3 className="mt-1 line-clamp-2 text-xs font-semibold text-gray-800 group-hover:text-brand-primary sm:text-sm">

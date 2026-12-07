@@ -5,6 +5,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Category, Product } from '../types';
 import { ProductCard } from '../components/products/ProductCard';
+import { translateCategory } from '../lib/translateCategory';
 
 interface ProductsResponse {
   products: Product[];
@@ -148,7 +149,7 @@ export function CatalogPage() {
                 : 'border border-gray-300 bg-white text-gray-700 hover:border-brand-primary'
             }`}
           >
-            {cat.name}
+            {translateCategory(cat, t)}
           </button>
         ))}
 

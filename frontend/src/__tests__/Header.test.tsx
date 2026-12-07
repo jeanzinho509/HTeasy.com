@@ -7,11 +7,19 @@ import type { User, Cart } from '../types';
 const mockUseAuth = vi.fn();
 const mockUseCart = vi.fn();
 
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-  }),
-}));
+vi.mock('react-i18next', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('react-i18next')>();
+  return {
+    ...actual,
+    useTranslation: () => ({
+      t: (key: string) => key,
+      i18n: {
+        language: 'ht',
+        changeLanguage: vi.fn(),
+      },
+    }),
+  };
+});
 
 vi.mock('../contexts/AuthContext', () => ({
   useAuth: () => mockUseAuth(),

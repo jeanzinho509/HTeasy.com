@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
+import { LanguageSelector } from '../common/LanguageSelector';
 
 export function Header() {
   const { t } = useTranslation();
@@ -50,13 +51,15 @@ export function Header() {
           </span>
         </Link>
 
-        <nav className="order-2 flex items-center gap-3 text-sm font-medium sm:gap-4 md:order-3">
+        <nav className="order-2 flex items-center gap-2.5 text-sm font-medium sm:gap-4 md:order-3">
+          <LanguageSelector />
+
           <Link to="/catalog" className="transition hover:text-brand-highlight">
             {t('header.catalog')}
           </Link>
 
           {user ? (
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2.5 sm:gap-3">
               {canSell && (
                 <Link
                   to="/seller"
