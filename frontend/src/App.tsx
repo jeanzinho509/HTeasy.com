@@ -17,6 +17,10 @@ import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { CurrencyProvider } from './contexts/CurrencyContext';
+import { CookieConsentBanner } from './components/layout/CookieConsentBanner';
+import { PrivacyPolicyPage } from './pages/legal/PrivacyPolicyPage';
+import { TermsPage } from './pages/legal/TermsPage';
+import { CookiePolicyPage } from './pages/legal/CookiePolicyPage';
 
 export function App() {
   return (
@@ -44,8 +48,12 @@ export function App() {
                   <Route path="/admin" element={<AdminDashboardPage />} />
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="*" element={<NotFoundPage />} />
+                  <Route path="/privacy" element={<PrivacyPolicyPage />} />
+                  <Route path="/terms" element={<TermsPage />} />
+                  <Route path="/cookies" element={<CookiePolicyPage />} />
                 </Routes>
               </main>
+              <CookieConsentBanner />
               <Footer />
             </div>
           </BrowserRouter>

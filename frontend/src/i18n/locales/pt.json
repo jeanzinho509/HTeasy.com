@@ -543,10 +543,93 @@
     "makePrimary": "Definir como principal",
     "uploadError": "Não foi possível enviar a imagem. Verifique o formato (JPG, PNG, WEBP) e o tamanho (máx. 5 MB)."
   },
+ "cookieBanner": {
+    "title": "Preferências de cookies no HTEasy",
+    "description": "Utilizamos cookies essenciais para manter sua sessão e seu carrinho funcionando, além de cookies opcionais para medir o desempenho da plataforma.",
+    "cookiePolicyLink": "Política de Cookies",
+    "privacyPolicyLink": "Política de Privacidade",
+    "customize": "Personalizar",
+    "essentialOnly": "Apenas essenciais",
+    "acceptAll": "Aceitar todos",
+    "preferencesTitle": "Gerenciar preferências de cookies",
+    "preferencesSubtitle": "Escolha quais categorias de cookies você autoriza neste dispositivo.",
+    "close": "Fechar",
+    "alwaysActive": "Sempre ativo",
+    "essentialTitle": "Cookies essenciais",
+    "essentialDesc": "Necessários para login, segurança da conta, idioma selecionado e carrinho de compras.",
+    "analyticsTitle": "Cookies de análise e desempenho",
+    "analyticsDesc": "Ajudam a medir a velocidade das páginas e corrigir falhas técnicas no site.",
+    "marketingTitle": "Cookies de personalização",
+    "marketingDesc": "Permitem destacar produtos e categorias alinhados às suas buscas.",
+    "savePreferences": "Salvar preferências"
+  },
+  "legal": {
+    "lastUpdated": "Última atualização: 7 de dezembro de 2026",
+    "nav": {
+      "ariaLabel": "Páginas legais",
+      "privacy": "Política de Privacidade",
+      "terms": "Termos e Condições",
+      "cookies": "Política de Cookies"
+    },
+    "privacy": {
+      "title": "Política de Privacidade",
+      "s1Title": "1. Dados que coletamos",
+      "s1Body": "O HTEasy coleta apenas as informações necessárias para criar sua conta, processar pedidos, gerenciar entregas ou retiradas no Haiti e proteger pagamentos (nome, e-mail, telefone, endereço de entrega e histórico de pedidos).",
+      "s2Title": "2. Como usamos suas informações",
+      "s2Item1": "Autenticar sua sessão e proteger sua conta de comprador ou vendedor.",
+      "s2Item2": "Processar pedidos, pagamentos (MonCash, NatCash, cartões e métodos internacionais) e códigos de retirada.",
+      "s2Item3": "Compartilhar dados de entrega ou retirada com o vendedor ou destinatário indicado no Haiti.",
+      "s2Item4": "Prevenir fraudes, abusos e acessos não autorizados na plataforma.",
+      "s3Title": "3. Compartilhamento com terceiros",
+      "s3Body": "Não vendemos seus dados pessoais. Compartilhamos informações estritamente necessárias com o vendedor responsável pelo pedido, provedores de pagamento para processar transações e serviços seguros de armazenamento de imagens.",
+      "s4Title": "4. Seus direitos sobre os dados",
+      "s4Body": "Você pode editar seus dados, baixar uma cópia em JSON das suas informações ou desativar sua conta a qualquer momento em Meu Perfil > Privacidade.",
+      "s5Title": "5. Segurança e retenção",
+      "s5Body": "As senhas são criptografadas antes do armazenamento no banco de dados e toda a comunicação é protegida via HTTPS."
+    },
+    "terms": {
+      "title": "Termos e Condições",
+      "s1Title": "1. Aceitação dos termos",
+      "s1Body": "Ao criar uma conta ou realizar um pedido no HTEasy, você concorda com estes Termos e Condições. Caso não concorde com alguma disposição, não utilize o serviço.",
+      "s2Title": "2. Contas de usuário (Compradores e Vendedores)",
+      "s2Body": "Você é responsável pela veracidade dos dados informados e pela guarda da sua senha e códigos de retirada. Vendedores devem anunciar apenas produtos reais, lícitos e disponíveis em estoque.",
+      "s3Title": "3. Pedidos, pagamentos e moedas",
+      "s3Body": "Os preços são exibidos em Dólar Americano (USD) com o equivalente em Gourde Haitiano (HTG) conforme a taxa de câmbio ativa no checkout. O pedido é confirmado após a validação do pagamento.",
+      "s4Title": "4. Entrega e retirada com o vendedor",
+      "s4Body": "Para retirada com o vendedor, o comprador ou destinatário indicado deve apresentar o código de segurança HTEasy. O vendedor não deve entregar o produto sem validar esse código.",
+      "s5Title": "5. Restrição e suspensão de conta",
+      "s5Body": "O HTEasy reserva-se o direito de suspender qualquer conta ou anúncio que viole a legislação vigente, contenha informações falsas ou comprometa a segurança dos usuários."
+    },
+    "cookies": {
+      "title": "Política de Cookies",
+      "s1Title": "1. O que são cookies?",
+      "s1Body": "Cookies e armazenamento local do navegador são pequenos arquivos salvos no seu dispositivo para lembrar sua sessão de login, idioma escolhido, moeda de exibição e itens do carrinho.",
+      "s2Title": "2. Categorias de cookies que utilizamos",
+      "tableCategory": "Categoria",
+      "tablePurpose": "Finalidade",
+      "tableDuration": "Duração",
+      "catEssential": "Essenciais (Obrigatórios)",
+      "catEssentialDesc": "Autenticação JWT, carrinho de compras, idioma (HT/FR/EN/PT), moeda (USD/HTG) e registro de consentimento.",
+      "catEssentialDuration": "Sessão ou até 7 dias",
+      "catAnalytics": "Análise e desempenho",
+      "catAnalyticsDesc": "Medição de carregamento das páginas e diagnóstico técnico para melhorar a estabilidade.",
+      "catAnalyticsDuration": "Até 90 dias",
+      "catMarketing": "Personalização",
+      "catMarketingDesc": "Memoriza categorias acessadas com frequência para agilizar a navegação.",
+      "catMarketingDuration": "Até 90 dias",
+      "s3Title": "3. Como alterar sua escolha",
+      "s3Body": "Você pode atualizar ou revogar seu consentimento para cookies não essenciais a qualquer momento pelo botão abaixo ou nas configurações do seu navegador.",
+      "manageButton": "Gerenciar preferências de cookies"
+    }
+  },
   "footer": {
     "rights": "© {{year}} HTEasy Marketplace. Todos os direitos reservados.",
     "catalog": "Catálogo",
     "myAccount": "Minha conta",
-    "cart": "Carrinho"
+    "cart": "Carrinho",
+    "privacy": "Privacidade",
+    "terms": "Termos",
+    "cookies": "Cookies",
+    "manageCookies": "Gerenciar cookies"
   }
 }

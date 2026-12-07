@@ -543,10 +543,93 @@
     "makePrimary": "Set as main",
     "uploadError": "Could not upload the image. Check the format (JPG, PNG, WEBP) and size (max 5 MB)."
   },
+ "cookieBanner": {
+    "title": "Cookie preferences on HTEasy",
+    "description": "We use essential cookies to keep your session and shopping cart working, along with optional cookies to measure platform performance.",
+    "cookiePolicyLink": "Cookie Policy",
+    "privacyPolicyLink": "Privacy Policy",
+    "customize": "Customize",
+    "essentialOnly": "Essential only",
+    "acceptAll": "Accept all",
+    "preferencesTitle": "Manage your cookie preferences",
+    "preferencesSubtitle": "Choose which cookie categories you allow on this device.",
+    "close": "Close",
+    "alwaysActive": "Always active",
+    "essentialTitle": "Essential cookies",
+    "essentialDesc": "Required for sign-in, account security, selected language, and shopping cart.",
+    "analyticsTitle": "Analytics and performance cookies",
+    "analyticsDesc": "Help us measure page speed and fix technical issues across the site.",
+    "marketingTitle": "Personalization cookies",
+    "marketingDesc": "Allow us to highlight products and categories aligned with your searches.",
+    "savePreferences": "Save preferences"
+  },
+  "legal": {
+    "lastUpdated": "Last updated: December 7, 2026",
+    "nav": {
+      "ariaLabel": "Legal pages",
+      "privacy": "Privacy Policy",
+      "terms": "Terms and Conditions",
+      "cookies": "Cookie Policy"
+    },
+    "privacy": {
+      "title": "Privacy Policy",
+      "s1Title": "1. Information we collect",
+      "s1Body": "HTEasy collects only the data needed to create your account, process orders, manage delivery or pickup in Haiti, and secure payments (name, email, phone number, delivery address, and order history).",
+      "s2Title": "2. How we use your information",
+      "s2Item1": "Authenticate your session and protect your buyer or seller account.",
+      "s2Item2": "Process orders, payments (MonCash, NatCash, cards, and international methods), and pickup codes.",
+      "s2Item3": "Share delivery or pickup details with the seller or designated recipient in Haiti.",
+      "s2Item4": "Prevent fraud, abuse, and unauthorized access on the platform.",
+      "s3Title": "3. Sharing with third parties",
+      "s3Body": "We do not sell your personal data. We share information strictly as needed with the relevant seller to fulfill your order, payment providers to process transactions, and secure image storage services.",
+      "s4Title": "4. Your data rights",
+      "s4Body": "You can update your details, download a JSON copy of your personal data, or deactivate your account at any time in My Profile > Privacy.",
+      "s5Title": "5. Security and retention",
+      "s5Body": "Passwords are encrypted before storage in our database and all traffic is protected with HTTPS."
+    },
+    "terms": {
+      "title": "Terms and Conditions",
+      "s1Title": "1. Acceptance of terms",
+      "s1Body": "By creating an account or placing an order on HTEasy, you agree to these Terms and Conditions. If you do not agree with any provision, please do not use the service.",
+      "s2Title": "2. User accounts (Buyers and Sellers)",
+      "s2Body": "You are responsible for providing accurate information and safeguarding your password and pickup codes. Sellers must list only real, lawful, and in-stock products.",
+      "s3Title": "3. Orders, payments, and currencies",
+      "s3Body": "Prices are displayed in US Dollars (USD) with the Haitian Gourde (HTG) equivalent based on the active exchange rate at checkout. Orders are confirmed once payment is validated.",
+      "s4Title": "4. Delivery and seller pickup",
+      "s4Body": "For seller pickup, the buyer or designated recipient must present the HTEasy security code. Sellers must not release items without verifying this code.",
+      "s5Title": "5. Account restrictions and suspension",
+      "s5Body": "HTEasy reserves the right to suspend any account or listing that violates applicable laws, contains false information, or compromises user safety."
+    },
+    "cookies": {
+      "title": "Cookie Policy",
+      "s1Title": "1. What are cookies?",
+      "s1Body": "Cookies and browser local storage are small files saved on your device to remember your sign-in session, chosen language, display currency, and shopping cart items.",
+      "s2Title": "2. Cookie categories we use",
+      "tableCategory": "Category",
+      "tablePurpose": "Purpose",
+      "tableDuration": "Duration",
+      "catEssential": "Essential (Required)",
+      "catEssentialDesc": "JWT authentication, shopping cart, language (HT/FR/EN/PT), currency (USD/HTG), and cookie consent choice.",
+      "catEssentialDuration": "Session or up to 7 days",
+      "catAnalytics": "Analytics and performance",
+      "catAnalyticsDesc": "Page load measurement and technical diagnostics to improve stability.",
+      "catAnalyticsDuration": "Up to 90 days",
+      "catMarketing": "Personalization",
+      "catMarketingDesc": "Remembers frequently browsed categories to streamline navigation.",
+      "catMarketingDuration": "Up to 90 days",
+      "s3Title": "3. How to change your choice",
+      "s3Body": "You can update or withdraw your consent for non-essential cookies at any time using the button below or through your browser settings.",
+      "manageButton": "Manage cookie preferences"
+    }
+  },
   "footer": {
     "rights": "© {{year}} HTEasy Marketplace. All rights reserved.",
     "catalog": "Catalog",
     "myAccount": "My account",
-    "cart": "Cart"
+    "cart": "Cart",
+    "privacy": "Privacy",
+    "terms": "Terms",
+    "cookies": "Cookies",
+    "manageCookies": "Manage cookies"
   }
 }

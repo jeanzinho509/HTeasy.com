@@ -543,10 +543,93 @@
     "makePrimary": "Mete prensipal",
     "uploadError": "Nou pa t ka voye imaj la. Verifye fòma a (JPG, PNG, WEBP) ak gwosè a (maks 5 MB)."
   },
+ "cookieBanner": {
+    "title": "Preferans bonbon (cookies) sou HTEasy",
+    "description": "Nou itilize bonbon esansyèl pou sesyon w ak panye w mache byen, epi bonbon opsyonèl pou analize pèfòmans platfòm nan.",
+    "cookiePolicyLink": "Politik Bonbon",
+    "privacyPolicyLink": "Politik Konfidansyalite",
+    "customize": "Pèsonalize",
+    "essentialOnly": "Esansyèl sèlman",
+    "acceptAll": "Aksepte tout",
+    "preferencesTitle": "Jere preferans bonbon ou yo",
+    "preferencesSubtitle": "Chwazi ki kategori bonbon ou otorize sou aparèy sa a.",
+    "close": "Fèmen",
+    "alwaysActive": "Toujou aktif",
+    "essentialTitle": "Bonbon esansyèl",
+    "essentialDesc": "Nesesè pou koneksyon, sekirite kont ou, lang ou chwazi ak panye acha a.",
+    "analyticsTitle": "Bonbon analiz ak pèfòmans",
+    "analyticsDesc": "Ede nou mezire vitès paj yo epi korije erè teknik sou sit la.",
+    "marketingTitle": "Bonbon pèsonalizasyon",
+    "marketingDesc": "Pèmèt nou montre pwodwi ak kategori ki koresponn ak rechèch ou yo.",
+    "savePreferences": "Anrejistre preferans yo"
+  },
+  "legal": {
+    "lastUpdated": "Dènye mizajou: 7 Desanm 2026",
+    "nav": {
+      "ariaLabel": "Paj legal yo",
+      "privacy": "Politik Konfidansyalite",
+      "terms": "Kondisyon Itilizasyon",
+      "cookies": "Politik Bonbon"
+    },
+    "privacy": {
+      "title": "Politik Konfidansyalite",
+      "s1Title": "1. Done nou kolekte",
+      "s1Body": "HTEasy kolekte sèlman enfòmasyon ki nesesè pou kreye kont ou, trete kòmand ou yo, jere livrezon oswa retrè an Ayiti, epi sekirize peman yo (non, imèl, nimewo telefòn, adrès livrezon ak istorik tranzaksyon).",
+      "s2Title": "2. Kijan nou itilize enfòmasyon ou yo",
+      "s2Item1": "Otantifye koneksyon ou epi pwoteje kont achtè oswa vandè ou a.",
+      "s2Item2": "Trete kòmand, peman (MonCash, NatCash, kat ak metòd entènasyonal) ak kòd retrè.",
+      "s2Item3": "Kominike enfòmasyon livrezon yo bay vandè a oswa moun k ap resevwa kòmand la an Ayiti.",
+      "s2Item4": "Anpeche fwod, abi ak aksè ki pa otorize sou platfòm nan.",
+      "s3Title": "3. Pataj done ak twazyèm pati",
+      "s3Body": "Nou pa vann done pèsonèl ou yo. Nou pataje sèlman enfòmasyon ki nesesè ak vandè konsène a pou prepare kòmand la, ak founisè peman yo pou valide tranzaksyon an, epi ak sèvis depo imaj an sekirite.",
+      "s4Title": "4. Dwa ou sou done ou yo",
+      "s4Body": "Ou ka modifye enfòmasyon ou yo, telechaje yon kopi done ou yo an fòma JSON oswa dezaktive kont ou nenpòt ki lè nan seksyon Pwofil > Konfidansyalite.",
+      "s5Title": "5. Sekirite ak konsèvasyon",
+      "s5Body": "Modpas yo chifre anvan yo anrejistre nan baz done a epi tout kominikasyon yo fèt sou koneksyon sekirize HTTPS."
+    },
+    "terms": {
+      "title": "Kondisyon Jeneral Itilizasyon",
+      "s1Title": "1. Akseptasyon kondisyon yo",
+      "s1Body": "Lè ou kreye yon kont oswa pase yon kòmand sou HTEasy, ou aksepte kondisyon itilizasyon sa yo. Si ou pa dakò ak yon dispozisyon, tanpri pa itilize sèvis la.",
+      "s2Title": "2. Kont itilizatè (Achtè ak Vandè)",
+      "s2Body": "Ou responsab pou bay enfòmasyon ki egzak epi pou pwoteje modpas ak kòd retrè ou yo. Vandè yo dwe pibliye sèlman pwodwi reyèl, legal epi ki disponib nan stòk.",
+      "s3Title": "3. Kòmand, peman ak deviz",
+      "s3Body": "Pri yo afiche an dola ameriken (USD) ak ekivalan an Goud Ayisyen (HTG) selon to konvèsyon ki aktif nan moman kòmand la. Kòmand lan konfime sèlman apre validasyon peman an.",
+      "s4Title": "4. Livrezon ak retrè kay vandè a",
+      "s4Body": "Pou retrè kay vandè a, achtè a oswa moun li deziyen an dwe prezante kòd sekirite HTEasy a. Vandè a pa dwe remèt pwodwi a san li pa verifye kòd sa a.",
+      "s5Title": "5. Limitasyon ak sispansyon kont",
+      "s5Body": "HTEasy rezève dwa pou sispann nenpòt kont oswa anons ki vyole lwa ki an vigè, ki gen fo enfòmasyon oswa ki mete sekirite lòt itilizatè yo an danje."
+    },
+    "cookies": {
+      "title": "Politik Bonbon (Cookies)",
+      "s1Title": "1. Ki sa yon bonbon ye?",
+      "s1Body": "Bonbon ak depo lokal navigatè a se ti fichye ki anrejistre sou aparèy ou pou sonje sesyon koneksyon ou, lang ou chwazi, deviz afichaj la ak atik ki nan panye ou.",
+      "s2Title": "2. Kategori bonbon nou itilize",
+      "tableCategory": "Kategori",
+      "tablePurpose": "Objektif",
+      "tableDuration": "Dire",
+      "catEssential": "Esansyèl (Obligatwa)",
+      "catEssentialDesc": "Otantifikasyon JWT, panye acha, lang (HT/FR/EN/PT), deviz (USD/HTG) ak chwa konsantman bonbon.",
+      "catEssentialDuration": "Sesyon oswa jiska 7 jou",
+      "catAnalytics": "Analiz ak pèfòmans",
+      "catAnalyticsDesc": "Mezi chajman paj yo ak dyagnostik erè teknik pou amelyore estabilite sit la.",
+      "catAnalyticsDuration": "Jiska 90 jou",
+      "catMarketing": "Pèsonalizasyon",
+      "catMarketingDesc": "Memorize kategori pwodwi ou konsilte pi souvan pou fasilite navigasyon.",
+      "catMarketingDuration": "Jiska 90 jou",
+      "s3Title": "3. Kijan pou modifye chwa ou",
+      "s3Body": "Ou ka chanje oswa retire konsantman ou pou bonbon ki pa esansyèl yo nenpòt ki lè sou bouton ki anba a oswa nan paramèt navigatè ou.",
+      "manageButton": "Jere preferans bonbon yo"
+    }
+  },
   "footer": {
     "rights": "© {{year}} HTEasy Marketplace. Tout dwa rezève.",
     "catalog": "Katalòg",
     "myAccount": "Kont mwen",
-    "cart": "Panye"
+    "cart": "Panye",
+    "privacy": "Konfidansyalite",
+    "terms": "Kondisyon",
+    "cookies": "Bonbon",
+    "manageCookies": "Jere bonbon yo"
   }
 }
