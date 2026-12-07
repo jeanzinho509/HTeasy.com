@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "HTEasy",
+    "slug": "hteasy",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "hteasy",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.hteasy.app",
+      "infoPlist": {
+        "NSCameraUsageDescription": "HTEasy itilize kamera a pou pran foto pwodwi ak foto pwofil ou.",
+        "NSPhotoLibraryUsageDescription": "HTEasy itilize galri a pou chwazi foto pwodwi ak foto pwofil ou."
+      }
+    },
+    "android": {
+      "package": "com.hteasy.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0051c3"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "HTEasy itilize galri a pou chwazi foto pwodwi ak foto pwofil.",
+          "cameraPermission": "HTEasy itilize kamera a pou pran foto pwodwi ak foto pwofil."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
