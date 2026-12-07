@@ -17,19 +17,20 @@
     "currencyHtg": "HTG (Gourdes)",
     "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
-  "home": {
-    "heroTitle": "LIVRAISON GRATUITE",
-    "heroSubtitle": "Sur votre premier achat sur HTEasy Marketplace.",
-    "exploreOffers": "Découvrir les offres",
+ "home": {
+    "heroTitle": "Achetez en Haïti ou depuis la diaspora",
+    "heroSubtitle": "Payez par MonCash, NatCash ou carte en USD et HTG. Livraison en Haïti ou retrait gratuit chez le vendeur avec code de sécurité.",
+    "exploreOffers": "Parcourir le catalogue",
+    "sellOnHteasy": "Vendre sur HTEasy",
     "highlights": {
-      "shippingTitle": "Livraison gratuite",
-      "shippingDesc": "Sur votre premier achat",
-      "paymentTitle": "Paiement sécurisé",
-      "paymentDesc": "Payez rapidement et en toute sécurité",
-      "offersTitle": "Offres du jour",
-      "offersDesc": "Réductions dans plusieurs catégories",
-      "guaranteeTitle": "Achat garanti",
-      "guaranteeDesc": "Retour simple et gratuit"
+      "shippingTitle": "Livraison ou retrait gratuit",
+      "shippingDesc": "Livraison en Haïti ou retrait gratuit chez le vendeur avec code HTE.",
+      "paymentTitle": "MonCash, NatCash et cartes",
+      "paymentDesc": "Payez en HTG ou USD via MonCash, NatCash, Stripe, PayPal ou Cash App.",
+      "offersTitle": "Commandes pour la famille",
+      "offersDesc": "Payez depuis l'étranger et partagez le code de retrait sur WhatsApp.",
+      "guaranteeTitle": "Retrait vérifié et suivi",
+      "guaranteeDesc": "Le vendeur remet l'article uniquement après validation du code de sécurité."
     },
     "popularCategories": "Catégories populaires",
     "latestProducts": "Derniers produits",
@@ -53,8 +54,8 @@
     "passwordLabel": "Mot de passe",
     "passwordHint": "Au moins 8 caractères",
     "roleLabel": "Type de compte",
-    "roleBuyer": "Acheteur — Je veux acheter",
-    "roleSeller": "Vendeur — Je veux vendre",
+    "roleBuyer": "Acheteur : je souhaite acheter",
+    "roleSeller": "Vendeur : je souhaite vendre",
     "loginSubmit": "Se connecter",
     "registerSubmit": "Créer mon compte",
     "submitting": "Veuillez patienter...",
@@ -101,7 +102,7 @@
     "addedToCart": "Produit ajouté à votre panier !",
     "viewCart": "Voir le panier",
     "shippingPerk": "Livraison rapide dans toutes les zones",
-    "guaranteePerk": "Achat garanti — retour simple et gratuit",
+    "guaranteePerk": "Retrait vérifié avec code de sécurité HTEasy",
     "notFound": "Ce produit n'existe pas ou a été retiré.",
     "loading": "Chargement des détails du produit...",
     "noImage": "Pas d'image"

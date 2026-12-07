@@ -17,19 +17,20 @@
     "currencyHtg": "HTG (Goud)",
     "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
-  "home": {
-    "heroTitle": "LIVREZON GRATIS",
-    "heroSubtitle": "Sou premye acha ou sou HTEasy Marketplace.",
-    "exploreOffers": "Dekouvri òf yo",
+ "home": {
+    "heroTitle": "Achte an Ayiti oswa depi dyaspora a",
+    "heroSubtitle": "Peye ak MonCash, NatCash oswa kat an USD ak HTG. Resevwa lakay ou an Ayiti oswa retire gratis kay vandè a ak kòd sekirite.",
+    "exploreOffers": "Wè katalòg la",
+    "sellOnHteasy": "Vann sou HTEasy",
     "highlights": {
-      "shippingTitle": "Livrezon gratis",
-      "shippingDesc": "Sou premye acha ou",
-      "paymentTitle": "Peman an sekirite",
-      "paymentDesc": "Peye rapid epi an sekirite",
-      "offersTitle": "Òf chak jou",
-      "offersDesc": "Rabè nan plizyè kategori",
-      "guaranteeTitle": "Acha garanti",
-      "guaranteeDesc": "Retou senp epi gratis"
+      "shippingTitle": "Livrezon oswa retrè gratis",
+      "shippingDesc": "Livrezon an Ayiti oswa retrè gratis kay vandè a ak kòd HTE.",
+      "paymentTitle": "MonCash, NatCash ak kat",
+      "paymentDesc": "Peye an HTG oswa USD ak MonCash, NatCash, Stripe, PayPal oswa Cash App.",
+      "offersTitle": "Acha pou fanmi an Ayiti",
+      "offersDesc": "Peye depi aletranje epi pataje kòd retrè a sou WhatsApp ak moun k ap resevwa l.",
+      "guaranteeTitle": "Retrè verifye ak swivi",
+      "guaranteeDesc": "Vandè a remèt pwodwi a sèlman apre li verifye kòd sekirite kòmand lan."
     },
     "popularCategories": "Kategori popilè",
     "latestProducts": "Dènye pwodwi yo",
@@ -53,8 +54,8 @@
     "passwordLabel": "Modpas",
     "passwordHint": "Omwen 8 karaktè",
     "roleLabel": "Kalite kont",
-    "roleBuyer": "Achtè — Mwen vle achte",
-    "roleSeller": "Vandè — Mwen vle vann",
+    "roleBuyer": "Achtè: mwen vle achte",
+    "roleSeller": "Vandè: mwen vle vann",
     "loginSubmit": "Konekte",
     "registerSubmit": "Kreye kont mwen",
     "submitting": "Tanpri tann...",
@@ -101,7 +102,7 @@
     "addedToCart": "Pwodwi a ajoute nan panye ou!",
     "viewCart": "Wè panye a",
     "shippingPerk": "Livrezon rapid nan tout zòn yo",
-    "guaranteePerk": "Acha garanti — retou senp epi gratis",
+    "guaranteePerk": "Retrè verifye ak kòd sekirite HTEasy",
     "notFound": "Pwodwi sa a pa egziste oswa li retire.",
     "loading": "Ap chaje detay pwodwi a...",
     "noImage": "Pa gen imaj"
