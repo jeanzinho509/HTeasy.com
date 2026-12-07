@@ -5,6 +5,7 @@ import '../i18n';
 import { loadSavedLanguage } from '../i18n';
 import { AuthProvider } from '../contexts/AuthContext';
 import { CurrencyProvider } from '../contexts/CurrencyContext';
+import { CartProvider } from '../contexts/CartContext';
 import { colors } from '../theme/colors';
 
 export default function RootLayout() {
@@ -15,16 +16,25 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <CurrencyProvider>
-        <StatusBar style="light" backgroundColor={colors.brandPrimary} />
-        <Stack
-          screenOptions={{
-            headerStyle: { backgroundColor: colors.brandPrimary },
-            headerTintColor: '#ffffff',
-            headerTitleStyle: { fontWeight: '700' },
-          }}
-        >
-          <Stack.Screen name="index" options={{ title: 'HTEasy' }} />
-        </Stack>
+        <CartProvider>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{
+              headerStyle: { backgroundColor: colors.brandPrimary },
+              headerTintColor: '#ffffff',
+              headerTitleStyle: { fontWeight: '700' },
+            }}
+          >
+            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <Stack.Screen name="product/[slug]" options={{ title: 'HTEasy' }} />
+            <Stack.Screen name="auth/login" options={{ title: 'HTEasy' }} />
+            <Stack.Screen name="auth/register" options={{ title: 'HTEasy' }} />
+            <Stack.Screen
+              name="auth/forgot-password"
+              options={{ title: 'HTEasy' }}
+            />
+          </Stack>
+        </CartProvider>
       </CurrencyProvider>
     </AuthProvider>
   );

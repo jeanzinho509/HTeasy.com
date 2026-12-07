@@ -77,6 +77,8 @@ export interface Product {
   stock: number;
   active: boolean;
   createdAt: string;
+  ratingAverage?: number;
+  reviewCount?: number;
   category: {
     id: string;
     name: string;
@@ -193,4 +195,31 @@ export interface SellerOrder extends Order {
   sellerTotalCents: number;
   sellerFeeCents: number;
   sellerNetCents: number;
+}
+
+export interface ProductReview {
+  id: string;
+  productId: string;
+  userId: string;
+  rating: number;
+  comment?: string | null;
+  verifiedPurchase: boolean;
+  createdAt: string;
+  user: {
+    id: string;
+    name: string;
+    preferredName?: string | null;
+    avatarUrl?: string | null;
+  };
+}
+
+export interface ReviewsSummary {
+  averageRating: number;
+  reviewCount: number;
+  distribution: Record<number, number>;
+}
+
+export interface ReviewsResponse {
+  reviews: ProductReview[];
+  summary: ReviewsSummary;
 }
