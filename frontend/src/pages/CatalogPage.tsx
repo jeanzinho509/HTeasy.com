@@ -5,7 +5,7 @@ import { SlidersHorizontal } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Category, Product } from '../types';
 import { ProductCard } from '../components/products/ProductCard';
-import { translateCategory } from '../lib/translateCategory';
+
 
 interface ProductsResponse {
   products: Product[];
@@ -102,7 +102,7 @@ export function CatalogPage() {
           <h1 className="text-2xl font-bold text-gray-900">{t('catalog.title')}</h1>
           <p className="mt-1 text-sm text-gray-500">
             {q
-              ? `${t('catalog.searchFor', { query: q })} — ${t('catalog.resultsCount', { count: pagination.total })}`
+              ? `${t('catalog.searchFor', { query: q })} · ${t('catalog.resultsCount', { count: pagination.total })}`
               : t('catalog.resultsCount', { count: pagination.total })}
           </p>
         </div>
@@ -125,11 +125,11 @@ export function CatalogPage() {
         </div>
       </div>
 
-      <div className="mt-5 flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+      <div className="mt-5 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => updateFilter({ category: null })}
-          className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium transition ${
+          className={`cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition ${
             !category
               ? 'bg-brand-primary text-white'
               : 'border border-gray-300 bg-white text-gray-700 hover:border-brand-primary'
@@ -143,25 +143,15 @@ export function CatalogPage() {
             key={cat.id}
             type="button"
             onClick={() => updateFilter({ category: cat.slug })}
-            className={`cursor-pointer rounded-full px-4 py-1.5 text-sm font-medium transition ${
+            className={`cursor-pointer rounded-md px-3.5 py-1.5 text-sm font-medium transition ${
               category === cat.slug
                 ? 'bg-brand-primary text-white'
                 : 'border border-gray-300 bg-white text-gray-700 hover:border-brand-primary'
             }`}
           >
-            {translateCategory(cat, t)}
+            {cat.name}
           </button>
         ))}
-
-        {(q || category) && (
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="ml-auto cursor-pointer text-sm font-medium text-brand-primary hover:underline"
-          >
-            {t('catalog.clearFilters')}
-          </button>
-        )}
       </div>
 
       <div className="mt-8">

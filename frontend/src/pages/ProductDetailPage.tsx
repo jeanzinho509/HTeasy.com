@@ -185,9 +185,9 @@ export function ProductDetailPage() {
             <div>
               <Link
                 to={`/catalog?category=${product.category.slug}`}
-                className="inline-block rounded-full bg-brand-light px-3 py-1 text-xs font-semibold text-brand-primary"
+                className="inline-block rounded-md bg-brand-light px-3 py-1 text-xs font-semibold text-brand-primary hover:bg-blue-100"
               >
-                {translateCategory(product.category, t)}
+                {product.category.name}
               </Link>
 
               <h1 className="mt-3 text-xl font-bold leading-snug text-gray-900 sm:text-2xl">

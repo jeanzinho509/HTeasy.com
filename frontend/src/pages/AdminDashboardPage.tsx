@@ -438,7 +438,7 @@ export function AdminDashboardPage() {
 
                   <div className="flex items-center gap-2">
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLES[order.status]}`}
+                      className={`rounded-md px-3 py-1 text-xs font-bold ${STATUS_STYLES[order.status]}`}
                     >
                       {t(`orders.status.${order.status}`)}
                     </span>

@@ -16,14 +16,14 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <Link
       to={`/product/${product.slug}`}
-      className="group flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:border-brand-accent hover:shadow-md"
+      className="group flex flex-col overflow-hidden rounded-lg border border-gray-200 bg-white shadow-sm transition hover:border-brand-primary hover:shadow-md"
     >
       <div className="flex aspect-square items-center justify-center overflow-hidden bg-gray-100">
         {coverImage ? (
           <img
             src={coverImage}
             alt={product.title}
-            className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+            className="max-h-full max-w-full object-contain"
           />
         ) : (
           <div className="flex flex-col items-center gap-1 text-gray-400">

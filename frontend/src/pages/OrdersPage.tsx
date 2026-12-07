@@ -224,7 +224,7 @@ export function OrdersPage() {
                       {new Date(order.createdAt).toLocaleDateString()}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold text-gray-700 ring-1 ring-gray-200">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-0.5 text-xs font-semibold text-gray-700 ring-1 ring-gray-200">
                       {isPickup ? (
                         <Store size={12} className="text-green-600" />
                       ) : (
@@ -234,7 +234,7 @@ export function OrdersPage() {
                     </span>
 
                     {order.isGiftForOther && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-brand-secondary">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-brand-secondary">
                         <Gift size={12} />
                         {t('orders.giftBadge')}
                       </span>
@@ -244,7 +244,7 @@ export function OrdersPage() {
                   <div className="flex flex-wrap items-center gap-2">
                     {payment && (
                       <span
-                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${PAYMENT_STYLES[payment.status]}`}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-0.5 text-xs font-semibold ${PAYMENT_STYLES[payment.status]}`}
                       >
                         <CreditCard size={12} />
                         {t(`payment.providers.${payment.provider}`)} ·{' '}
@@ -253,7 +253,7 @@ export function OrdersPage() {
                     )}
 
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLES[order.status]}`}
+                      className={`rounded-md px-3 py-1 text-xs font-bold ${STATUS_STYLES[order.status]}`}
                     >
                       {t(`orders.status.${order.status}`)}
                     </span>
@@ -402,7 +402,7 @@ export function OrdersPage() {
                           return (
                             <div key={step} className="text-center">
                               <div
-                                className={`h-1.5 rounded-full ${
+                                className={`h-1.5 rounded-md ${
                                   completed ? 'bg-brand-primary' : 'bg-gray-200'
                                 }`}
                               />

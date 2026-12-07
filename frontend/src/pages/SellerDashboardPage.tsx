@@ -850,7 +850,7 @@ export function SellerDashboardPage() {
                         {product.title}
                       </Link>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        className={`rounded-md px-2.5 py-0.5 text-[11px] font-bold ${
                           product.active
                             ? 'bg-green-100 text-green-800'
                             : 'bg-gray-200 text-gray-700'
@@ -951,7 +951,7 @@ export function SellerDashboardPage() {
                     )}
 
                     <span
-                      className={`rounded-full px-3 py-1 text-xs font-bold ${STATUS_STYLES[order.status]}`}
+                      className={`rounded-md px-3 py-1 text-xs font-bold ${STATUS_STYLES[order.status]}`}
                     >
                       {t(`orders.status.${order.status}`)}
                     </span>
