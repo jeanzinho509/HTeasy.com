@@ -722,7 +722,7 @@ export function SellerDashboardPage() {
                         type="button"
                         onClick={() => handleRemoveImage(index)}
                         title={t('seller.delete')}
-                        className="absolute right-1.5 top-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-full bg-black/65 text-white transition hover:bg-red-600"
+                        className="absolute right-1.5 top-1.5 flex h-6 w-6 cursor-pointer items-center justify-center rounded-md bg-black/65 text-white transition hover:bg-red-600"
                       >
                         <X size={13} />
                       </button>
@@ -943,7 +943,7 @@ export function SellerDashboardPage() {
 
                   <div className="flex flex-wrap items-center gap-2">
                     {order.payment && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
                         <CreditCard size={12} />
                         {order.payment.provider} ·{' '}
                         {t(`payment.status.${order.payment.status}`)}

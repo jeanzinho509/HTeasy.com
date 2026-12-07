@@ -399,7 +399,7 @@ export function AdminDashboardPage() {
                     <p className="text-xs text-gray-500">/{cat.slug}</p>
                   </div>
                 </div>
-                <span className="rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
+                <span className="rounded-md bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-700">
                   {t('admin.categories.productsCount', {
                     count: cat._count?.products ?? 0,
                   })}

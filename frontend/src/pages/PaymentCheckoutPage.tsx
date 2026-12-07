@@ -225,7 +225,7 @@ export function PaymentCheckoutPage() {
               · {t('payment.reference', { id: payment.externalId })}
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-brand-light px-3 py-1 text-xs font-bold text-brand-primary">
+          <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-light px-3 py-1 text-xs font-bold text-brand-primary">
             <ShieldCheck size={14} />
             {t(`payment.status.${payment.status}`)}
           </span>
@@ -247,7 +247,7 @@ export function PaymentCheckoutPage() {
             )}
             <span>{t(`orders.fulfillment.${order.fulfillmentType}`)}</span>
             {order.isGiftForOther && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-brand-secondary">
+              <span className="inline-flex items-center gap-1 rounded-md bg-blue-100 px-2 py-0.5 text-[11px] font-bold text-brand-secondary">
                 <Gift size={12} />
                 {t('orders.giftBadge')}
               </span>

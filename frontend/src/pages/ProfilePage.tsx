@@ -1063,7 +1063,7 @@ export function ProfilePage() {
                 >
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-gray-100 px-2.5 py-0.5 text-xs font-semibold text-gray-700">
                         {addr.type === 'WORK' ? (
                           <Briefcase size={12} />
                         ) : (
@@ -1073,7 +1073,7 @@ export function ProfilePage() {
                       </span>
                       <h3 className="font-bold text-gray-900">{addr.label}</h3>
                       {addr.isDefault && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-brand-light px-2.5 py-0.5 text-xs font-bold text-brand-primary">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-brand-light px-2.5 py-0.5 text-xs font-bold text-brand-primary">
                           <Star size={11} />
                           {t('profile.addresses.defaultBadge')}
                         </span>
@@ -1279,7 +1279,7 @@ export function ProfilePage() {
                 onClick={() =>
                   handleUpdateSecurityFlag({ emailVerified: !emailVerified })
                 }
-                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold ${
+                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-bold ${
                   emailVerified
                     ? 'bg-green-100 text-green-800'
                     : 'bg-amber-100 text-amber-800'
@@ -1305,7 +1305,7 @@ export function ProfilePage() {
                 onClick={() =>
                   handleUpdateSecurityFlag({ phoneVerified: !phoneVerified })
                 }
-                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold ${
+                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-bold ${
                   phoneVerified
                     ? 'bg-green-100 text-green-800'
                     : 'bg-amber-100 text-amber-800'

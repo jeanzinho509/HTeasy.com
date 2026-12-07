@@ -646,7 +646,7 @@ export function CartPage() {
                             )}
                           </div>
                           <p className="mt-0.5 text-gray-600">
-                            {addr.recipientName} — {addr.street}, {addr.city},{' '}
+                            {addr.recipientName} · {addr.street}, {addr.city},{' '}
                             {addr.country}
                           </p>
                         </div>
