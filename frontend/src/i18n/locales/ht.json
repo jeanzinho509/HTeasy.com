@@ -10,7 +10,12 @@
     "signIn": "Konekte",
     "signOut": "Dekonekte",
     "cartAria": "Panye",
-    "languageAria": "Chwazi lang nan"
+    "languageAria": "Chwazi lang nan",
+    "currencyAria": "Chwazi lajan pou afiche",
+    "currencyBoth": "USD + HTG",
+    "currencyUsd": "USD ($)",
+    "currencyHtg": "HTG (Goud)",
+    "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
   "home": {
     "heroTitle": "LIVREZON GRATIS",

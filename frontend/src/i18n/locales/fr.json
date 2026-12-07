@@ -10,7 +10,12 @@
     "signIn": "Connexion",
     "signOut": "Déconnexion",
     "cartAria": "Panier",
-    "languageAria": "Choisir la langue"
+    "languageAria": "Choisir la langue",
+    "currencyAria": "Choisir la devise affichée",
+    "currencyBoth": "USD + HTG",
+    "currencyUsd": "USD ($)",
+    "currencyHtg": "HTG (Gourdes)",
+    "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
   "home": {
     "heroTitle": "LIVRAISON GRATUITE",

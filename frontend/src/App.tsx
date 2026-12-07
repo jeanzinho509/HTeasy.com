@@ -16,11 +16,13 @@ import { SellerDashboardPage } from './pages/SellerDashboardPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { NotFoundPage } from './pages/NotFoundPage';
+import { CurrencyProvider } from './contexts/CurrencyContext';
 
 export function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
+        <CurrencyProvider>
         <CartProvider>
           <BrowserRouter>
             <div className="flex min-h-screen flex-col">
@@ -48,6 +50,7 @@ export function App() {
             </div>
           </BrowserRouter>
         </CartProvider>
+        </CurrencyProvider>
       </AuthProvider>
     </ErrorBoundary>
   );

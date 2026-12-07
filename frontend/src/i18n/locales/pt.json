@@ -10,7 +10,12 @@
     "signIn": "Entrar",
     "signOut": "Sair",
     "cartAria": "Carrinho",
-    "languageAria": "Escolher idioma"
+    "languageAria": "Escolher idioma",
+    "currencyAria": "Escolher moeda de exibição",
+    "currencyBoth": "USD + HTG",
+    "currencyUsd": "USD ($)",
+    "currencyHtg": "HTG (Gourdes)",
+    "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
   "home": {
     "heroTitle": "FRETE GRÁTIS",

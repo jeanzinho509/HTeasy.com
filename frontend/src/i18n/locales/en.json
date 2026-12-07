@@ -10,7 +10,12 @@
     "signIn": "Sign in",
     "signOut": "Sign out",
     "cartAria": "Cart",
-    "languageAria": "Choose language"
+    "languageAria": "Choose language",
+    "currencyAria": "Choose display currency",
+    "currencyBoth": "USD + HTG",
+    "currencyUsd": "USD ($)",
+    "currencyHtg": "HTG (Gourdes)",
+    "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
   "home": {
     "heroTitle": "FREE SHIPPING",

@@ -15,10 +15,10 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import type { Product } from '../types';
-import { formatPrice } from '../lib/formatPrice';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { translateCategory } from '../lib/translateCategory';
+import { PriceDisplay } from '../components/common/PriceDisplay';
 
 export function ProductDetailPage() {
   const { t } = useTranslation();
@@ -194,9 +194,7 @@ export function ProductDetailPage() {
                 {product.title}
               </h1>
 
-              <p className="mt-4 text-3xl font-black tracking-tight text-gray-900 sm:text-4xl">
-                {formatPrice(product.priceCents)}
-              </p>
+              <PriceDisplay priceCents={product.priceCents} size="lg" />
 
               <p
                 className={`mt-2 text-sm font-semibold ${

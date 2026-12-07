@@ -13,6 +13,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 import { LanguageSelector } from '../common/LanguageSelector';
+import { CurrencySelector } from '../common/CurrencySelector';
 
 export function Header() {
   const { t } = useTranslation();
@@ -52,7 +53,7 @@ export function Header() {
         </Link>
 
         <nav className="order-2 flex items-center gap-2.5 text-sm font-medium sm:gap-4 md:order-3">
-          <LanguageSelector />
+          <LanguageSelector /> <CurrencySelector />
 
           <Link to="/catalog" className="transition hover:text-brand-highlight">
             {t('header.catalog')}
