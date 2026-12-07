@@ -11,6 +11,7 @@ const express_1 = require("express");
 const multer_1 = __importDefault(require("multer"));
 const auth_1 = require("../middlewares/auth");
 const appError_1 = require("../lib/appError");
+const cloudinary_1 = require("../lib/cloudinary");
 const ALLOWED_MIMES = {
     'image/jpeg': '.jpg',
     'image/png': '.png',
@@ -18,18 +19,8 @@ const ALLOWED_MIMES = {
 };
 exports.uploadsDir = node_path_1.default.resolve(process.cwd(), 'uploads');
 node_fs_1.default.mkdirSync(exports.uploadsDir, { recursive: true });
-const storage = multer_1.default.diskStorage({
-    destination: (_req, _file, cb) => {
-        cb(null, exports.uploadsDir);
-    },
-    filename: (_req, file, cb) => {
-        const ext = ALLOWED_MIMES[file.mimetype] || '.jpg';
-        const uniqueName = `${Date.now()}-${node_crypto_1.default.randomBytes(8).toString('hex')}${ext}`;
-        cb(null, uniqueName);
-    },
-});
 const upload = (0, multer_1.default)({
-    storage,
+    storage: multer_1.default.memoryStorage(),
     limits: {
         fileSize: 5 * 1024 * 1024, // 5 MB
     },
@@ -43,12 +34,26 @@ const upload = (0, multer_1.default)({
     },
 });
 exports.uploadRoutes = (0, express_1.Router)();
-exports.uploadRoutes.post('/', auth_1.requireAuth, upload.single('image'), (req, res, next) => {
-    if (!req.file) {
-        return next(new appError_1.AppError('NO_FILE_UPLOADED', 'Chwazi yon imaj pou voye.', 400));
+exports.uploadRoutes.post('/', auth_1.requireAuth, upload.single('image'), async (req, res, next) => {
+    try {
+        if (!req.file) {
+            return next(new appError_1.AppError('NO_FILE_UPLOADED', 'Chwazi yon imaj pou voye.', 400));
+        }
+        if ((0, cloudinary_1.isCloudinaryConfigured)()) {
+            const url = await (0, cloudinary_1.uploadImageToCloudinary)(req.file.buffer, 'hteasy');
+            return res.status(201).json({ url, storage: 'cloudinary' });
+        }
+        // Fallback local para desenvolvimento sem credenciais Cloudinary
+        const ext = ALLOWED_MIMES[req.file.mimetype] || '.jpg';
+        const uniqueName = `${Date.now()}-${node_crypto_1.default.randomBytes(8).toString('hex')}${ext}`;
+        await node_fs_1.default.promises.writeFile(node_path_1.default.join(exports.uploadsDir, uniqueName), req.file.buffer);
+        const baseUrl = process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`;
+        return res.status(201).json({
+            url: `${baseUrl}/uploads/${uniqueName}`,
+            storage: 'local',
+        });
     }
-    const baseUrl = process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`;
-    return res.status(201).json({
-        url: `${baseUrl}/uploads/${req.file.filename}`,
-    });
+    catch (err) {
+        return next(err);
+    }
 });

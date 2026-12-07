@@ -5,6 +5,10 @@ import { Router } from 'express';
 import multer from 'multer';
 import { requireAuth } from '../middlewares/auth';
 import { AppError } from '../lib/appError';
+import {
+  isCloudinaryConfigured,
+  uploadImageToCloudinary,
+} from '../lib/cloudinary';
 
 const ALLOWED_MIMES: Record<string, string> = {
   'image/jpeg': '.jpg',
@@ -15,19 +19,8 @@ const ALLOWED_MIMES: Record<string, string> = {
 export const uploadsDir = path.resolve(process.cwd(), 'uploads');
 fs.mkdirSync(uploadsDir, { recursive: true });
 
-const storage = multer.diskStorage({
-  destination: (_req, _file, cb) => {
-    cb(null, uploadsDir);
-  },
-  filename: (_req, file, cb) => {
-    const ext = ALLOWED_MIMES[file.mimetype] || '.jpg';
-    const uniqueName = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
-    cb(null, uniqueName);
-  },
-});
-
 const upload = multer({
-  storage,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024, // 5 MB
   },
@@ -48,17 +41,40 @@ const upload = multer({
 
 export const uploadRoutes = Router();
 
-uploadRoutes.post('/', requireAuth, upload.single('image'), (req, res, next) => {
-  if (!req.file) {
-    return next(
-      new AppError('NO_FILE_UPLOADED', 'Chwazi yon imaj pou voye.', 400)
-    );
+uploadRoutes.post(
+  '/',
+  requireAuth,
+  upload.single('image'),
+  async (req, res, next) => {
+    try {
+      if (!req.file) {
+        return next(
+          new AppError('NO_FILE_UPLOADED', 'Chwazi yon imaj pou voye.', 400)
+        );
+      }
+
+      if (isCloudinaryConfigured()) {
+        const url = await uploadImageToCloudinary(req.file.buffer, 'hteasy');
+        return res.status(201).json({ url, storage: 'cloudinary' });
+      }
+
+      // Fallback local para desenvolvimento sem credenciais Cloudinary
+      const ext = ALLOWED_MIMES[req.file.mimetype] || '.jpg';
+      const uniqueName = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}${ext}`;
+      await fs.promises.writeFile(
+        path.join(uploadsDir, uniqueName),
+        req.file.buffer
+      );
+
+      const baseUrl =
+        process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`;
+
+      return res.status(201).json({
+        url: `${baseUrl}/uploads/${uniqueName}`,
+        storage: 'local',
+      });
+    } catch (err) {
+      return next(err);
+    }
   }
-
-  const baseUrl =
-    process.env.PUBLIC_API_URL || `${req.protocol}://${req.get('host')}`;
-
-  return res.status(201).json({
-    url: `${baseUrl}/uploads/${req.file.filename}`,
-  });
-});
+);

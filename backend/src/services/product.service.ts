@@ -80,6 +80,42 @@ export const productService = {
       prisma.product.count({ where }),
     ]);
 
+    const productIds = products.map((p) => p.id);
+    const ratingGroups = productIds.length
+      ? await prisma.review.groupBy({
+          by: ['productId'],
+          where: { productId: { in: productIds } },
+          _avg: { rating: true },
+          _count: { rating: true },
+        })
+      : [];
+
+    const ratingMap = new Map(
+      ratingGroups.map((g) => [
+        g.productId,
+        {
+          ratingAverage: Number((g._avg.rating ?? 0).toFixed(1)),
+          reviewCount: g._count.rating,
+        },
+      ])
+    );
+
+    const enrichedProducts = products.map((p) => ({
+      ...p,
+      ratingAverage: ratingMap.get(p.id)?.ratingAverage ?? 0,
+      reviewCount: ratingMap.get(p.id)?.reviewCount ?? 0,
+    }));
+
+    return {
+      products: enrichedProducts,
+      pagination: {
+        page: query.page,
+        limit: query.limit,
+        total,
+        totalPages: Math.ceil(total / query.limit),
+      },
+    };
+    
     return {
       products,
       pagination: {
@@ -102,6 +138,18 @@ export const productService = {
     if (!product) {
       throw new AppError('PRODUCT_NOT_FOUND', 'Pwodwi a pa jwenn.', 404);
     }
+
+    const ratingStats = await prisma.review.aggregate({
+      where: { productId: product.id },
+      _avg: { rating: true },
+      _count: { rating: true },
+    });
+
+    return {
+      ...product,
+      ratingAverage: Number((ratingStats._avg.rating ?? 0).toFixed(1)),
+      reviewCount: ratingStats._count.rating,
+    };
 
     return product;
   },

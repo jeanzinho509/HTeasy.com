@@ -7,3 +7,5 @@ export const authRoutes = Router();
 authRoutes.post('/register', authController.register);
 authRoutes.post('/login', authController.login);
 authRoutes.get('/me', requireAuth, authController.me);
+authRoutes.post('/forgot-password', authController.forgotPassword);
+authRoutes.post('/reset-password', authController.resetPassword);

@@ -14,6 +14,15 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Antre modpas ou a.'),
 });
 
+const forgotPasswordSchema = z.object({
+  email: z.string().trim().email('Antre yon adrès imèl ki valid.'),
+});
+
+const resetPasswordSchema = z.object({
+  token: z.string().trim().min(10, 'Kòd reyinisyalizasyon an pa valid.'),
+  newPassword: z.string().min(8, 'Nouvo modpas la dwe gen omwen 8 karaktè.'),
+});
+
 export const authController = {
   async register(req: Request, res: Response, next: NextFunction) {
     try {
@@ -39,6 +48,28 @@ export const authController = {
     try {
       const user = await authService.getProfile(req.user!.id);
       return res.status(200).json({ user });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async forgotPassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { email } = forgotPasswordSchema.parse(req.body);
+      const result = await authService.requestPasswordReset(email);
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async resetPassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { token, newPassword } = resetPasswordSchema.parse(req.body);
+      await authService.resetPassword(token, newPassword);
+      return res.status(200).json({
+        message: 'Modpas ou a chanje avèk siksè.',
+      });
     } catch (err) {
       return next(err);
     }

@@ -3,6 +3,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.profileController = void 0;
 const zod_1 = require("zod");
 const profile_service_1 = require("../services/profile.service");
+const payments_1 = require("../lib/payments");
 const optionalString = zod_1.z.string().trim().max(250).nullable().optional();
 const updateProfileSchema = zod_1.z.object({
     name: zod_1.z.string().trim().min(2).max(120).optional(),
@@ -25,7 +26,7 @@ const updateProfileSchema = zod_1.z.object({
         .optional(),
     taxAddress: optionalString,
     preferredPaymentProvider: zod_1.z
-        .enum(['STRIPE', 'PAYPAL', 'CASHAPP'])
+        .enum(payments_1.ALL_PAYMENT_PROVIDERS)
         .nullable()
         .optional(),
 });

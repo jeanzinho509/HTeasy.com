@@ -3,6 +3,8 @@ import jwt from 'jsonwebtoken';
 import type { Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
+import crypto from 'node:crypto';
+import { sendPasswordResetEmail } from '../lib/mailer';
 
 interface RegisterInput {
   name: string;
@@ -147,5 +149,100 @@ export const authService = {
     }
 
     return user;
+  },
+
+  async requestPasswordReset(email: string) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const user = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+      select: { id: true, name: true, email: true, isActive: true },
+    });
+
+    if (!user || !user.isActive) {
+      return { sent: true };
+    }
+
+    const rawToken = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto
+      .createHash('sha256')
+      .update(rawToken)
+      .digest('hex');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
+
+    await prisma.$transaction(async (tx) => {
+      await tx.passwordResetToken.updateMany({
+        where: { userId: user.id, usedAt: null },
+        data: { usedAt: new Date() },
+      });
+
+      await tx.passwordResetToken.create({
+        data: {
+          userId: user.id,
+          tokenHash,
+          expiresAt,
+        },
+      });
+    });
+
+    const frontendBase = (
+      process.env.FRONTEND_URL || 'http://localhost:5173'
+    ).replace(/\/+$/, '');
+    const resetUrl = `${frontendBase}/reset-password?token=${rawToken}`;
+
+    const mailResult = await sendPasswordResetEmail({
+      to: user.email,
+      userName: user.name,
+      resetUrl,
+    });
+
+    const isDevMode = process.env.NODE_ENV !== 'production';
+    return {
+      sent: true,
+      ...(isDevMode && !mailResult.delivered
+        ? { devResetUrl: mailResult.previewUrl }
+        : {}),
+    };
+  },
+
+  async resetPassword(token: string, newPassword: string) {
+    const tokenHash = crypto
+      .createHash('sha256')
+      .update(token.trim())
+      .digest('hex');
+
+    const resetRecord = await prisma.passwordResetToken.findUnique({
+      where: { tokenHash },
+      include: { user: { select: { id: true, isActive: true } } },
+    });
+
+    if (
+      !resetRecord ||
+      resetRecord.usedAt !== null ||
+      resetRecord.expiresAt < new Date() ||
+      !resetRecord.user.isActive
+    ) {
+      throw new AppError(
+        'INVALID_OR_EXPIRED_TOKEN',
+        'Lyen reyinisyalizasyon an pa valid oswa li ekspire.',
+        400
+      );
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: resetRecord.userId },
+        data: { passwordHash },
+      });
+
+      await tx.passwordResetToken.update({
+        where: { id: resetRecord.id },
+        data: { usedAt: new Date() },
+      });
+    });
+
+    return { reset: true };
   },
 };

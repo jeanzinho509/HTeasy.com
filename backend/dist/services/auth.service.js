@@ -8,6 +8,8 @@ const bcryptjs_1 = __importDefault(require("bcryptjs"));
 const jsonwebtoken_1 = __importDefault(require("jsonwebtoken"));
 const prisma_1 = require("../lib/prisma");
 const appError_1 = require("../lib/appError");
+const node_crypto_1 = __importDefault(require("node:crypto"));
+const mailer_1 = require("../lib/mailer");
 const publicUserSelect = {
     id: true,
     name: true,
@@ -105,5 +107,76 @@ exports.authService = {
             throw new appError_1.AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
         }
         return user;
+    },
+    async requestPasswordReset(email) {
+        const normalizedEmail = email.trim().toLowerCase();
+        const user = await prisma_1.prisma.user.findUnique({
+            where: { email: normalizedEmail },
+            select: { id: true, name: true, email: true, isActive: true },
+        });
+        if (!user || !user.isActive) {
+            return { sent: true };
+        }
+        const rawToken = node_crypto_1.default.randomBytes(32).toString('hex');
+        const tokenHash = node_crypto_1.default
+            .createHash('sha256')
+            .update(rawToken)
+            .digest('hex');
+        const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
+        await prisma_1.prisma.$transaction(async (tx) => {
+            await tx.passwordResetToken.updateMany({
+                where: { userId: user.id, usedAt: null },
+                data: { usedAt: new Date() },
+            });
+            await tx.passwordResetToken.create({
+                data: {
+                    userId: user.id,
+                    tokenHash,
+                    expiresAt,
+                },
+            });
+        });
+        const frontendBase = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+        const resetUrl = `${frontendBase}/reset-password?token=${rawToken}`;
+        const mailResult = await (0, mailer_1.sendPasswordResetEmail)({
+            to: user.email,
+            userName: user.name,
+            resetUrl,
+        });
+        const isDevMode = process.env.NODE_ENV !== 'production';
+        return {
+            sent: true,
+            ...(isDevMode && !mailResult.delivered
+                ? { devResetUrl: mailResult.previewUrl }
+                : {}),
+        };
+    },
+    async resetPassword(token, newPassword) {
+        const tokenHash = node_crypto_1.default
+            .createHash('sha256')
+            .update(token.trim())
+            .digest('hex');
+        const resetRecord = await prisma_1.prisma.passwordResetToken.findUnique({
+            where: { tokenHash },
+            include: { user: { select: { id: true, isActive: true } } },
+        });
+        if (!resetRecord ||
+            resetRecord.usedAt !== null ||
+            resetRecord.expiresAt < new Date() ||
+            !resetRecord.user.isActive) {
+            throw new appError_1.AppError('INVALID_OR_EXPIRED_TOKEN', 'Lyen reyinisyalizasyon an pa valid oswa li ekspire.', 400);
+        }
+        const passwordHash = await bcryptjs_1.default.hash(newPassword, 10);
+        await prisma_1.prisma.$transaction(async (tx) => {
+            await tx.user.update({
+                where: { id: resetRecord.userId },
+                data: { passwordHash },
+            });
+            await tx.passwordResetToken.update({
+                where: { id: resetRecord.id },
+                data: { usedAt: new Date() },
+            });
+        });
+        return { reset: true };
     },
 };
