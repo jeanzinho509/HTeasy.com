@@ -33,6 +33,7 @@ export default function RootLayout() {
               name="auth/forgot-password"
               options={{ title: 'HTEasy' }}
             />
+            <Stack.Screen name="payment/[orderId]" options={{ title: 'HTEasy' }} />
           </Stack>
         </CartProvider>
       </CurrencyProvider>

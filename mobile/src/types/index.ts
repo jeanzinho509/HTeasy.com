@@ -128,6 +128,7 @@ export interface Payment {
   currency: Currency;
   amountCents: number;
   chargedAmountCents: number;
+  exchangeRate?: number | null;
   externalId?: string | null;
   payerPhone?: string | null;
   failureReason?: string | null;
@@ -159,6 +160,7 @@ export interface OrderItem {
 export interface Order {
   id: string;
   status: OrderStatus;
+  subtotalCents?: number;
   totalCents: number;
   shippingCents?: number;
   shippingAddress?: string | null;
