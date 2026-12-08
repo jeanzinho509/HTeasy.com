@@ -2,6 +2,11 @@ import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { reviewService } from '../services/review.service';
 
+const reviewMediaItemSchema = z.object({
+  url: z.string().url('URL medya a pa valid.'),
+  mediaType: z.enum(['IMAGE', 'VIDEO']).default('IMAGE'),
+});
+
 const upsertReviewSchema = z.object({
   rating: z
     .number()
@@ -13,6 +18,7 @@ const upsertReviewSchema = z.object({
     .trim()
     .max(1000, 'Kòmantè a twò long (maks 1000 karaktè).')
     .optional(),
+  media: z.array(reviewMediaItemSchema).max(4).optional(),
 });
 
 export const reviewController = {

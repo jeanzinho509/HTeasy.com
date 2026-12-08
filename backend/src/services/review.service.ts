@@ -5,6 +5,10 @@ import { AppError } from '../lib/appError';
 interface UpsertReviewInput {
   rating: number;
   comment?: string;
+  media?: Array<{
+    url: string;
+    mediaType: 'IMAGE' | 'VIDEO';
+  }>;
 }
 
 export const reviewService = {
@@ -30,6 +34,9 @@ export const reviewService = {
             avatarUrl: true,
           },
         },
+        media: {
+          orderBy: { position: 'asc' },
+        },
       },
     });
 
@@ -51,7 +58,7 @@ export const reviewService = {
     const distribution: Record<number, number> = { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
     let ratingSum = 0;
 
-    const enrichedReviews = reviews.map((review) => {
+   const enrichedReviews = reviews.map((review) => {
       ratingSum += review.rating;
       if (distribution[review.rating] !== undefined) {
         distribution[review.rating] += 1;
@@ -67,6 +74,7 @@ export const reviewService = {
         updatedAt: review.updatedAt,
         verifiedPurchase: verifiedSet.has(review.userId),
         user: review.user,
+        media: review.media,
       };
     });
 
@@ -113,10 +121,29 @@ export const reviewService = {
         userId,
         rating: input.rating,
         comment: cleanComment,
+        media: input.media?.length
+         ? {
+          create: input.media.map((m, index) => ({
+            url: m.url,
+            mediaType: m.mediaType,
+            position: index,
+          })),
+          }
+         : undefined,
       },
       update: {
         rating: input.rating,
         comment: cleanComment,
+        media: input.media
+        ? {
+            deleteMany: {},
+            create: input.media.map((m, index) => ({
+              url: m.url,
+              mediaType: m.mediaType,
+              position: index,
+            })),
+          }
+        : undefined,
       },
       include: {
         user: {
@@ -126,6 +153,7 @@ export const reviewService = {
             preferredName: true,
             avatarUrl: true,
           },
+          media: { orderBy: { position: 'asc' } }
         },
       },
     });

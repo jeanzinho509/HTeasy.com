@@ -20,7 +20,7 @@ export function errorHandler(
     if (err.code === 'LIMIT_FILE_SIZE') {
       return res.status(400).json({
         code: 'FILE_TOO_LARGE',
-        message: 'Imaj la twò gwo. Limit maksimòm lan se 5 MB.',
+        message: 'Fichye a twò gwo. Limit maksimòm lan se 25 MB',
       });
     }
     return res.status(400).json({

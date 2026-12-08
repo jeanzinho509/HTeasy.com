@@ -42,6 +42,7 @@ import type {
   SellerStats,
   ShipmentStatus,
 } from '../../types';
+import type { TFunction } from 'i18next';
 
 const ORDER_STATUSES: OrderStatus[] = [
   'PENDING',
@@ -59,11 +60,13 @@ const SHIPMENT_STATUSES: ShipmentStatus[] = [
   'RETURNED',
 ];
 
-function extractSellerError(err: unknown, t: (k: string, d?: string) => string) {
+function extractSellerError(err: unknown, t: TFunction) {
   if (axios.isAxiosError(err)) {
     const code = err.response?.data?.code as string | undefined;
     if (code) {
-      return t(`seller.errors.${code}`, t('seller.errors.GENERIC'));
+      return t(`seller.errors.${code}`, {
+        defaultValue: t('seller.errors.GENERIC'),
+      });
     }
   }
   return t('seller.errors.GENERIC');

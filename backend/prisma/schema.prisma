@@ -14,6 +14,11 @@ enum Role {
   ADMIN
 }
 
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
 enum AddressType {
   HOME
   WORK
@@ -121,6 +126,7 @@ model Address {
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   orders Order[]
 
+  @@index([userId, isDefault])
   @@map("addresses")
 }
 
@@ -154,15 +160,19 @@ model Product {
   orderItems OrderItem[]
   reviews    Review[]
 
+  @@index([active, createdAt])
+  @@index([categoryId, active])
+  @@index([sellerId])
   @@map("products")
 }
 
 model ProductImage {
-  id        String  @id @default(uuid())
+  id        String    @id @default(uuid())
   url       String
-  position  Int     @default(0)
-  productId String  @map("product_id")
-  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mediaType MediaType @default(IMAGE) @map("media_type")
+  position  Int       @default(0)
+  productId String    @map("product_id")
+  product   Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@map("product_images")
 }
@@ -221,6 +231,8 @@ model Order {
   payment  Payment?
   shipment Shipment?
 
+  @@index([buyerId, createdAt])
+  @@index([status])
   @@map("orders")
 }
 
@@ -234,6 +246,8 @@ model OrderItem {
   order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id])
 
+  @@index([orderId])
+  @@index([productId])
   @@map("order_items")
 }
 
@@ -302,10 +316,23 @@ model Review {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
-  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product       @relation(fields: [productId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  media   ReviewMedia[]
 
   @@unique([productId, userId])
   @@index([productId])
   @@map("reviews")
+}
+
+model ReviewMedia {
+  id        String    @id @default(uuid())
+  url       String
+  mediaType MediaType @default(IMAGE) @map("media_type")
+  position  Int       @default(0)
+  reviewId  String    @map("review_id")
+  review    Review    @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+
+  @@index([reviewId])
+  @@map("review_media")
 }

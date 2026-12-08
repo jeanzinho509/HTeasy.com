@@ -22,8 +22,9 @@ function ensureConfigured() {
   configured = true;
 }
 
-export async function uploadImageToCloudinary(
+export async function uploadMediaToCloudinary(
   buffer: Buffer,
+  resourceType: 'image' | 'video' = 'image',
   folder = 'hteasy'
 ): Promise<string> {
   ensureConfigured();
@@ -32,8 +33,10 @@ export async function uploadImageToCloudinary(
     const stream = cloudinary.uploader.upload_stream(
       {
         folder,
-        resource_type: 'image',
-        transformation: [{ quality: 'auto', fetch_format: 'auto' }],
+        resource_type: resourceType,
+        ...(resourceType === 'image'
+          ? { transformation: [{ quality: 'auto', fetch_format: 'auto' }] }
+          : {}),
       },
       (error, result) => {
         if (error || !result?.secure_url) {
@@ -41,7 +44,7 @@ export async function uploadImageToCloudinary(
           reject(
             new AppError(
               'UPLOAD_ERROR',
-              'Nou pa t ka sove imaj la sou sèvè a. Eseye ankò.',
+              'Nou pa t ka sove fichye a sou sèvè a. Eseye ankò.',
               502
             )
           );
@@ -53,4 +56,11 @@ export async function uploadImageToCloudinary(
 
     stream.end(buffer);
   });
+}
+
+export async function uploadImageToCloudinary(
+  buffer: Buffer,
+  folder = 'hteasy'
+): Promise<string> {
+  return uploadMediaToCloudinary(buffer, 'image', folder);
 }

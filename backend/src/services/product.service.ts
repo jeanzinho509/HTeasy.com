@@ -4,6 +4,41 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import { slugify } from '../lib/slugify';
 
+type MediaInput =
+  | string
+  | {
+      url: string;
+      mediaType?: 'IMAGE' | 'VIDEO';
+    };
+
+function inferMediaType(url: string): 'IMAGE' | 'VIDEO' {
+  const lower = url.toLowerCase();
+  if (
+    lower.includes('/video/upload/') ||
+    /\.(mp4|mov|webm)(\?.*)?$/.test(lower)
+  ) {
+    return 'VIDEO';
+  }
+  return 'IMAGE';
+}
+
+function normalizeProductMedia(items: MediaInput[]) {
+  return items.map((item, index) => {
+    if (typeof item === 'string') {
+      return {
+        url: item,
+        mediaType: inferMediaType(item),
+        position: index,
+      };
+    }
+    return {
+      url: item.url,
+      mediaType: item.mediaType ?? inferMediaType(item.url),
+      position: index,
+    };
+  });
+}
+
 interface ListProductsQuery {
   q?: string;
   category?: string;
@@ -20,7 +55,7 @@ interface CreateProductInput {
   priceCents: number;
   stock: number;
   categoryId: string;
-  images?: string[];
+  images?: MediaInput[];
 }
 
 interface UpdateProductInput {
@@ -30,7 +65,7 @@ interface UpdateProductInput {
   stock?: number;
   active?: boolean;
   categoryId?: string;
-  images?: string[];
+ images?: MediaInput[];
 }
 
 const productInclude = {
@@ -177,10 +212,7 @@ export const productService = {
         sellerId,
         images: data.images?.length
           ? {
-              create: data.images.map((url, index) => ({
-                url,
-                position: index,
-              })),
+              create: normalizeProductMedia(data.images),
             }
           : undefined,
       },
@@ -192,6 +224,7 @@ export const productService = {
     productId: string,
     actor: { id: string; role: Role },
     data: UpdateProductInput
+    
   ) {
     const existing = await prisma.product.findUnique({ where: { id: productId } });
     if (!existing) {
@@ -227,10 +260,7 @@ export const productService = {
         images: data.images
           ? {
               deleteMany: {},
-              create: data.images.map((url, index) => ({
-                url,
-                position: index,
-              })),
+              create: normalizeProductMedia(data.images),
             }
           : undefined,
       },
