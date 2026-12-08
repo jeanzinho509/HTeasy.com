@@ -102,13 +102,17 @@ export default function ProfileTabScreen() {
             </View>
 
             {isSeller && (
-              <View style={styles.sellerNotice}>
-                <Store size={18} color={colors.brandPrimary} />
-                <Text style={styles.sellerNoticeText}>
-                  {t('seller.title')}
-                </Text>
-              </View>
-            )}
+            <Pressable
+              onPress={() => router.push('/seller')}
+              style={styles.sellerNotice}
+            >
+              <Store size={18} color={colors.brandPrimary} />
+              <Text style={[styles.sellerNoticeText, { flex: 1 }]}>
+                {t('seller.title')}
+              </Text>
+              <ChevronRight size={18} color={colors.brandPrimary} />
+            </Pressable>
+          )}
           </View>
 
           {/* Menu da conta */}
