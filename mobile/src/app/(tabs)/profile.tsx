@@ -8,7 +8,16 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { LogOut, Store, User as UserIcon } from 'lucide-react-native';
+import {
+  ChevronRight,
+  CreditCard,
+  LogOut,
+  MapPin,
+  Shield,
+  Store,
+  User as UserIcon,
+  UserPen,
+} from 'lucide-react-native';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   useCurrency,
@@ -40,7 +49,6 @@ export default function ProfileTabScreen() {
       style={styles.screen}
       contentContainerStyle={styles.container}
     >
-      {/* Card da conta */}
       {!user ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>
@@ -67,38 +75,85 @@ export default function ProfileTabScreen() {
           </View>
         </View>
       ) : (
-        <View style={styles.card}>
-          <View style={styles.userRow}>
-            <View style={styles.avatar}>
-              {user.avatarUrl ? (
-                <Image
-                  source={{ uri: user.avatarUrl }}
-                  style={styles.avatarImg}
-                />
-              ) : (
-                <UserIcon size={24} color={colors.brandPrimary} />
-              )}
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.userName}>
-                {user.preferredName || user.name}
-              </Text>
-              <Text style={styles.mutedText}>{user.email}</Text>
-              <View style={styles.roleTag}>
-                <Text style={styles.roleTagText}>
-                  {t(`admin.roles.${user.role}`)}
+        <>
+          <View style={styles.card}>
+            <View style={styles.userRow}>
+              <View style={styles.avatar}>
+                {user.avatarUrl ? (
+                  <Image
+                    source={{ uri: user.avatarUrl }}
+                    style={styles.avatarImg}
+                  />
+                ) : (
+                  <UserIcon size={26} color={colors.brandPrimary} />
+                )}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.userName}>
+                  {user.preferredName || user.name}
                 </Text>
+                <Text style={styles.mutedText}>{user.email}</Text>
+                <View style={styles.roleTag}>
+                  <Text style={styles.roleTagText}>
+                    {t(`admin.roles.${user.role}`)}
+                  </Text>
+                </View>
               </View>
             </View>
+
+            {isSeller && (
+              <View style={styles.sellerNotice}>
+                <Store size={18} color={colors.brandPrimary} />
+                <Text style={styles.sellerNoticeText}>
+                  {t('seller.title')}
+                </Text>
+              </View>
+            )}
           </View>
 
-          {isSeller && (
-            <View style={styles.sellerNotice}>
-              <Store size={18} color={colors.brandPrimary} />
-              <Text style={styles.sellerNoticeText}>{t('seller.title')}</Text>
-            </View>
-          )}
-        </View>
+          {/* Menu da conta */}
+          <View style={styles.menuCard}>
+            <Pressable
+              onPress={() => router.push('/profile/edit')}
+              style={styles.menuRow}
+            >
+              <UserPen size={18} color={colors.brandPrimary} />
+              <Text style={styles.menuLabel}>{t('profile.tabs.info')}</Text>
+              <ChevronRight size={18} color={colors.textMuted} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/profile/addresses')}
+              style={[styles.menuRow, styles.menuBorder]}
+            >
+              <MapPin size={18} color={colors.brandPrimary} />
+              <Text style={styles.menuLabel}>
+                {t('cart.manageAddresses')}
+              </Text>
+              <ChevronRight size={18} color={colors.textMuted} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/profile/preferences')}
+              style={[styles.menuRow, styles.menuBorder]}
+            >
+              <CreditCard size={18} color={colors.brandPrimary} />
+              <Text style={styles.menuLabel}>{t('profile.tabs.payment')}</Text>
+              <ChevronRight size={18} color={colors.textMuted} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/profile/security')}
+              style={[styles.menuRow, styles.menuBorder]}
+            >
+              <Shield size={18} color={colors.brandPrimary} />
+              <Text style={styles.menuLabel}>
+                {t('profile.tabs.security')} / {t('profile.tabs.privacy')}
+              </Text>
+              <ChevronRight size={18} color={colors.textMuted} />
+            </Pressable>
+          </View>
+        </>
       )}
 
       {/* Idioma */}
@@ -131,7 +186,9 @@ export default function ProfileTabScreen() {
 
       {/* Moeda */}
       <View style={styles.card}>
-        <Text style={styles.sectionTitle}>USD / HTG (1 USD = {htgRate} HTG)</Text>
+        <Text style={styles.sectionTitle}>
+          USD / HTG (1 USD = {htgRate} HTG)
+        </Text>
         <View style={styles.rowWrap}>
           {CURRENCY_OPTIONS.map((opt) => {
             const active = mode === opt.mode;
@@ -167,7 +224,7 @@ export default function ProfileTabScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 14, gap: 14 },
+  container: { padding: 14, gap: 14, paddingBottom: 28 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 8,
@@ -175,6 +232,27 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     padding: 16,
     gap: 12,
+  },
+  menuCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    overflow: 'hidden',
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  menuBorder: { borderTopWidth: 1, borderTopColor: colors.border },
+  menuLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '700',
+    color: colors.textPrimary,
   },
   cardTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
   sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
@@ -200,8 +278,8 @@ const styles = StyleSheet.create({
   },
   userRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   avatar: {
-    width: 54,
-    height: 54,
+    width: 58,
+    height: 58,
     borderRadius: 8,
     backgroundColor: colors.brandLight,
     alignItems: 'center',

@@ -34,6 +34,10 @@ export default function RootLayout() {
               options={{ title: 'HTEasy' }}
             />
             <Stack.Screen name="payment/[orderId]" options={{ title: 'HTEasy' }} />
+            <Stack.Screen name="profile/edit" options={{ title: 'HTEasy' }} />
+            <Stack.Screen name="profile/addresses" options={{ title: 'HTEasy' }} />
+            <Stack.Screen name="profile/preferences" options={{ title: 'HTEasy' }} />
+            <Stack.Screen name="profile/security" options={{ title: 'HTEasy' }} />
           </Stack>
         </CartProvider>
       </CurrencyProvider>
