@@ -6,6 +6,7 @@ import { loadSavedLanguage } from '../i18n';
 import { AuthProvider } from '../contexts/AuthContext';
 import { CurrencyProvider } from '../contexts/CurrencyContext';
 import { CartProvider } from '../contexts/CartContext';
+import { FirstLaunchPreferencesModal } from '../components/FirstLaunchPreferencesModal';
 import { colors } from '../theme/colors';
 
 export default function RootLayout() {
@@ -33,14 +34,30 @@ export default function RootLayout() {
               name="auth/forgot-password"
               options={{ title: 'HTEasy' }}
             />
-            <Stack.Screen name="payment/[orderId]" options={{ title: 'HTEasy' }} />
+            <Stack.Screen
+              name="payment/[orderId]"
+              options={{ title: 'HTEasy' }}
+            />
             <Stack.Screen name="profile/edit" options={{ title: 'HTEasy' }} />
-            <Stack.Screen name="profile/addresses" options={{ title: 'HTEasy' }} />
-            <Stack.Screen name="profile/preferences" options={{ title: 'HTEasy' }} />
-            <Stack.Screen name="profile/security" options={{ title: 'HTEasy' }} />
+            <Stack.Screen
+              name="profile/addresses"
+              options={{ title: 'HTEasy' }}
+            />
+            <Stack.Screen
+              name="profile/preferences"
+              options={{ title: 'HTEasy' }}
+            />
+            <Stack.Screen
+              name="profile/security"
+              options={{ title: 'HTEasy' }}
+            />
             <Stack.Screen name="seller/index" options={{ title: 'HTEasy' }} />
-            <Stack.Screen name="seller/product-form" options={{ title: 'HTEasy' }} />
+            <Stack.Screen
+              name="seller/product-form"
+              options={{ title: 'HTEasy' }}
+            />
           </Stack>
+          <FirstLaunchPreferencesModal />
         </CartProvider>
       </CurrencyProvider>
     </AuthProvider>

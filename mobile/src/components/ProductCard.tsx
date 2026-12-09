@@ -4,10 +4,14 @@ import { Package, Star } from 'lucide-react-native';
 import { PriceDisplay } from './PriceDisplay';
 import { colors } from '../theme/colors';
 import type { Product } from '../types';
+import { isVideoUrl } from '../lib/uploadImage';
 
 export function ProductCard({ product }: { product: Product }) {
   const router = useRouter();
-  const cover = product.images?.[0]?.url;
+  const firstImage = product.images?.find(
+    (img) => !isVideoUrl(img.url, img.mediaType)
+  );
+  const cover = firstImage?.url;
 
   return (
     <Pressable

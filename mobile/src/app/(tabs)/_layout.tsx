@@ -9,6 +9,7 @@ import {
 } from 'lucide-react-native';
 import { useCart } from '../../contexts/CartContext';
 import { colors } from '../../theme/colors';
+import { FirstLaunchPreferencesModal } from '../components/FirstLaunchPreferencesModal';
 
 export default function TabsLayout() {
   const { t } = useTranslation();
@@ -36,6 +37,7 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'HTEasy',
+          headerShown: false,
           tabBarLabel: t('product.home'),
           tabBarIcon: ({ color, size }) => <Home size={size} color={color} />,
         }}

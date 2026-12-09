@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import {
   Image,
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,14 +11,18 @@ import {
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
+  Check,
   ChevronRight,
+  Coins,
   CreditCard,
+  Globe,
   LogOut,
   MapPin,
   Shield,
   Store,
   User as UserIcon,
   UserPen,
+  X,
 } from 'lucide-react-native';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -30,19 +36,28 @@ import {
 } from '../../i18n';
 import { colors } from '../../theme/colors';
 
-const CURRENCY_OPTIONS: Array<{ mode: DisplayCurrencyMode; label: string }> = [
-  { mode: 'BOTH', label: 'USD + HTG' },
-  { mode: 'USD', label: 'USD ($)' },
-  { mode: 'HTG', label: 'HTG' },
-];
-
 export default function ProfileTabScreen() {
   const { t, i18n } = useTranslation();
   const router = useRouter();
   const { user, logout } = useAuth();
   const { mode, setMode, htgRate } = useCurrency();
 
+  const [langModalOpen, setLangModalOpen] = useState(false);
+  const [currencyModalOpen, setCurrencyModalOpen] = useState(false);
+
   const isSeller = user && (user.role === 'SELLER' || user.role === 'ADMIN');
+  const currentLangLabel =
+    SUPPORTED_LANGUAGES.find((l) => l.code === i18n.language)?.label ||
+    'Kreyòl';
+
+  const currencyOptions: Array<{ mode: DisplayCurrencyMode; label: string }> = [
+    { mode: 'BOTH', label: t('preferences.currencyBoth') },
+    { mode: 'USD', label: t('preferences.currencyUsd') },
+    { mode: 'HTG', label: t('preferences.currencyHtg') },
+  ];
+
+  const currentCurrencyLabel =
+    currencyOptions.find((c) => c.mode === mode)?.label || 'USD + HTG';
 
   return (
     <ScrollView
@@ -102,20 +117,19 @@ export default function ProfileTabScreen() {
             </View>
 
             {isSeller && (
-            <Pressable
-              onPress={() => router.push('/seller')}
-              style={styles.sellerNotice}
-            >
-              <Store size={18} color={colors.brandPrimary} />
-              <Text style={[styles.sellerNoticeText, { flex: 1 }]}>
-                {t('seller.title')}
-              </Text>
-              <ChevronRight size={18} color={colors.brandPrimary} />
-            </Pressable>
-          )}
+              <Pressable
+                onPress={() => router.push('/seller')}
+                style={styles.sellerNotice}
+              >
+                <Store size={18} color={colors.brandPrimary} />
+                <Text style={[styles.sellerNoticeText, { flex: 1 }]}>
+                  {t('seller.title')}
+                </Text>
+                <ChevronRight size={18} color={colors.brandPrimary} />
+              </Pressable>
+            )}
           </View>
 
-          {/* Menu da conta */}
           <View style={styles.menuCard}>
             <Pressable
               onPress={() => router.push('/profile/edit')}
@@ -131,9 +145,7 @@ export default function ProfileTabScreen() {
               style={[styles.menuRow, styles.menuBorder]}
             >
               <MapPin size={18} color={colors.brandPrimary} />
-              <Text style={styles.menuLabel}>
-                {t('cart.manageAddresses')}
-              </Text>
+              <Text style={styles.menuLabel}>{t('cart.manageAddresses')}</Text>
               <ChevronRight size={18} color={colors.textMuted} />
             </Pressable>
 
@@ -160,60 +172,37 @@ export default function ProfileTabScreen() {
         </>
       )}
 
-      {/* Idioma */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Lang / Language</Text>
-        <View style={styles.rowWrap}>
-          {SUPPORTED_LANGUAGES.map((lang) => {
-            const active = i18n.language === lang.code;
-            return (
-              <Pressable
-                key={lang.code}
-                onPress={() =>
-                  changeAppLanguage(lang.code as SupportedLanguage)
-                }
-                style={[styles.optionBtn, active && styles.optionBtnActive]}
-              >
-                <Text
-                  style={[
-                    styles.optionText,
-                    active && styles.optionTextActive,
-                  ]}
-                >
-                  {lang.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      </View>
-
-      {/* Moeda */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>
-          USD / HTG (1 USD = {htgRate} HTG)
+      {/* Preferências do App (Idioma e Moeda em Pop-ups) */}
+      <View style={styles.menuCard}>
+        <Text style={styles.sectionHeader}>
+          {t('preferences.appSection')}
         </Text>
-        <View style={styles.rowWrap}>
-          {CURRENCY_OPTIONS.map((opt) => {
-            const active = mode === opt.mode;
-            return (
-              <Pressable
-                key={opt.mode}
-                onPress={() => setMode(opt.mode)}
-                style={[styles.optionBtn, active && styles.optionBtnActive]}
-              >
-                <Text
-                  style={[
-                    styles.optionText,
-                    active && styles.optionTextActive,
-                  ]}
-                >
-                  {opt.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+
+        <Pressable
+          onPress={() => setLangModalOpen(true)}
+          style={[styles.menuRow, styles.menuBorder]}
+        >
+          <Globe size={18} color={colors.brandPrimary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.menuLabel}>{t('preferences.languageRow')}</Text>
+            <Text style={styles.menuValue}>{currentLangLabel}</Text>
+          </View>
+          <ChevronRight size={18} color={colors.textMuted} />
+        </Pressable>
+
+        <Pressable
+          onPress={() => setCurrencyModalOpen(true)}
+          style={[styles.menuRow, styles.menuBorder]}
+        >
+          <Coins size={18} color={colors.brandPrimary} />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.menuLabel}>{t('preferences.currencyRow')}</Text>
+            <Text style={styles.menuValue}>
+              {currentCurrencyLabel} (1 USD = {htgRate} HTG)
+            </Text>
+          </View>
+          <ChevronRight size={18} color={colors.textMuted} />
+        </Pressable>
       </View>
 
       {user && (
@@ -222,6 +211,108 @@ export default function ProfileTabScreen() {
           <Text style={styles.logoutText}>{t('header.signOut')}</Text>
         </Pressable>
       )}
+
+      {/* Pop-up de Idioma */}
+      <Modal
+        visible={langModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setLangModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {t('preferences.chooseLanguage')}
+              </Text>
+              <Pressable onPress={() => setLangModalOpen(false)}>
+                <X size={20} color={colors.textMuted} />
+              </Pressable>
+            </View>
+
+            <View style={{ gap: 8 }}>
+              {SUPPORTED_LANGUAGES.map((lang) => {
+                const active = i18n.language === lang.code;
+                return (
+                  <Pressable
+                    key={lang.code}
+                    onPress={async () => {
+                      await changeAppLanguage(lang.code as SupportedLanguage);
+                      setLangModalOpen(false);
+                    }}
+                    style={[
+                      styles.modalOption,
+                      active && styles.modalOptionActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.modalOptionText,
+                        active && styles.modalOptionTextActive,
+                      ]}
+                    >
+                      {lang.label}
+                    </Text>
+                    {active && <Check size={18} color={colors.brandPrimary} />}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Pop-up de Moeda */}
+      <Modal
+        visible={currencyModalOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCurrencyModalOpen(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {t('preferences.chooseCurrency')}
+              </Text>
+              <Pressable onPress={() => setCurrencyModalOpen(false)}>
+                <X size={20} color={colors.textMuted} />
+              </Pressable>
+            </View>
+
+            <Text style={styles.mutedText}>1 USD = {htgRate} HTG</Text>
+
+            <View style={{ gap: 8 }}>
+              {currencyOptions.map((opt) => {
+                const active = mode === opt.mode;
+                return (
+                  <Pressable
+                    key={opt.mode}
+                    onPress={async () => {
+                      await setMode(opt.mode);
+                      setCurrencyModalOpen(false);
+                    }}
+                    style={[
+                      styles.modalOption,
+                      active && styles.modalOptionActive,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.modalOptionText,
+                        active && styles.modalOptionTextActive,
+                      ]}
+                    >
+                      {opt.label}
+                    </Text>
+                    {active && <Check size={18} color={colors.brandPrimary} />}
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
@@ -244,6 +335,15 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
     overflow: 'hidden',
   },
+  sectionHeader: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.textMuted,
+    textTransform: 'uppercase',
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    backgroundColor: '#f9fafb',
+  },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -258,8 +358,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.textPrimary,
   },
+  menuValue: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
   cardTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
-  sectionTitle: { fontSize: 14, fontWeight: '700', color: colors.textPrimary },
   mutedText: { fontSize: 13, color: colors.textMuted },
   authBtns: { flexDirection: 'row', gap: 10 },
   btn: {
@@ -318,20 +418,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.brandPrimary,
   },
-  rowWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  optionBtn: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  optionBtnActive: {
-    backgroundColor: colors.brandPrimary,
-    borderColor: colors.brandPrimary,
-  },
-  optionText: { fontSize: 12, fontWeight: '600', color: colors.textPrimary },
-  optionTextActive: { color: '#ffffff' },
   logoutBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -344,4 +430,45 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
   },
   logoutText: { color: colors.danger, fontSize: 14, fontWeight: '700' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 20,
+  },
+  modalCard: {
+    backgroundColor: colors.surface,
+    borderRadius: 8,
+    padding: 16,
+    gap: 12,
+  },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  modalTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
+  modalOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+  },
+  modalOptionActive: {
+    borderColor: colors.brandPrimary,
+    backgroundColor: colors.brandLight,
+  },
+  modalOptionText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.textPrimary,
+  },
+  modalOptionTextActive: {
+    color: colors.brandPrimary,
+    fontWeight: '800',
+  },
 });

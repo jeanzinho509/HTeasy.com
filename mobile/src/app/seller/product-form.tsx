@@ -16,10 +16,14 @@ import {
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Camera, ImageIcon, Star, Trash2 } from 'lucide-react-native';
+import { Camera, Film, ImageIcon, Star, Trash2, Video } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { formatCurrency } from '../../lib/formatPrice';
-import { pickAndUploadImage } from '../../lib/uploadImage';
+import {
+  isVideoUrl,
+  pickAndUploadMedia,
+  type UploadedMediaResult,
+} from '../../lib/uploadImage';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { colors } from '../../theme/colors';
 import type { Category, Product } from '../../types';
@@ -37,7 +41,7 @@ export default function SellerProductFormScreen() {
   const [priceUsd, setPriceUsd] = useState('');
   const [stock, setStock] = useState('1');
   const [description, setDescription] = useState('');
-  const [images, setImages] = useState<string[]>([]);
+  const [mediaItems, setMediaItems] = useState<UploadedMediaResult[]>([]);
   const [active, setActive] = useState(true);
 
   const [loading, setLoading] = useState(true);
@@ -62,7 +66,12 @@ export default function SellerProductFormScreen() {
             setPriceUsd((found.priceCents / 100).toFixed(2));
             setStock(String(found.stock));
             setDescription(found.description);
-            setImages(found.images.map((i) => i.url));
+            setMediaItems(
+              found.images.map((i) => ({
+                url: i.url,
+                mediaType: isVideoUrl(i.url, i.mediaType) ? 'VIDEO' : 'IMAGE',
+              }))
+            );
             setActive(found.active);
           }
         } else if (cats.length > 0) {
@@ -78,30 +87,47 @@ export default function SellerProductFormScreen() {
     bootstrap();
   }, [productId, t]);
 
-  async function handleAddImage(source: 'camera' | 'library') {
-    if (images.length >= 6) return;
+  async function handleAddMedia(
+    source: 'camera' | 'library',
+    kind: 'image' | 'video'
+  ) {
+    if (mediaItems.length >= 8) return;
     setUploading(true);
     try {
-      const url = await pickAndUploadImage(source);
-      if (url) {
-        setImages((prev) => [...prev, url]);
+      const uploaded = await pickAndUploadMedia(source, kind);
+      if (uploaded) {
+        setMediaItems((prev) => [...prev, uploaded]);
       }
     } catch {
-      Alert.alert('HTEasy', t('upload.uploadError'));
+      Alert.alert('HTEasy', t('media.uploadError'));
     } finally {
       setUploading(false);
     }
   }
 
+  function promptMediaSource(kind: 'image' | 'video') {
+    Alert.alert(t('media.chooseSourceTitle'), '', [
+      {
+        text: t('media.camera'),
+        onPress: () => handleAddMedia('camera', kind),
+      },
+      {
+        text: t('media.gallery'),
+        onPress: () => handleAddMedia('library', kind),
+      },
+      { text: t('seller.form.cancel'), style: 'cancel' },
+    ]);
+  }
+
   function makePrimary(index: number) {
-    setImages((prev) => {
+    setMediaItems((prev) => {
       const target = prev[index];
       return [target, ...prev.filter((_, i) => i !== index)];
     });
   }
 
-  function removeImage(index: number) {
-    setImages((prev) => prev.filter((_, i) => i !== index));
+  function removeMedia(index: number) {
+    setMediaItems((prev) => prev.filter((_, i) => i !== index));
   }
 
   const parsedPrice = Number(priceUsd.replace(',', '.'));
@@ -138,7 +164,10 @@ export default function SellerProductFormScreen() {
         priceCents,
         stock: parsedStock,
         categoryId,
-        images,
+        images: mediaItems.map((m) => ({
+          url: m.url,
+          mediaType: m.mediaType,
+        })),
       };
 
       if (isEditing && productId) {
@@ -157,7 +186,9 @@ export default function SellerProductFormScreen() {
       Alert.alert(
         'HTEasy',
         code
-          ? t(`seller.errors.${code}`, t('seller.errors.GENERIC'))
+          ? t(`seller.errors.${code}`, {
+              defaultValue: t('seller.errors.GENERIC'),
+            })
           : t('seller.errors.GENERIC')
       );
     } finally {
@@ -185,52 +216,64 @@ export default function SellerProductFormScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.container}>
-          {/* Fotos do produto (até 6) */}
+          {/* Fotos e Vídeos do Produto (até 8) */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>
-              {t('upload.addProductImage')} ({images.length}/6)
+              {t('media.productMediaTitle')} ({mediaItems.length}/8)
             </Text>
-            <Text style={styles.mutedText}>{t('upload.productImagesHint')}</Text>
+            <Text style={styles.mutedText}>{t('media.productMediaHint')}</Text>
 
-            {images.length < 6 && (
+            {mediaItems.length < 8 && (
               <View style={styles.photoBtnRow}>
                 <Pressable
                   disabled={uploading}
-                  onPress={() => handleAddImage('camera')}
+                  onPress={() => promptMediaSource('image')}
                   style={styles.photoBtn}
                 >
-                  <Camera size={16} color={colors.brandPrimary} />
+                  <ImageIcon size={16} color={colors.brandPrimary} />
                   <Text style={styles.photoBtnText}>
-                    {uploading ? t('upload.uploading') : 'Kamera'}
+                    {uploading ? t('upload.uploading') : t('media.addPhoto')}
                   </Text>
                 </Pressable>
 
                 <Pressable
                   disabled={uploading}
-                  onPress={() => handleAddImage('library')}
+                  onPress={() => promptMediaSource('video')}
                   style={styles.photoBtn}
                 >
-                  <ImageIcon size={16} color={colors.brandPrimary} />
+                  <Video size={16} color={colors.brandPrimary} />
                   <Text style={styles.photoBtnText}>
-                    {uploading ? t('upload.uploading') : 'Galri'}
+                    {uploading ? t('upload.uploading') : t('media.addVideo')}
                   </Text>
                 </Pressable>
               </View>
             )}
 
-            {images.length > 0 && (
+            {uploading && <ActivityIndicator color={colors.brandPrimary} />}
+
+            {mediaItems.length > 0 && (
               <ScrollView
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.galleryRow}
               >
-                {images.map((url, idx) => (
-                  <View key={`${url}-${idx}`} style={styles.imgCard}>
-                    <Image
-                      source={{ uri: url }}
-                      style={styles.imgPreview}
-                      resizeMode="cover"
-                    />
+                {mediaItems.map((item, idx) => (
+                  <View key={`${item.url}-${idx}`} style={styles.imgCard}>
+                    {item.mediaType === 'VIDEO' ? (
+                      <View style={styles.videoThumb}>
+                        <Film size={28} color="#ffffff" />
+                        <Text style={styles.videoThumbText}>
+                          {t('media.videoBadge')}
+                        </Text>
+                      </View>
+                    ) : (
+                      <Image
+                        source={{ uri: item.url }}
+                        style={styles.imgPreview}
+                        resizeMode="cover"
+                      />
+                    )}
+
                     {idx === 0 ? (
                       <View style={styles.primaryTag}>
                         <Text style={styles.primaryTagText}>
@@ -248,8 +291,9 @@ export default function SellerProductFormScreen() {
                         </Text>
                       </Pressable>
                     )}
+
                     <Pressable
-                      onPress={() => removeImage(idx)}
+                      onPress={() => removeMedia(idx)}
                       style={styles.delImgBtn}
                     >
                       <Trash2 size={13} color={colors.danger} />
@@ -417,6 +461,15 @@ const styles = StyleSheet.create({
     backgroundColor: '#f9fafb',
   },
   imgPreview: { width: 112, height: 96 },
+  videoThumb: {
+    width: 112,
+    height: 96,
+    backgroundColor: '#1f2937',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  videoThumbText: { color: '#ffffff', fontSize: 11, fontWeight: '700' },
   primaryTag: {
     backgroundColor: colors.brandPrimary,
     paddingVertical: 4,
@@ -455,11 +508,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: colors.textPrimary,
   },
-  htgPreview: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.brandPrimary,
-  },
+  htgPreview: { fontSize: 11, fontWeight: '700', color: colors.brandPrimary },
   catWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   catBtn: {
     borderWidth: 1,

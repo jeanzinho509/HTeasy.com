@@ -30,7 +30,8 @@
           "photosPermission": "HTEasy itilize galri a pou chwazi foto pwodwi ak foto pwofil.",
           "cameraPermission": "HTEasy itilize kamera a pou pran foto pwodwi ak foto pwofil."
         }
-      ]
+      ],
+      "expo-video"
     ],
     "experiments": {
       "typedRoutes": true

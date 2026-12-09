@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -9,56 +10,122 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { Search } from 'lucide-react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Bell, Search, Tag, Ticket, X } from 'lucide-react-native';
 import { api } from '../../lib/api';
-import {
-  useCurrency,
-  type DisplayCurrencyMode,
-} from '../../contexts/CurrencyContext';
+import { getRecentlyViewed } from '../../lib/recentlyViewed';
+import { useAuth } from '../../contexts/AuthContext';
+import { useCurrency } from '../../contexts/CurrencyContext';
 import { ProductCard } from '../../components/ProductCard';
 import { colors } from '../../theme/colors';
-import type { Category, Product } from '../../types';
+import type { Category, Order, Product } from '../../types';
 
-const CURRENCY_MODES: Array<{ mode: DisplayCurrencyMode; label: string }> = [
-  { mode: 'BOTH', label: 'USD + HTG' },
-  { mode: 'USD', label: 'USD' },
-  { mode: 'HTG', label: 'HTG' },
-];
+interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  date?: string;
+}
 
 export default function HomeScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { mode, setMode, htgRate } = useCurrency();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const { htgRate } = useCurrency();
 
   const [query, setQuery] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [recentlyViewed, setRecentlyViewed] = useState<Product[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showCoupons, setShowCoupons] = useState(false);
 
   const loadHome = useCallback(async () => {
     try {
-      const [catRes, prodRes] = await Promise.all([
+      const [catRes, prodRes, viewed] = await Promise.all([
         api.get<{ categories: Category[] }>('/categories'),
         api.get<{ products: Product[] }>('/products', {
-          params: { limit: 8, sort: 'newest' },
+          params: { limit: 24, sort: 'newest' },
         }),
+        getRecentlyViewed(),
       ]);
+
       setCategories(catRes.data.categories || []);
       setProducts(prodRes.data.products || []);
+      setRecentlyViewed(viewed);
+
+      const notifList: NotificationItem[] = [
+        {
+          id: 'promo-pickup',
+          title: t('home.couponsTitle'),
+          body: t('home.couponPickup'),
+        },
+        {
+          id: 'promo-shipping',
+          title: t('home.highlights.shippingTitle'),
+          body: t('home.couponFirstOrder'),
+        },
+      ];
+
+      if (user) {
+        try {
+          const ordRes = await api.get<{ orders: Order[] }>('/orders');
+          const recentOrders = (ordRes.data.orders || []).slice(0, 4);
+          recentOrders.forEach((order) => {
+            notifList.unshift({
+              id: `order-${order.id}`,
+              title: t('orders.orderNumber', {
+                id: order.id.slice(0, 8).toUpperCase(),
+              }),
+              body: t(`orders.status.${order.status}`),
+              date: new Date(order.createdAt).toLocaleDateString(),
+            });
+          });
+        } catch {
+          // Ignora falha ao buscar notificações de pedido
+        }
+      }
+
+      setNotifications(notifList);
     } catch {
-      // Mantém estado anterior
+      // Mantém dados atuais
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [user, t]);
 
-  useEffect(() => {
-    loadHome();
-  }, [loadHome]);
+  useFocusEffect(
+    useCallback(() => {
+      loadHome();
+    }, [loadHome])
+  );
+
+  // Produtos recomendados com base nas categorias dos últimos visualizados
+  const recommendedProducts = useMemo(() => {
+    if (products.length === 0) return [];
+    const viewedIds = new Set(recentlyViewed.map((p) => p.id));
+    const viewedCategorySlugs = new Set(
+      recentlyViewed.map((p) => p.category?.slug).filter(Boolean)
+    );
+
+    const sameCategory = products.filter(
+      (p) => !viewedIds.has(p.id) && viewedCategorySlugs.has(p.category.slug)
+    );
+    const others = products.filter(
+      (p) => !viewedIds.has(p.id) && !viewedCategorySlugs.has(p.category.slug)
+    );
+
+    const merged = [...sameCategory, ...others];
+    return (merged.length > 0 ? merged : products).slice(0, 6);
+  }, [products, recentlyViewed]);
 
   function handleSearch() {
     const trimmed = query.trim();
@@ -69,155 +136,346 @@ export default function HomeScreen() {
   }
 
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={styles.container}
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={() => {
-            setRefreshing(true);
-            loadHome();
-          }}
-        />
-      }
-    >
-      {/* Busca */}
-      <View style={styles.searchBar}>
-        <TextInput
-          value={query}
-          onChangeText={setQuery}
-          onSubmitEditing={handleSearch}
-          returnKeyType="search"
-          placeholder={t('header.searchPlaceholder')}
-          placeholderTextColor={colors.textMuted}
-          style={styles.searchInput}
-        />
-        <Pressable onPress={handleSearch} style={styles.searchBtn}>
-          <Search size={18} color={colors.brandPrimary} />
+    <View style={styles.screen}>
+      {/* Novo Cabeçalho: HTEasy | Campo de Busca | Notificações */}
+      <View style={[styles.topHeader, { paddingTop: insets.top + 8 }]}>
+        <Text style={styles.brandLogo}>HTEasy</Text>
+
+        <View style={styles.headerSearch}>
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            onSubmitEditing={handleSearch}
+            returnKeyType="search"
+            placeholder={t('header.searchPlaceholder')}
+            placeholderTextColor={colors.textMuted}
+            style={styles.headerSearchInput}
+          />
+          <Pressable onPress={handleSearch} style={styles.headerSearchBtn}>
+            <Search size={16} color={colors.brandPrimary} />
+          </Pressable>
+        </View>
+
+        <Pressable
+          onPress={() => setShowNotifications(true)}
+          style={styles.notifBtn}
+          accessibilityLabel={t('home.notificationsTitle')}
+        >
+          <Bell size={20} color="#ffffff" />
+          {notifications.length > 0 && <View style={styles.notifDot} />}
         </Pressable>
       </View>
 
-      {/* Banner Principal */}
-      <View style={styles.hero}>
-        <Text style={styles.heroTitle}>{t('home.heroTitle')}</Text>
-        <Text style={styles.heroSubtitle}>{t('home.heroSubtitle')}</Text>
-        <View style={styles.heroFooter}>
+      <ScrollView
+        contentContainerStyle={styles.container}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => {
+              setRefreshing(true);
+              loadHome();
+            }}
+          />
+        }
+      >
+        {/* Categorias: Tudo, Cupons e demais categorias */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.catList}
+        >
           <Pressable
             onPress={() => router.push('/(tabs)/catalog')}
-            style={styles.heroBtn}
+            style={[styles.catCard, styles.catCardPrimary]}
           >
-            <Text style={styles.heroBtnText}>{t('home.exploreOffers')}</Text>
+            <Text style={styles.catNamePrimary}>{t('home.allTab')}</Text>
           </Pressable>
-          <Text style={styles.rateLabel}>1 USD = {htgRate} HTG</Text>
-        </View>
-      </View>
 
-      {/* Seletor rápido de moeda */}
-      <View style={styles.currencyRow}>
-        {CURRENCY_MODES.map((item) => {
-          const active = mode === item.mode;
-          return (
+          <Pressable
+            onPress={() => setShowCoupons(true)}
+            style={[styles.catCard, styles.catCardCoupon]}
+          >
+            <Ticket size={14} color={colors.brandSecondary} />
+            <Text style={styles.catNameCoupon}>{t('home.couponsTab')}</Text>
+          </Pressable>
+
+          {categories.map((cat) => (
             <Pressable
-              key={item.mode}
-              onPress={() => setMode(item.mode)}
-              style={[
-                styles.currencyBtn,
-                active && styles.currencyBtnActive,
-              ]}
+              key={cat.id}
+              onPress={() =>
+                router.push({
+                  pathname: '/(tabs)/catalog',
+                  params: { category: cat.slug },
+                })
+              }
+              style={styles.catCard}
             >
-              <Text
-                style={[
-                  styles.currencyBtnText,
-                  active && styles.currencyBtnTextActive,
-                ]}
-              >
-                {item.label}
-              </Text>
+              <Text style={styles.catName}>{cat.name}</Text>
             </Pressable>
-          );
-        })}
-      </View>
+          ))}
+        </ScrollView>
 
-      {/* Categorias */}
-      {categories.length > 0 && (
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            {t('home.popularCategories')}
-          </Text>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.catList}
-          >
-            {categories.map((cat) => (
-              <Pressable
-                key={cat.id}
-                onPress={() =>
-                  router.push({
-                    pathname: '/(tabs)/catalog',
-                    params: { category: cat.slug },
-                  })
-                }
-                style={styles.catCard}
-              >
-                <Text style={styles.catName}>{cat.name}</Text>
-              </Pressable>
-            ))}
-          </ScrollView>
-        </View>
-      )}
-
-      {/* Últimos Produtos */}
-      <View style={styles.section}>
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>{t('home.latestProducts')}</Text>
-          <Pressable onPress={() => router.push('/(tabs)/catalog')}>
-            <Text style={styles.viewAll}>{t('home.viewAll')}</Text>
-          </Pressable>
+        {/* Banner Principal */}
+        <View style={styles.hero}>
+          <Text style={styles.heroTitle}>{t('home.heroTitle')}</Text>
+          <Text style={styles.heroSubtitle}>{t('home.heroSubtitle')}</Text>
+          <View style={styles.heroFooter}>
+            <Pressable
+              onPress={() => router.push('/(tabs)/catalog')}
+              style={styles.heroBtn}
+            >
+              <Text style={styles.heroBtnText}>{t('home.exploreOffers')}</Text>
+            </Pressable>
+            <Text style={styles.rateLabel}>1 USD = {htgRate} HTG</Text>
+          </View>
         </View>
 
-        {loading ? (
-          <ActivityIndicator
-            color={colors.brandPrimary}
-            style={{ marginVertical: 24 }}
-          />
-        ) : (
-          <View style={styles.grid}>
-            {products.map((product) => (
-              <View key={product.id} style={styles.gridItem}>
-                <ProductCard product={product} />
-              </View>
-            ))}
+        {/* Últimos produtos visualizados */}
+        {recentlyViewed.length > 0 && (
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>{t('home.recentlyViewed')}</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.horizontalProducts}
+            >
+              {recentlyViewed.map((item) => (
+                <View key={item.id} style={styles.horizontalCardWrap}>
+                  <ProductCard product={item} />
+                </View>
+              ))}
+            </ScrollView>
           </View>
         )}
-      </View>
-    </ScrollView>
+
+        {/* Produtos que talvez você se interesse */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionTitle}>
+              {t('home.recommendedForYou')}
+            </Text>
+            <Pressable onPress={() => router.push('/(tabs)/catalog')}>
+              <Text style={styles.viewAll}>{t('home.viewAll')}</Text>
+            </Pressable>
+          </View>
+
+          {loading ? (
+            <ActivityIndicator
+              color={colors.brandPrimary}
+              style={{ marginVertical: 24 }}
+            />
+          ) : (
+            <View style={styles.grid}>
+              {recommendedProducts.map((product) => (
+                <View key={product.id} style={styles.gridItem}>
+                  <ProductCard product={product} />
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
+        {/* Últimos lançamentos */}
+        {!loading && products.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>
+                {t('home.latestProducts')}
+              </Text>
+              <Pressable onPress={() => router.push('/(tabs)/catalog')}>
+                <Text style={styles.viewAll}>{t('home.viewAll')}</Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.grid}>
+              {products.slice(0, 6).map((product) => (
+                <View key={product.id} style={styles.gridItem}>
+                  <ProductCard product={product} />
+                </View>
+              ))}
+            </View>
+          </View>
+        )}
+      </ScrollView>
+
+      {/* Pop-up de Notificações */}
+      <Modal
+        visible={showNotifications}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowNotifications(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>
+                {t('home.notificationsTitle')}
+              </Text>
+              <Pressable onPress={() => setShowNotifications(false)}>
+                <X size={20} color={colors.textMuted} />
+              </Pressable>
+            </View>
+
+            <ScrollView style={{ maxHeight: 360 }}>
+              {notifications.length === 0 ? (
+                <Text style={styles.mutedText}>
+                  {t('home.noNotifications')}
+                </Text>
+              ) : (
+                notifications.map((item) => (
+                  <View key={item.id} style={styles.notifItem}>
+                    <View style={styles.notifHeader}>
+                      <Text style={styles.notifTitle}>{item.title}</Text>
+                      {item.date ? (
+                        <Text style={styles.notifDate}>{item.date}</Text>
+                      ) : null}
+                    </View>
+                    <Text style={styles.notifBody}>{item.body}</Text>
+                  </View>
+                ))
+              )}
+            </ScrollView>
+
+            <Pressable
+              onPress={() => setShowNotifications(false)}
+              style={styles.modalCloseBtn}
+            >
+              <Text style={styles.modalCloseText}>{t('home.close')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Pop-up de Cupons e Ofertas */}
+      <Modal
+        visible={showCoupons}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowCoupons(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <Text style={styles.modalTitle}>{t('home.couponsTitle')}</Text>
+              <Pressable onPress={() => setShowCoupons(false)}>
+                <X size={20} color={colors.textMuted} />
+              </Pressable>
+            </View>
+
+            <View style={{ gap: 10 }}>
+              {[
+                { code: 'FIRSTFREE', desc: t('home.couponFirstOrder') },
+                { code: 'HT50FREE', desc: t('home.couponThreshold') },
+                { code: 'PICKUP0', desc: t('home.couponPickup') },
+              ].map((coupon) => (
+                <View key={coupon.code} style={styles.couponBox}>
+                  <View style={styles.couponHeader}>
+                    <Tag size={15} color={colors.brandPrimary} />
+                    <Text style={styles.couponCode}>{coupon.code}</Text>
+                  </View>
+                  <Text style={styles.couponDesc}>{coupon.desc}</Text>
+                  <Text style={styles.couponActive}>
+                    {t('home.couponActive')}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            <Pressable
+              onPress={() => {
+                setShowCoupons(false);
+                router.push('/(tabs)/catalog');
+              }}
+              style={styles.modalCloseBtn}
+            >
+              <Text style={styles.modalCloseText}>
+                {t('home.exploreOffers')}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 14, gap: 16, paddingBottom: 28 },
-  searchBar: {
+  topHeader: {
     flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-    overflow: 'hidden',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.brandPrimary,
+    paddingHorizontal: 14,
+    paddingBottom: 12,
   },
-  searchInput: {
+  brandLogo: {
+    color: '#ffffff',
+    fontSize: 18,
+    fontWeight: '900',
+    letterSpacing: -0.3,
+  },
+  headerSearch: {
     flex: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: 6,
+    overflow: 'hidden',
+    height: 36,
+  },
+  headerSearchInput: {
+    flex: 1,
+    paddingHorizontal: 10,
+    fontSize: 13,
     color: colors.textPrimary,
   },
-  searchBtn: {
+  headerSearchBtn: {
     backgroundColor: colors.brandLight,
-    paddingHorizontal: 14,
+    height: '100%',
+    paddingHorizontal: 10,
     justifyContent: 'center',
+  },
+  notifBtn: {
+    position: 'relative',
+    padding: 6,
+  },
+  notifDot: {
+    position: 'absolute',
+    top: 4,
+    right: 5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.brandHighlight,
+  },
+  container: { padding: 14, gap: 16, paddingBottom: 28 },
+  catList: { gap: 8 },
+  catCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+    paddingHorizontal: 13,
+    paddingVertical: 9,
+  },
+  catCardPrimary: {
+    backgroundColor: colors.brandPrimary,
+    borderColor: colors.brandPrimary,
+  },
+  catCardCoupon: {
+    backgroundColor: '#fef9c3',
+    borderColor: colors.brandHighlight,
+  },
+  catName: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
+  catNamePrimary: { fontSize: 13, fontWeight: '800', color: '#ffffff' },
+  catNameCoupon: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: colors.brandSecondary,
   },
   hero: {
     backgroundColor: colors.brandPrimary,
@@ -249,26 +507,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  currencyRow: { flexDirection: 'row', gap: 8 },
-  currencyBtn: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 6,
-    paddingVertical: 8,
-    alignItems: 'center',
-  },
-  currencyBtnActive: {
-    backgroundColor: colors.brandPrimary,
-    borderColor: colors.brandPrimary,
-  },
-  currencyBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  currencyBtnTextActive: { color: '#ffffff' },
   section: { gap: 10 },
   sectionHeader: {
     flexDirection: 'row',
@@ -285,22 +523,60 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: colors.brandPrimary,
   },
-  catList: { gap: 8 },
-  catCard: {
+  horizontalProducts: { gap: 10 },
+  horizontalCardWrap: { width: 160 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  gridItem: { width: '48.4%' },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    padding: 18,
+  },
+  modalCard: {
     backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 6,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: 8,
+    padding: 16,
+    gap: 14,
   },
-  catName: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
-  grid: {
+  modalHeader: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 10,
+    justifyContent: 'space-between',
+    alignItems: 'center',
   },
-  gridItem: {
-    width: '48.4%',
+  modalTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
+  mutedText: { fontSize: 13, color: colors.textMuted },
+  notifItem: {
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingVertical: 10,
+    gap: 3,
   },
+  notifHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  notifTitle: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
+  notifDate: { fontSize: 11, color: colors.textMuted },
+  notifBody: { fontSize: 12, color: colors.textSecondary },
+  couponBox: {
+    borderWidth: 1,
+    borderColor: '#bfdbfe',
+    backgroundColor: colors.brandLight,
+    borderRadius: 6,
+    padding: 12,
+    gap: 4,
+  },
+  couponHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  couponCode: { fontSize: 14, fontWeight: '900', color: colors.brandPrimary },
+  couponDesc: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+  couponActive: { fontSize: 11, fontWeight: '700', color: colors.success },
+  modalCloseBtn: {
+    backgroundColor: colors.brandPrimary,
+    borderRadius: 6,
+    paddingVertical: 11,
+    alignItems: 'center',
+  },
+  modalCloseText: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
 });

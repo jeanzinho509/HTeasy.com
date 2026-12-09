@@ -6,6 +6,7 @@ import ht from './locales/ht.json';
 import fr from './locales/fr.json';
 import en from './locales/en.json';
 import pt from './locales/pt.json';
+import { MOBILE_EXTRA_TRANSLATIONS } from './mobileExtra';
 
 export const LANGUAGE_STORAGE_KEY = '@hteasy:language';
 export type SupportedLanguage = 'ht' | 'fr' | 'en' | 'pt';
@@ -35,6 +36,16 @@ if (!i18n.isInitialized) {
     },
   });
 }
+
+(['ht', 'fr', 'en', 'pt'] as SupportedLanguage[]).forEach((lang) => {
+  i18n.addResourceBundle(
+    lang,
+    'translation',
+    MOBILE_EXTRA_TRANSLATIONS[lang],
+    true,
+    true
+  );
+});
 
 export async function loadSavedLanguage(): Promise<void> {
   try {

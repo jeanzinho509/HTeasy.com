@@ -73,9 +73,12 @@ export interface Category {
   };
 }
 
+export type MediaType = 'IMAGE' | 'VIDEO';
+
 export interface ProductImage {
   id: string;
   url: string;
+  mediaType?: MediaType;
   position: number;
 }
 
@@ -210,6 +213,13 @@ export interface SellerOrder extends Order {
   sellerNetCents: number;
 }
 
+export interface ReviewMedia {
+  id: string;
+  url: string;
+  mediaType: MediaType;
+  position: number;
+}
+
 export interface ProductReview {
   id: string;
   productId: string;
@@ -224,6 +234,7 @@ export interface ProductReview {
     preferredName?: string | null;
     avatarUrl?: string | null;
   };
+  media?: ReviewMedia[];
 }
 
 export interface ReviewsSummary {
