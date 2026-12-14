@@ -61,16 +61,27 @@ export function NotificationsModal({
   const formatRelativeTime = (isoDate: string): string => {
     const diffMs = Date.now() - new Date(isoDate).getTime();
     const diffMinutes = Math.max(0, Math.floor(diffMs / 60000));
-    if (diffMinutes < 1) return t('notifications.justNow');
+    if (diffMinutes < 1) {
+      return t('notifications.justNow', { defaultValue: 'Kounye a' });
+    }
     if (diffMinutes < 60) {
-      return t('notifications.minutesAgo', { count: diffMinutes });
+      return t('notifications.minutesAgo', {
+        count: diffMinutes,
+        defaultValue: `Sa gen ${diffMinutes} min`,
+      });
     }
     const diffHours = Math.floor(diffMinutes / 60);
     if (diffHours < 24) {
-      return t('notifications.hoursAgo', { count: diffHours });
+      return t('notifications.hoursAgo', {
+        count: diffHours,
+        defaultValue: `Sa gen ${diffHours} è`,
+      });
     }
     const diffDays = Math.floor(diffHours / 24);
-    return t('notifications.daysAgo', { count: diffDays });
+    return t('notifications.daysAgo', {
+      count: diffDays,
+      defaultValue: `Sa gen ${diffDays} jou`,
+    });
   };
 
   const handlePressItem = (item: AppNotification) => {
@@ -98,7 +109,7 @@ export function NotificationsModal({
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <Text style={styles.headerTitle}>
-                {t('notifications.notificationsTitle')}
+                {t('notifications.title', { defaultValue: 'Notifikasyon yo' })}
               </Text>
               {unreadCount > 0 && (
                 <View style={styles.badge}>
@@ -109,13 +120,12 @@ export function NotificationsModal({
 
             <View style={styles.headerRight}>
               {unreadCount > 0 && (
-                <Pressable
-                  onPress={onMarkAllRead}
-                  style={styles.markAllBtn}
-                >
+                <Pressable onPress={onMarkAllRead} style={styles.markAllBtn}>
                   <CheckCheck size={14} color={colors.brandPrimary} />
                   <Text style={styles.markAllText}>
-                    {t('notifications.markAllRead')}
+                    {t('notifications.markAllRead', {
+                      defaultValue: 'Make tout kòm li',
+                    })}
                   </Text>
                 </Pressable>
               )}
@@ -134,10 +144,15 @@ export function NotificationsModal({
             <View style={styles.centerBox}>
               <Bell size={28} color={colors.textMuted} />
               <Text style={styles.emptyTitle}>
-                {t('notifications.noNotifications')}
+                {t('notifications.emptyTitle', {
+                  defaultValue: 'Pa gen okenn notifikasyon',
+                })}
               </Text>
               <Text style={styles.emptyDesc}>
-                {t('notifications.noNotificationsDesc')}
+                {t('notifications.emptyDesc', {
+                  defaultValue:
+                    'Lè ou resevwa yon vant oswa yon mizajou kòmand, l ap parèt isit la.',
+                })}
               </Text>
             </View>
           ) : (
@@ -151,10 +166,7 @@ export function NotificationsModal({
                   <Pressable
                     key={item.id}
                     onPress={() => handlePressItem(item)}
-                    style={[
-                      styles.itemRow,
-                      isUnread && styles.itemRowUnread,
-                    ]}
+                    style={[styles.itemRow, isUnread && styles.itemRowUnread]}
                   >
                     <View style={styles.iconBox}>
                       {renderNotificationIcon(item.type)}
