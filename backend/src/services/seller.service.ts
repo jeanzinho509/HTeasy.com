@@ -2,6 +2,7 @@ import type { OrderStatus, Role, ShipmentStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import { getPlatformFeePercent } from '../lib/pricing';
+import { notificationService } from './notification.service';
 
 interface UpdateShipmentInput {
   carrier?: string;
@@ -131,7 +132,7 @@ export const sellerService = {
     actor: { id: string; role: Role },
     status: OrderStatus
   ) {
-    return prisma.$transaction(async (tx) => {
+    const updatedOrder = await prisma.$transaction(async (tx) => {
       const existing = await tx.order.findUnique({
         where: { id: orderId },
         include: {
@@ -187,6 +188,23 @@ export const sellerService = {
         },
       });
     });
+
+    if (
+      status === 'SHIPPED' ||
+      status === 'DELIVERED' ||
+      status === 'CANCELLED'
+    ) {
+      notificationService
+        .notifyOrderProgress({
+          orderId: updatedOrder.id,
+          orderStatus: updatedOrder.status,
+        })
+        .catch((err) => {
+          console.error('Erro ao notificar atualização do pedido:', err);
+        });
+    }
+
+    return updatedOrder;
   },
 
   async updateShipment(
@@ -194,7 +212,7 @@ export const sellerService = {
     actor: { id: string; role: Role },
     input: UpdateShipmentInput
   ) {
-    return prisma.$transaction(async (tx) => {
+    const shipment = await prisma.$transaction(async (tx) => {
       const existing = await tx.order.findUnique({
         where: { id: orderId },
         include: {
@@ -233,7 +251,7 @@ export const sellerService = {
           ? existing.shipment?.deliveredAt ?? now
           : existing.shipment?.deliveredAt ?? null;
 
-      const shipment = await tx.shipment.upsert({
+      const updatedShipment = await tx.shipment.upsert({
         where: { orderId },
         create: {
           orderId,
@@ -247,7 +265,10 @@ export const sellerService = {
           deliveredAt,
         },
         update: {
-          carrier: input.carrier !== undefined ? input.carrier.trim() || null : undefined,
+          carrier:
+            input.carrier !== undefined
+              ? input.carrier.trim() || null
+              : undefined,
           trackingCode:
             input.trackingCode !== undefined
               ? input.trackingCode.trim() || null
@@ -261,7 +282,6 @@ export const sellerService = {
         },
       });
 
-      // Sincroniza o status do pedido conforme o avanço da entrega
       if (existing.status !== 'CANCELLED') {
         if (input.status === 'DELIVERED') {
           await tx.order.update({
@@ -279,8 +299,20 @@ export const sellerService = {
         }
       }
 
-      return shipment;
+      return updatedShipment;
     });
+
+    notificationService
+      .notifyOrderProgress({
+        orderId,
+        shipmentStatus: shipment.status,
+        trackingCode: shipment.trackingCode,
+      })
+      .catch((err) => {
+        console.error('Erro ao notificar rastreamento da entrega:', err);
+      });
+
+    return shipment;
   },
       async verifyPickup(
         orderId: string,

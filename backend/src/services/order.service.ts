@@ -13,6 +13,7 @@ import {
   generatePickupCode,
   resolvePaymentCharge,
 } from '../lib/payments';
+import { notificationService } from './notification.service';
 
 export interface CreateOrderInput {
   fulfillmentType?: FulfillmentType;

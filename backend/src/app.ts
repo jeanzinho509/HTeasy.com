@@ -14,6 +14,7 @@ import { profileRoutes } from './routes/profile.routes';
 import { uploadRoutes, uploadsDir } from './routes/upload.routes';
 import { apiLimiter, authLimiter } from './middlewares/rateLimiter';
 import { errorHandler } from './middlewares/errorHandler';
+import { notificationRoutes } from './routes/notification.routes';
 
 export const app = express();
 
@@ -67,4 +68,5 @@ app.use('/api', (_req, res) => {
   });
 });
 
+app.use('/api/notifications', notificationRoutes);
 app.use(errorHandler);

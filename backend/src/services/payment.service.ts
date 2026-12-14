@@ -6,6 +6,7 @@ import {
   PAYMENT_METHODS_CATALOG,
   resolvePaymentCharge,
 } from '../lib/payments';
+import { notificationService } from './notification.service';
 
 export type PaymentEventType =
   | 'payment.succeeded'
@@ -44,7 +45,7 @@ export const paymentService = {
     event: PaymentEventType,
     failureReason?: string
   ) {
-    return prisma.$transaction(
+    const result = await prisma.$transaction(
       async (tx) => {
         const order = await tx.order.findUnique({
           where: { id: orderId },
@@ -60,9 +61,16 @@ export const paymentService = {
 
         if (event === 'payment.succeeded') {
           if (order.payment.status === 'SUCCEEDED') {
-            return { order, payment: order.payment };
+            return {
+              order,
+              payment: order.payment,
+              newlySucceeded: false,
+            };
           }
-          if (order.status === 'CANCELLED' || order.payment.status === 'REFUNDED') {
+          if (
+            order.status === 'CANCELLED' ||
+            order.payment.status === 'REFUNDED'
+          ) {
             throw new AppError(
               'INVALID_PAYMENT_STATE',
               'Kòmand sa a anile epi li pa ka peye ankò.',
@@ -85,7 +93,11 @@ export const paymentService = {
             }),
           ]);
 
-          return { order: updatedOrder, payment: updatedPayment };
+          return {
+            order: updatedOrder,
+            payment: updatedPayment,
+            newlySucceeded: true,
+          };
         }
 
         if (event === 'payment.failed') {
@@ -105,12 +117,12 @@ export const paymentService = {
             },
           });
 
-          return { order, payment: updatedPayment };
+          return { order, payment: updatedPayment, newlySucceeded: false };
         }
 
         // payment.refunded
         if (order.payment.status === 'REFUNDED') {
-          return { order, payment: order.payment };
+          return { order, payment: order.payment, newlySucceeded: false };
         }
 
         if (order.payment.status !== 'SUCCEEDED') {
@@ -144,10 +156,22 @@ export const paymentService = {
           }),
         ]);
 
-        return { order: updatedOrder, payment: updatedPayment };
+        return {
+          order: updatedOrder,
+          payment: updatedPayment,
+          newlySucceeded: false,
+        };
       },
       { maxWait: 10000, timeout: 20000 }
     );
+
+    if (event === 'payment.succeeded' && result.newlySucceeded) {
+      notificationService.notifyOrderPaid(orderId).catch((err) => {
+        console.error('Erro ao notificar pagamento do pedido:', err);
+      });
+    }
+
+    return { order: result.order, payment: result.payment };
   },
 
   async simulateAction(
@@ -180,7 +204,8 @@ export const paymentService = {
 
     const nextProvider = options.provider ?? order.payment.provider;
     const canModifyMethod =
-      order.payment.status !== 'SUCCEEDED' && order.payment.status !== 'REFUNDED';
+      order.payment.status !== 'SUCCEEDED' &&
+      order.payment.status !== 'REFUNDED';
 
     if (
       canModifyMethod &&

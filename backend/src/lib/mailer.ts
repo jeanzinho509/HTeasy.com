@@ -6,12 +6,41 @@ interface SendPasswordResetEmailParams {
   resetUrl: string;
 }
 
+interface SendVerificationCodeEmailParams {
+  to: string;
+  userName: string;
+  code: string;
+}
+
+interface SendNotificationEmailParams {
+  to: string;
+  userName: string;
+  subject: string;
+  title: string;
+  body: string;
+  ctaLabel?: string;
+  ctaUrl?: string;
+}
+
 export function isSmtpConfigured(): boolean {
   return Boolean(
     process.env.SMTP_HOST &&
       process.env.SMTP_USER &&
       process.env.SMTP_PASS
   );
+}
+
+function createTransporter() {
+  const port = Number(process.env.SMTP_PORT || 587);
+  return nodemailer.createTransport({
+    host: process.env.SMTP_HOST,
+    port,
+    secure: port === 465,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
 }
 
 export async function sendPasswordResetEmail({
@@ -22,7 +51,7 @@ export async function sendPasswordResetEmail({
   const from =
     process.env.EMAIL_FROM || 'HTEasy Marketplace <no-reply@hteasy.com>';
 
-  const subject = 'HTEasy — Reyinisyalize modpas ou / Redefinir senha';
+  const subject = 'HTEasy | Reyinisyalize modpas ou / Redefinir senha';
   const text = [
     `Bonjou ${userName},`,
     '',
@@ -62,17 +91,7 @@ export async function sendPasswordResetEmail({
     return { delivered: false, previewUrl: resetUrl };
   }
 
-  const port = Number(process.env.SMTP_PORT || 587);
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-
+  const transporter = createTransporter();
   await transporter.sendMail({
     from,
     to,
@@ -82,12 +101,6 @@ export async function sendPasswordResetEmail({
   });
 
   return { delivered: true };
-}
-
-interface SendVerificationCodeEmailParams {
-  to: string;
-  userName: string;
-  code: string;
 }
 
 export async function sendEmailVerificationCode({
@@ -135,22 +148,75 @@ export async function sendEmailVerificationCode({
     return { delivered: false, previewCode: code };
   }
 
-  const port = Number(process.env.SMTP_PORT || 587);
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-
+  const transporter = createTransporter();
   await transporter.sendMail({
     from,
     to,
     subject,
     text,
+    html,
+  });
+
+  return { delivered: true };
+}
+
+export async function sendNotificationEmail({
+  to,
+  userName,
+  subject,
+  title,
+  body,
+  ctaLabel,
+  ctaUrl,
+}: SendNotificationEmailParams): Promise<{ delivered: boolean }> {
+  const from =
+    process.env.EMAIL_FROM || 'HTEasy Marketplace <no-reply@hteasy.com>';
+
+  const textLines = [`Bonjou ${userName},`, '', title, body];
+  if (ctaLabel && ctaUrl) {
+    textLines.push('', `${ctaLabel}: ${ctaUrl}`);
+  }
+
+  const ctaHtml =
+    ctaLabel && ctaUrl
+      ? `<p style="margin: 24px 0;">
+          <a href="${ctaUrl}" style="display: inline-block; background: #0051c3; color: #ffffff; text-decoration: none; font-weight: 700; padding: 12px 20px; border-radius: 6px;">
+            ${ctaLabel}
+          </a>
+        </p>`
+      : '';
+
+  const html = `
+    <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; color: #1f2937;">
+      <h2 style="color: #0051c3; margin-bottom: 12px;">HTEasy Marketplace</h2>
+      <p>Bonjou <strong>${userName}</strong>,</p>
+      <h3 style="margin: 16px 0 8px; color: #111827;">${title}</h3>
+      <p style="line-height: 1.5; color: #374151;">${body}</p>
+      ${ctaHtml}
+      <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 20px 0;" />
+      <p style="font-size: 12px; color: #9ca3af;">
+        HTEasy Marketplace - Achte ak vann an sekirite.
+      </p>
+    </div>
+  `;
+
+  if (!isSmtpConfigured()) {
+    console.log('\n========================================');
+    console.log('[HTEasy Mailer - Notificação Dev sem SMTP]');
+    console.log(`Para: ${to}`);
+    console.log(`Assunto: ${subject}`);
+    console.log(`Mensagem: ${title} | ${body}`);
+    if (ctaUrl) console.log(`Link: ${ctaUrl}`);
+    console.log('========================================\n');
+    return { delivered: false };
+  }
+
+  const transporter = createTransporter();
+  await transporter.sendMail({
+    from,
+    to,
+    subject,
+    text: textLines.join('\n'),
     html,
   });
 
