@@ -17,6 +17,18 @@
     "currencyHtg": "HTG (Gourdes)",
     "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
+  "notifications": {
+    "ariaLabel": "Notifications",
+    "title": "Notifications",
+    "markAllRead": "Tout marquer comme lu",
+    "loading": "Chargement des notifications...",
+    "emptyTitle": "Aucune notification",
+    "emptyDesc": "Vos nouvelles ventes et mises à jour de commandes apparaîtront ici.",
+    "justNow": "À l'instant",
+    "minutesAgo": "Il y a {{count}} min",
+    "hoursAgo": "Il y a {{count}} h",
+    "daysAgo": "Il y a {{count}} j"
+  },
  "home": {
     "heroTitle": "Achetez en Haïti ou depuis la diaspora",
     "heroSubtitle": "Payez par MonCash, NatCash ou carte en USD et HTG. Livraison en Haïti ou retrait gratuit chez le vendeur avec code de sécurité.",

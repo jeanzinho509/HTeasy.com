@@ -17,6 +17,18 @@
     "currencyHtg": "HTG (Goud)",
     "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
+  "notifications": {
+    "ariaLabel": "Notifikasyon yo",
+    "title": "Notifikasyon yo",
+    "markAllRead": "Make tout kòm li",
+    "loading": "Ap chaje notifikasyon yo...",
+    "emptyTitle": "Pa gen okenn notifikasyon",
+    "emptyDesc": "Lè ou resevwa yon vant oswa yon mizajou kòmand, l ap parèt isit la.",
+    "justNow": "Kounye a",
+    "minutesAgo": "Sa gen {{count}} min",
+    "hoursAgo": "Sa gen {{count}} è",
+    "daysAgo": "Sa gen {{count}} jou"
+  },
  "home": {
     "heroTitle": "Achte an Ayiti oswa depi dyaspora a",
     "heroSubtitle": "Peye ak MonCash, NatCash oswa kat an USD ak HTG. Resevwa lakay ou an Ayiti oswa retire gratis kay vandè a ak kòd sekirite.",

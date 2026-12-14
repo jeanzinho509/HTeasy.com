@@ -24,6 +24,7 @@ import { CookiePolicyPage } from './pages/legal/CookiePolicyPage';
 import {ForgotPasswordPage} from './pages/ForgotPasswordPage';
 import {ResetPasswordPage} from './pages/ResetPasswordPage';
 import { EmailVerificationBanner } from './components/layout/EmailVerificationBanner';
+import { VerifyEmailPage } from './pages/VerifyEmailPage';
 
 export function App() {
   return (

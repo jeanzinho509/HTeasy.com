@@ -14,6 +14,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 import { LanguageSelector } from '../common/LanguageSelector';
 import { CurrencySelector } from '../common/CurrencySelector';
+import { NotificationBell } from './NotificationBell';
 
 export function Header() {
   const { t } = useTranslation();
@@ -129,6 +130,7 @@ export function Header() {
             </Link>
           )}
 
+          <NotificationBell />
           <Link
             to="/cart"
             aria-label={t('header.cartAria')}
