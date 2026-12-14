@@ -23,6 +23,7 @@ import { TermsPage } from './pages/legal/TermsPage';
 import { CookiePolicyPage } from './pages/legal/CookiePolicyPage';
 import {ForgotPasswordPage} from './pages/ForgotPasswordPage';
 import {ResetPasswordPage} from './pages/ResetPasswordPage';
+import { EmailVerificationBanner } from './components/layout/EmailVerificationBanner';
 
 export function App() {
   return (
@@ -33,6 +34,7 @@ export function App() {
           <BrowserRouter>
             <div className="flex min-h-screen flex-col">
               <Header />
+              <EmailVerificationBanner />
               <main className="flex-1">
                 <Routes>
                   <Route path="/" element={<HomePage />} />
@@ -44,6 +46,7 @@ export function App() {
                   <Route path="/reset-password" element={<ResetPasswordPage />} />
                   <Route path="/cart" element={<CartPage />} />
                   <Route path="/orders" element={<OrdersPage />} />
+                  <Route path="/verify-email" element={<VerifyEmailPage />} />
                   <Route
                     path="/payment/:orderId"
                     element={<PaymentCheckoutPage />}

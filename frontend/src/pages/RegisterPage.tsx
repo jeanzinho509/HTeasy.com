@@ -24,7 +24,23 @@ export function RegisterPage() {
 
     try {
       await register({ name, email, password, role });
-      navigate('/');
+      const result = await register({
+        name,
+        email,
+        password,
+        role,
+      });
+
+      navigate(
+        `/verify-email?email=${encodeURIComponent(result.user.email)}`,
+        {
+          replace: true,
+          state: {
+            email: result.user.email,
+            devVerificationCode: result.devVerificationCode,
+          },
+        }
+      );
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const code = err.response?.data?.code as string | undefined;

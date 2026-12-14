@@ -22,7 +22,25 @@ export function LoginPage() {
 
     try {
       await login({ email, password });
-      navigate('/');
+      const loggedUser = await login({ email, password });
+
+      if (loggedUser.emailVerified === false) {
+        navigate(
+          `/verify-email?email=${encodeURIComponent(loggedUser.email)}`,
+          {
+            replace: true,
+            state: {
+              email: loggedUser.email,
+              autoSend: true,
+            },
+          }
+        );
+        return;
+      }
+
+      navigate(loggedUser.role === 'SELLER' ? '/seller' : '/', {
+        replace: true,
+      });
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const code = err.response?.data?.code as string | undefined;
@@ -37,6 +55,25 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
+    const loggedUser = await login({ email, password });
+
+      if (loggedUser.emailVerified === false) {
+        navigate(
+          `/verify-email?email=${encodeURIComponent(loggedUser.email)}`,
+          {
+            replace: true,
+            state: {
+              email: loggedUser.email,
+              autoSend: true,
+            },
+          }
+        );
+        return;
+      }
+
+      navigate(loggedUser.role === 'SELLER' ? '/seller' : '/', {
+        replace: true,
+      });
   }
 
   return (

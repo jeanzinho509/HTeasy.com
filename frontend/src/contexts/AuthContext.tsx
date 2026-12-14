@@ -18,16 +18,24 @@ interface RegisterInput {
   name: string;
   email: string;
   password: string;
-  role: 'BUYER' | 'SELLER';
+  role?: 'BUYER' | 'SELLER';
+}
+
+interface RegisterResult {
+  user: User;
+  token: string;
+  requiresEmailVerification?: boolean;
+  devVerificationCode?: string;
 }
 
 interface AuthContextValue {
   user: User | null;
   isLoading: boolean;
-  login: (input: LoginInput) => Promise<void>;
-  register: (input: RegisterInput) => Promise<void>;
+  login: (input: LoginInput) => Promise<User>;
+  register: (input: RegisterInput) => Promise<RegisterResult>;
   logout: () => void;
   updateUser: (nextUser: User) => void;
+  setAuthSession: (nextUser: User, token: string) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -53,23 +61,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => setIsLoading(false));
   }, []);
 
-  const login = useCallback(async (input: LoginInput) => {
-    const { data } = await api.post<{ user: User; token: string }>(
-      '/auth/login',
-      input
-    );
-    localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
-    setUser(data.user);
+  const setAuthSession = useCallback((nextUser: User, token: string) => {
+    localStorage.setItem(TOKEN_STORAGE_KEY, token);
+    setUser(nextUser);
   }, []);
 
-  const register = useCallback(async (input: RegisterInput) => {
-    const { data } = await api.post<{ user: User; token: string }>(
-      '/auth/register',
-      input
-    );
-    localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
-    setUser(data.user);
-  }, []);
+  const login = useCallback(
+    async (input: LoginInput): Promise<User> => {
+      const { data } = await api.post<{ user: User; token: string }>(
+        '/auth/login',
+        input
+      );
+      setAuthSession(data.user, data.token);
+      return data.user;
+    },
+    [setAuthSession]
+  );
+
+  const register = useCallback(
+    async (input: RegisterInput): Promise<RegisterResult> => {
+      const { data } = await api.post<RegisterResult>(
+        '/auth/register',
+        input
+      );
+      setAuthSession(data.user, data.token);
+      return data;
+    },
+    [setAuthSession]
+  );
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
@@ -82,7 +101,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, isLoading, login, register, logout, updateUser }}
+      value={{
+        user,
+        isLoading,
+        login,
+        register,
+        logout,
+        updateUser,
+        setAuthSession,
+      }}
     >
       {children}
     </AuthContext.Provider>
