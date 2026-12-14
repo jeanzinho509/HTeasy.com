@@ -220,6 +220,9 @@ model Order {
   pickupCode        String?         @unique @map("pickup_code")
   pickedUpAt        DateTime?       @map("picked_up_at")
   subtotalCents     Int             @default(0) @map("subtotal_cents")
+  discountCents     Int             @default(0) @map("discount_cents")
+  couponId          String?         @map("coupon_id")
+  couponCode        String?         @map("coupon_code")
   shippingCents     Int             @default(0) @map("shipping_cents")
   platformFeeCents  Int             @default(0) @map("platform_fee_cents")
   sellerPayoutCents Int             @default(0) @map("seller_payout_cents")
@@ -233,9 +236,8 @@ model Order {
   items    OrderItem[]
   payment  Payment?
   shipment Shipment?
+  coupon   Coupon?     @relation(fields: [couponId], references: [id], onDelete: SetNull)
 
-  @@index([buyerId, createdAt])
-  @@index([status])
   @@map("orders")
 }
 
@@ -378,4 +380,30 @@ model Notification {
   @@index([userId, createdAt])
   @@index([userId, readAt])
   @@map("notifications")
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED_CENTS
+}
+
+model Coupon {
+  id             String       @id @default(uuid())
+  code           String       @unique
+  description    String
+  discountType   DiscountType @map("discount_type")
+  discountValue  Int          @map("discount_value")
+  minOrderCents  Int          @default(0) @map("min_order_cents")
+  maxUses        Int?         @map("max_uses")
+  usedCount      Int          @default(0) @map("used_count")
+  firstOrderOnly Boolean      @default(false) @map("first_order_only")
+  active         Boolean      @default(true)
+  expiresAt      DateTime?    @map("expires_at")
+  createdAt      DateTime     @default(now()) @map("created_at")
+  updatedAt      DateTime     @updatedAt @map("updated_at")
+
+  orders Order[]
+
+  @@index([active, expiresAt])
+  @@map("coupons")
 }

@@ -19,6 +19,7 @@ const createOrderSchema = z.object({
   paymentProvider: z.enum(ALL_PAYMENT_PROVIDERS).optional(),
   paymentCurrency: z.enum(['USD', 'HTG']).optional(),
   payerPhone: z.string().trim().max(40).optional(),
+  couponCode: z.string().trim().max(40).optional(),
 });
 
 export const orderController = {

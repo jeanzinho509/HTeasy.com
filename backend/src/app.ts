@@ -15,6 +15,7 @@ import { uploadRoutes, uploadsDir } from './routes/upload.routes';
 import { apiLimiter, authLimiter } from './middlewares/rateLimiter';
 import { errorHandler } from './middlewares/errorHandler';
 import { notificationRoutes } from './routes/notification.routes';
+import { couponRoutes } from './routes/coupon.routes';
 
 export const app = express();
 
@@ -60,7 +61,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/uploads', uploadRoutes);
-
+app.use('/api/coupons', couponRoutes);
 app.use('/api', (_req, res) => {
   res.status(404).json({
     code: 'ROUTE_NOT_FOUND',

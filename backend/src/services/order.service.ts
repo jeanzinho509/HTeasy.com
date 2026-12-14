@@ -13,7 +13,7 @@ import {
   generatePickupCode,
   resolvePaymentCharge,
 } from '../lib/payments';
-import { notificationService } from './notification.service';
+import { evaluateCoupon } from './coupon.service';
 
 export interface CreateOrderInput {
   fulfillmentType?: FulfillmentType;
@@ -26,6 +26,7 @@ export interface CreateOrderInput {
   paymentProvider?: PaymentProvider;
   paymentCurrency?: Currency;
   payerPhone?: string;
+  couponCode?: string;
 }
 
 const orderInclude = {
@@ -71,7 +72,7 @@ function formatSavedAddress(address: Address): string {
     parts.push(`Nòt: ${address.notes}`);
   }
 
-  return parts.join(' — ');
+  return parts.join(' · ');
 }
 
 export const orderService = {
@@ -124,7 +125,8 @@ export const orderService = {
           );
         }
 
-        const fulfillmentType: FulfillmentType = input.fulfillmentType || 'DELIVERY';
+        const fulfillmentType: FulfillmentType =
+          input.fulfillmentType || 'DELIVERY';
         const isGiftForOther = Boolean(input.isGiftForOther);
 
         let resolvedAddressId: string | null = null;
@@ -141,7 +143,10 @@ export const orderService = {
             resolvedRecipientPhone = buyer?.phone || '';
           }
 
-          if (isGiftForOther && (!input.recipientName?.trim() || !input.recipientPhone?.trim())) {
+          if (
+            isGiftForOther &&
+            (!input.recipientName?.trim() || !input.recipientPhone?.trim())
+          ) {
             throw new AppError(
               'RECIPIENT_REQUIRED',
               'Antre non ak nimewo telefòn moun an Ayiti ki pral pran kòmand la.',
@@ -157,7 +162,6 @@ export const orderService = {
             );
           }
 
-          // Monta resumo do(s) ponto(s) de retirada a partir dos endereços dos vendedores
           const sellerLocations = new Map<string, string>();
           for (const item of cart.items) {
             const seller = item.product.seller;
@@ -170,15 +174,12 @@ export const orderService = {
                 );
               } else {
                 const phoneSuffix = seller.phone ? ` (${seller.phone})` : '';
-                sellerLocations.set(
-                  seller.id,
-                  `${seller.name}${phoneSuffix}`
-                );
+                sellerLocations.set(seller.id, `${seller.name}${phoneSuffix}`);
               }
             }
           }
 
-          resolvedShippingAddress = `Retrè dirèk kay vandè a — ${Array.from(
+          resolvedShippingAddress = `Retrè dirèk kay vandè a - ${Array.from(
             sellerLocations.values()
           ).join(' | ')}`;
         } else {
@@ -187,7 +188,11 @@ export const orderService = {
               where: { id: input.addressId, userId: buyerId },
             });
             if (!saved) {
-              throw new AppError('ADDRESS_NOT_FOUND', 'Adrès livrezon an pa jwenn.', 404);
+              throw new AppError(
+                'ADDRESS_NOT_FOUND',
+                'Adrès livrezon an pa jwenn.',
+                404
+              );
             }
             resolvedAddressId = saved.id;
             resolvedShippingAddress = formatSavedAddress(saved);
@@ -207,11 +212,18 @@ export const orderService = {
             }
             resolvedAddressId = defaultAddress.id;
             resolvedShippingAddress = formatSavedAddress(defaultAddress);
-            if (!resolvedRecipientName) resolvedRecipientName = defaultAddress.recipientName;
-            if (!resolvedRecipientPhone) resolvedRecipientPhone = defaultAddress.phone || '';
+            if (!resolvedRecipientName) {
+              resolvedRecipientName = defaultAddress.recipientName;
+            }
+            if (!resolvedRecipientPhone) {
+              resolvedRecipientPhone = defaultAddress.phone || '';
+            }
           }
 
-          if (isGiftForOther && (!resolvedRecipientName || !resolvedRecipientPhone)) {
+          if (
+            isGiftForOther &&
+            (!resolvedRecipientName || !resolvedRecipientPhone)
+          ) {
             throw new AppError(
               'RECIPIENT_REQUIRED',
               'Antre non ak telefòn moun an Ayiti ki pral resevwa livrezon an.',
@@ -220,7 +232,9 @@ export const orderService = {
           }
 
           if (!resolvedRecipientName) resolvedRecipientName = buyer?.name || '';
-          if (!resolvedRecipientPhone) resolvedRecipientPhone = buyer?.phone || '';
+          if (!resolvedRecipientPhone) {
+            resolvedRecipientPhone = buyer?.phone || '';
+          }
         }
 
         const paymentProvider: PaymentProvider =
@@ -259,21 +273,67 @@ export const orderService = {
           subtotalCents += item.product.priceCents * item.quantity;
         }
 
+        let discountCents = 0;
+        let appliedCouponId: string | null = null;
+        let appliedCouponCode: string | null = null;
+
+        if (input.couponCode && input.couponCode.trim().length > 0) {
+          const evaluated = await evaluateCoupon(
+            tx,
+            input.couponCode,
+            buyerId,
+            subtotalCents
+          );
+
+          if (evaluated.coupon.maxUses !== null) {
+            const incremented = await tx.coupon.updateMany({
+              where: {
+                id: evaluated.coupon.id,
+                usedCount: { lt: evaluated.coupon.maxUses },
+              },
+              data: { usedCount: { increment: 1 } },
+            });
+
+            if (incremented.count === 0) {
+              throw new AppError(
+                'COUPON_USAGE_LIMIT',
+                'Koupon sa a rive nan limit itilizasyon li.',
+                400
+              );
+            }
+          } else {
+            await tx.coupon.update({
+              where: { id: evaluated.coupon.id },
+              data: { usedCount: { increment: 1 } },
+            });
+          }
+
+          discountCents = evaluated.discountCents;
+          appliedCouponId = evaluated.coupon.id;
+          appliedCouponCode = evaluated.coupon.code;
+        }
+
         const financials = calculateOrderFinancials(
           subtotalCents,
           previousOrderCount === 0,
           fulfillmentType
         );
 
+        const finalTotalCents = Math.max(
+          0,
+          financials.totalCents - discountCents
+        );
+
         const charge = resolvePaymentCharge(
-          financials.totalCents,
+          finalTotalCents,
           paymentProvider,
           input.paymentCurrency
         );
 
         const mode = process.env.PAYMENT_MODE || 'sandbox';
         const externalId = generateExternalPaymentId(paymentProvider);
-        const pickupCode = fulfillmentType === 'PICKUP' ? generatePickupCode() : null;
+        const pickupCode =
+          fulfillmentType === 'PICKUP' ? generatePickupCode() : null;
 
         const order = await tx.order.create({
           data: {
@@ -286,10 +346,13 @@ export const orderService = {
             recipientNote: resolvedRecipientNote,
             pickupCode,
             subtotalCents: financials.subtotalCents,
+            discountCents,
+            couponId: appliedCouponId,
+            couponCode: appliedCouponCode,
             shippingCents: financials.shippingCents,
             platformFeeCents: financials.platformFeeCents,
             sellerPayoutCents: financials.sellerPayoutCents,
-            totalCents: financials.totalCents,
+            totalCents: finalTotalCents,
             shippingAddress: resolvedShippingAddress,
             items: {
               create: cart.items.map((item) => ({
@@ -303,7 +366,7 @@ export const orderService = {
                 provider: paymentProvider,
                 mode,
                 status: 'PENDING',
-                amountCents: financials.totalCents,
+                amountCents: finalTotalCents,
                 currency: charge.currency,
                 chargedAmountCents: charge.chargedAmountCents,
                 exchangeRate: charge.exchangeRate,
@@ -315,7 +378,8 @@ export const orderService = {
             },
             shipment: {
               create: {
-                carrier: fulfillmentType === 'PICKUP' ? 'Retrè kay vandè a' : null,
+                carrier:
+                  fulfillmentType === 'PICKUP' ? 'Retrè kay vandè a' : null,
                 status: 'PREPARING',
               },
             },
