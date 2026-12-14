@@ -247,3 +247,28 @@ export interface ReviewsResponse {
   reviews: ProductReview[];
   summary: ReviewsSummary;
 }
+
+export type NotificationType =
+  | 'ORDER_CONFIRMED'
+  | 'NEW_SALE'
+  | 'ORDER_STATUS_UPDATED'
+  | 'PROMOTION'
+  | 'SYSTEM';
+
+export interface NotificationData {
+  orderId?: string;
+  route?: string;
+  stage?: string;
+  pickupCode?: string | null;
+}
+
+export interface AppNotification {
+  id: string;
+  userId: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  data?: NotificationData | null;
+  readAt: string | null;
+  createdAt: string;
+}

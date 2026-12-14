@@ -17,6 +17,18 @@
     "currencyHtg": "HTG (Goud)",
     "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
+  "notifications": {
+    "ariaLabel": "Notifikasyon yo",
+    "title": "Notifikasyon yo",
+    "markAllRead": "Make tout kòm li",
+    "loading": "Ap chaje notifikasyon yo...",
+    "emptyTitle": "Pa gen okenn notifikasyon",
+    "emptyDesc": "Lè ou resevwa yon vant oswa yon mizajou kòmand, l ap parèt isit la.",
+    "justNow": "Kounye a",
+    "minutesAgo": "Sa gen {{count}} min",
+    "hoursAgo": "Sa gen {{count}} è",
+    "daysAgo": "Sa gen {{count}} jou"
+  },
  "home": {
     "heroTitle": "Achte an Ayiti oswa depi dyaspora a",
     "heroSubtitle": "Peye ak MonCash, NatCash oswa kat an USD ak HTG. Resevwa lakay ou an Ayiti oswa retire gratis kay vandè a ak kòd sekirite.",
@@ -83,13 +95,30 @@
     "resetSuccessDesc": "Kounye a ou ka konekte ak nouvo modpas ou a.",
     "missingTokenError": "Lyen reyinisyalizasyon an pa konplè. Mande yon nouvo lyen.",
     "passwordMismatch": "De modpas yo pa menm.",
+    "verifyTitle": "Verifye adrès imèl ou",
+    "verifySubtitle": "Nou voye yon kòd 6 chif nan {{email}}. Antre kòd la anba a pou aktive kont ou.",
+    "verifyCodeLabel": "Kòd verifikasyon (6 chif)",
+    "verifyCodePlaceholder": "000000",
+    "verifySubmit": "Konfime kòd la",
+    "verifying": "Ap verifye...",
+    "verifySuccessTitle": "Imèl ou verifye avèk siksè!",
+    "verifySuccessDesc": "Kont ou a aktive kounye a. N ap mennen ou sou HTEasy...",
+    "resendCodeButton": "Voye yon nouvo kòd",
+    "resendCodeCountdown": "Voye yon nouvo kòd nan {{seconds}}s",
+    "resendCodeSuccess": "Nou voye yon nouvo kòd verifikasyon nan imèl ou.",
+    "verifyLaterLink": "Verifye pita",
+    "devVerificationCodeLabel": "Mòd tès (san SMTP): kòd verifikasyon ou a se {{code}}",
+    "unverifiedBannerText": "Adrès imèl ou ({{email}}) poko verifye.",
+    "unverifiedBannerAction": "Verifye kounye a",
     "errors": {
       "INVALID_CREDENTIALS": "Imèl oswa modpas la pa kòrèk.",
       "ACCOUNT_DISABLED": "Kont sa a anile oswa dezaktive.",
       "EMAIL_ALREADY_EXISTS": "Gen yon kont ki deja egziste ak imèl sa a.",
       "VALIDATION_ERROR": "Done yo pa valid. Tanpri verifye chan yo.",
       "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò.",
-      "INVALID_OR_EXPIRED_TOKEN": "Lyen reyinisyalizasyon an pa valid oswa li ekspire."
+      "INVALID_OR_EXPIRED_TOKEN": "Lyen reyinisyalizasyon an pa valid oswa li ekspire.",
+      "INVALID_OR_EXPIRED_CODE": "Kòd verifikasyon an pa kòrèk oswa li ekspire.",
+      "VERIFICATION_COOLDOWN": "Tanpri tann 1 minit anvan ou mande yon nouvo kòd."
     }
   },
   "catalog": {

@@ -1,18 +1,43 @@
 import { useEffect } from 'react';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as Notifications from 'expo-notifications';
 import '../i18n';
 import { loadSavedLanguage } from '../i18n';
 import { AuthProvider } from '../contexts/AuthContext';
 import { CurrencyProvider } from '../contexts/CurrencyContext';
 import { CartProvider } from '../contexts/CartContext';
 import { FirstLaunchPreferencesModal } from '../components/FirstLaunchPreferencesModal';
+import { configureForegroundNotifications } from '../lib/pushNotifications';
 import { colors } from '../theme/colors';
 
+configureForegroundNotifications();
+
 export default function RootLayout() {
+  const router = useRouter();
+
   useEffect(() => {
     loadSavedLanguage();
   }, []);
+
+  useEffect(() => {
+    const subscription =
+      Notifications.addNotificationResponseReceivedListener((response) => {
+        const data = response.notification.request.content.data as
+          | { route?: string }
+          | undefined;
+
+        if (data?.route === '/seller') {
+          router.push('/seller');
+        } else if (data?.route === '/orders') {
+          router.push('/(tabs)/orders');
+        }
+      });
+
+    return () => {
+      subscription.remove();
+    };
+  }, [router]);
 
   return (
     <AuthProvider>

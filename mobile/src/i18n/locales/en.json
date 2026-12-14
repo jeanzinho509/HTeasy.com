@@ -17,6 +17,18 @@
     "currencyHtg": "HTG (Gourdes)",
     "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
+  "notifications": {
+    "ariaLabel": "Notifications",
+    "title": "Notifications",
+    "markAllRead": "Mark all as read",
+    "loading": "Loading notifications...",
+    "emptyTitle": "No notifications yet",
+    "emptyDesc": "New sales and order delivery updates will appear here.",
+    "justNow": "Just now",
+    "minutesAgo": "{{count}}m ago",
+    "hoursAgo": "{{count}}h ago",
+    "daysAgo": "{{count}}d ago"
+  },
   "home": {
     "heroTitle": "Shop in Haiti or from the diaspora",
     "heroSubtitle": "Pay with MonCash, NatCash, or card in USD and HTG. Delivered in Haiti or picked up free from the seller with a security code.",
@@ -83,13 +95,29 @@
     "resetSuccessDesc": "You can now sign in with your new password.",
     "missingTokenError": "The reset link is incomplete. Please request a new one.",
     "passwordMismatch": "Passwords do not match.",
+    "verifyTitle": "Verify your email address",
+    "verifySubtitle": "We sent a 6-digit code to {{email}}. Enter it below to activate your account.",
+    "verifyCodeLabel": "Verification code (6 digits)",
+    "verifyCodePlaceholder": "000000",
+    "verifySubmit": "Confirm code",
+    "verifying": "Verifying...",
+    "verifySuccessTitle": "Email verified successfully!",
+    "verifySuccessDesc": "Your account is now active. Redirecting to HTEasy...",
+    "resendCodeButton": "Send a new code",
+    "resendCodeCountdown": "Resend code in {{seconds}}s",
+    "resendCodeSuccess": "A new verification code has been sent to your email.",
+    "verifyLaterLink": "Verify later",
+    "devVerificationCodeLabel": "Test mode (no SMTP): your verification code is {{code}}",
+    "unverifiedBannerText": "Your email address ({{email}}) is not verified yet.",
+    "unverifiedBannerAction": "Verify now",
     "errors": {
       "INVALID_CREDENTIALS": "Email or password is incorrect.",
       "ACCOUNT_DISABLED": "This account is cancelled or deactivated.",
       "EMAIL_ALREADY_EXISTS": "An account with this email already exists.",
       "VALIDATION_ERROR": "Invalid data. Please check the fields.",
       "GENERIC": "Something went wrong. Please try again.",
-      "INVALID_OR_EXPIRED_TOKEN": "This password reset link is invalid or has expired."
+      "INVALID_OR_EXPIRED_CODE": "The verification code is invalid or has expired.",
+      "VERIFICATION_COOLDOWN": "Please wait 1 minute before requesting a new code."
     }
   },
   "catalog": {

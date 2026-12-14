@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useState,
@@ -7,6 +8,10 @@ import {
 } from 'react';
 import { api, getStoredToken, setStoredToken } from '../lib/api';
 import type { User } from '../types';
+import {
+  clearDevicePushToken,
+  registerDevicePushToken,
+} from '../lib/pushNotifications';
 
 interface LoginInput {
   email: string;
@@ -47,6 +52,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       try {
         const res = await api.get<{ user: User }>('/auth/me');
+        api
+      .get<{ user: User }>('/auth/me')
+      .then((res) => {
+        setUser(res.data.user);
+        registerDevicePushToken();
+      })
         if (active) setUser(res.data.user);
       } catch {
         await setStoredToken(null);
@@ -69,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
     await setStoredToken(data.token);
     setUser(data.user);
+    registerDevicePushToken();
   }
 
   async function register(input: RegisterInput) {
@@ -78,9 +90,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     );
     await setStoredToken(data.token);
     setUser(data.user);
+    registerDevicePushToken();
   }
 
   async function logout() {
+    const logout = useCallback(async () => {
+    await clearDevicePushToken();
+    await setStoredToken(null);
+    setUser(null);
+  }, []);
     await setStoredToken(null);
     setUser(null);
   }

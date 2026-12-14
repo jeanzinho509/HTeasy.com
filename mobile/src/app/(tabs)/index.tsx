@@ -19,15 +19,9 @@ import { getRecentlyViewed } from '../../lib/recentlyViewed';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { ProductCard } from '../../components/ProductCard';
+import { NotificationsModal } from '../../components/NotificationsModal';
 import { colors } from '../../theme/colors';
-import type { Category, Order, Product } from '../../types';
-
-interface NotificationItem {
-  id: string;
-  title: string;
-  body: string;
-  date?: string;
-}
+import type { AppNotification, Category, Product } from '../../types';
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -40,12 +34,40 @@ export default function HomeScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<Product[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loadingNotifications, setLoadingNotifications] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const [showCoupons, setShowCoupons] = useState(false);
+
+  const loadNotifications = useCallback(
+    async (silent = false) => {
+      if (!user) {
+        setNotifications([]);
+        setUnreadCount(0);
+        return;
+      }
+
+      if (!silent) setLoadingNotifications(true);
+      try {
+        const { data } = await api.get<{
+          notifications: AppNotification[];
+          unreadCount: number;
+        }>('/notifications?limit=25');
+        setNotifications(data.notifications || []);
+        setUnreadCount(data.unreadCount || 0);
+      } catch {
+        // Ignora erro silencioso de atualizacao
+      } finally {
+        if (!silent) setLoadingNotifications(false);
+      }
+    },
+    [user]
+  );
 
   const loadHome = useCallback(async () => {
     try {
@@ -61,46 +83,14 @@ export default function HomeScreen() {
       setProducts(prodRes.data.products || []);
       setRecentlyViewed(viewed);
 
-      const notifList: NotificationItem[] = [
-        {
-          id: 'promo-pickup',
-          title: t('home.couponsTitle'),
-          body: t('home.couponPickup'),
-        },
-        {
-          id: 'promo-shipping',
-          title: t('home.highlights.shippingTitle'),
-          body: t('home.couponFirstOrder'),
-        },
-      ];
-
-      if (user) {
-        try {
-          const ordRes = await api.get<{ orders: Order[] }>('/orders');
-          const recentOrders = (ordRes.data.orders || []).slice(0, 4);
-          recentOrders.forEach((order) => {
-            notifList.unshift({
-              id: `order-${order.id}`,
-              title: t('orders.orderNumber', {
-                id: order.id.slice(0, 8).toUpperCase(),
-              }),
-              body: t(`orders.status.${order.status}`),
-              date: new Date(order.createdAt).toLocaleDateString(),
-            });
-          });
-        } catch {
-          // Ignora falha ao buscar notificações de pedido
-        }
-      }
-
-      setNotifications(notifList);
+      await loadNotifications(true);
     } catch {
-      // Mantém dados atuais
+      // Mantem dados atuais
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [user, t]);
+  }, [loadNotifications]);
 
   useFocusEffect(
     useCallback(() => {
@@ -108,7 +98,25 @@ export default function HomeScreen() {
     }, [loadHome])
   );
 
-  // Produtos recomendados com base nas categorias dos últimos visualizados
+  const handleMarkNotificationRead = async (id: string) => {
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, readAt: nowIso } : n))
+    );
+    setUnreadCount((prev) => Math.max(0, prev - 1));
+    api.patch(`/notifications/${id}/read`).catch(() => {});
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    await api.patch('/notifications/read-all').catch(() => {});
+    const nowIso = new Date().toISOString();
+    setNotifications((prev) =>
+      prev.map((n) => (n.readAt ? n : { ...n, readAt: nowIso }))
+    );
+    setUnreadCount(0);
+  };
+
+  // Produtos recomendados com base nas categorias dos ultimos visualizados
   const recommendedProducts = useMemo(() => {
     if (products.length === 0) return [];
     const viewedIds = new Set(recentlyViewed.map((p) => p.id));
@@ -137,7 +145,7 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* Novo Cabeçalho: HTEasy | Campo de Busca | Notificações */}
+      {/* Cabecalho: HTEasy | Campo de Busca | Notificacoes */}
       <View style={[styles.topHeader, { paddingTop: insets.top + 8 }]}>
         <Text style={styles.brandLogo}>HTEasy</Text>
 
@@ -157,12 +165,27 @@ export default function HomeScreen() {
         </View>
 
         <Pressable
-          onPress={() => setShowNotifications(true)}
+          onPress={() => {
+            if (!user) {
+              router.push('/auth/login');
+              return;
+            }
+            setShowNotifications(true);
+            loadNotifications(true);
+          }}
           style={styles.notifBtn}
-          accessibilityLabel={t('home.notificationsTitle')}
+          accessibilityLabel={t('notifications.ariaLabel', {
+            defaultValue: 'Notifikasyon',
+          })}
         >
           <Bell size={20} color="#ffffff" />
-          {notifications.length > 0 && <View style={styles.notifDot} />}
+          {unreadCount > 0 && (
+            <View style={styles.bellBadge}>
+              <Text style={styles.bellBadgeText}>
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </Text>
+            </View>
+          )}
         </Pressable>
       </View>
 
@@ -188,7 +211,9 @@ export default function HomeScreen() {
             onPress={() => router.push('/(tabs)/catalog')}
             style={[styles.catCard, styles.catCardPrimary]}
           >
-            <Text style={styles.catNamePrimary}>{t('home.allTab')}</Text>
+            <Text style={styles.catNamePrimary}>
+              {t('home.allTab', { defaultValue: 'Tout' })}
+            </Text>
           </Pressable>
 
           <Pressable
@@ -196,7 +221,9 @@ export default function HomeScreen() {
             style={[styles.catCard, styles.catCardCoupon]}
           >
             <Ticket size={14} color={colors.brandSecondary} />
-            <Text style={styles.catNameCoupon}>{t('home.couponsTab')}</Text>
+            <Text style={styles.catNameCoupon}>
+              {t('home.couponsTab', { defaultValue: 'Koupon' })}
+            </Text>
           </Pressable>
 
           {categories.map((cat) => (
@@ -230,10 +257,14 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Últimos produtos visualizados */}
+        {/* Ultimos produtos visualizados */}
         {recentlyViewed.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>{t('home.recentlyViewed')}</Text>
+            <Text style={styles.sectionTitle}>
+              {t('home.recentlyViewed', {
+                defaultValue: 'Dènye pwodwi ou gade',
+              })}
+            </Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -248,11 +279,13 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* Produtos que talvez você se interesse */}
+        {/* Produtos que talvez voce se interesse */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
-              {t('home.recommendedForYou')}
+              {t('home.recommendedForYou', {
+                defaultValue: 'Pwodwi ki ka enterese ou',
+              })}
             </Text>
             <Pressable onPress={() => router.push('/(tabs)/catalog')}>
               <Text style={styles.viewAll}>{t('home.viewAll')}</Text>
@@ -275,7 +308,7 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* Últimos lançamentos */}
+        {/* Ultimos lancamentos */}
         {!loading && products.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
@@ -298,53 +331,16 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      {/* Pop-up de Notificações */}
-      <Modal
+      {/* Modal da Central de Notificacoes */}
+      <NotificationsModal
         visible={showNotifications}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowNotifications(false)}
-      >
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {t('home.notificationsTitle')}
-              </Text>
-              <Pressable onPress={() => setShowNotifications(false)}>
-                <X size={20} color={colors.textMuted} />
-              </Pressable>
-            </View>
-
-            <ScrollView style={{ maxHeight: 360 }}>
-              {notifications.length === 0 ? (
-                <Text style={styles.mutedText}>
-                  {t('home.noNotifications')}
-                </Text>
-              ) : (
-                notifications.map((item) => (
-                  <View key={item.id} style={styles.notifItem}>
-                    <View style={styles.notifHeader}>
-                      <Text style={styles.notifTitle}>{item.title}</Text>
-                      {item.date ? (
-                        <Text style={styles.notifDate}>{item.date}</Text>
-                      ) : null}
-                    </View>
-                    <Text style={styles.notifBody}>{item.body}</Text>
-                  </View>
-                ))
-              )}
-            </ScrollView>
-
-            <Pressable
-              onPress={() => setShowNotifications(false)}
-              style={styles.modalCloseBtn}
-            >
-              <Text style={styles.modalCloseText}>{t('home.close')}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
+        onClose={() => setShowNotifications(false)}
+        notifications={notifications}
+        unreadCount={unreadCount}
+        loading={loadingNotifications}
+        onMarkRead={handleMarkNotificationRead}
+        onMarkAllRead={handleMarkAllNotificationsRead}
+      />
 
       {/* Pop-up de Cupons e Ofertas */}
       <Modal
@@ -356,7 +352,11 @@ export default function HomeScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{t('home.couponsTitle')}</Text>
+              <Text style={styles.modalTitle}>
+                {t('home.couponsTitle', {
+                  defaultValue: 'Koupon ak Òf HTEasy',
+                })}
+              </Text>
               <Pressable onPress={() => setShowCoupons(false)}>
                 <X size={20} color={colors.textMuted} />
               </Pressable>
@@ -364,9 +364,24 @@ export default function HomeScreen() {
 
             <View style={{ gap: 10 }}>
               {[
-                { code: 'FIRSTFREE', desc: t('home.couponFirstOrder') },
-                { code: 'HT50FREE', desc: t('home.couponThreshold') },
-                { code: 'PICKUP0', desc: t('home.couponPickup') },
+                {
+                  code: 'FIRSTFREE',
+                  desc: t('home.couponFirstOrder', {
+                    defaultValue: 'Livrezon gratis sou premye acha ou',
+                  }),
+                },
+                {
+                  code: 'HT50FREE',
+                  desc: t('home.couponThreshold', {
+                    defaultValue: 'Livrezon gratis apati $50.00',
+                  }),
+                },
+                {
+                  code: 'PICKUP0',
+                  desc: t('home.couponPickup', {
+                    defaultValue: 'Retrè gratis kay vandè a an Ayiti',
+                  }),
+                },
               ].map((coupon) => (
                 <View key={coupon.code} style={styles.couponBox}>
                   <View style={styles.couponHeader}>
@@ -375,7 +390,9 @@ export default function HomeScreen() {
                   </View>
                   <Text style={styles.couponDesc}>{coupon.desc}</Text>
                   <Text style={styles.couponActive}>
-                    {t('home.couponActive')}
+                    {t('home.couponActive', {
+                      defaultValue: 'Aktif otomatikman nan panye a',
+                    })}
                   </Text>
                 </View>
               ))}
@@ -440,14 +457,21 @@ const styles = StyleSheet.create({
     position: 'relative',
     padding: 6,
   },
-  notifDot: {
+  bellBadge: {
     position: 'absolute',
-    top: 4,
-    right: 5,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    top: 0,
+    right: 0,
     backgroundColor: colors.brandHighlight,
+    borderRadius: 4,
+    paddingHorizontal: 4,
+    paddingVertical: 1,
+    minWidth: 16,
+    alignItems: 'center',
+  },
+  bellBadgeText: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: colors.brandSecondary,
   },
   container: { padding: 14, gap: 16, paddingBottom: 28 },
   catList: { gap: 8 },
@@ -545,21 +569,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   modalTitle: { fontSize: 16, fontWeight: '800', color: colors.textPrimary },
-  mutedText: { fontSize: 13, color: colors.textMuted },
-  notifItem: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingVertical: 10,
-    gap: 3,
-  },
-  notifHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  notifTitle: { fontSize: 13, fontWeight: '800', color: colors.textPrimary },
-  notifDate: { fontSize: 11, color: colors.textMuted },
-  notifBody: { fontSize: 12, color: colors.textSecondary },
   couponBox: {
     borderWidth: 1,
     borderColor: '#bfdbfe',

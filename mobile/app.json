@@ -31,6 +31,7 @@
           "cameraPermission": "HTEasy itilize kamera a pou pran foto pwodwi ak foto pwofil."
         }
       ],
+      "expo-notifications",
       "expo-video"
     ],
     "experiments": {

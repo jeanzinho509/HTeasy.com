@@ -17,6 +17,18 @@
     "currencyHtg": "HTG (Gourdes)",
     "exchangeRateShort": "1 USD = {{rate}} HTG"
   },
+  "notifications": {
+    "ariaLabel": "Notificações",
+    "title": "Notificações",
+    "markAllRead": "Marcar todas como lidas",
+    "loading": "Carregando notificações...",
+    "emptyTitle": "Nenhuma notificação",
+    "emptyDesc": "Suas novas vendas e atualizações de entrega aparecerão aqui.",
+    "justNow": "Agora mesmo",
+    "minutesAgo": "Há {{count}} min",
+    "hoursAgo": "Há {{count}} h",
+    "daysAgo": "Há {{count}} d"
+  },
   "home": {
     "heroTitle": "Compre no Haiti ou da diáspora",
     "heroSubtitle": "Pague com MonCash, NatCash ou cartão em USD e HTG. Receba no Haiti ou retire grátis com o vendedor usando código de segurança.",
@@ -83,13 +95,29 @@
     "resetSuccessDesc": "Agora você já pode entrar usando sua nova senha.",
     "missingTokenError": "O link de redefinição está incompleto. Solicite um novo link.",
     "passwordMismatch": "As senhas não conferem.",
+    "verifyTitle": "Verifique seu endereço de e-mail",
+    "verifySubtitle": "Enviamos um código de 6 dígitos para {{email}}. Digite-o abaixo para ativar sua conta.",
+    "verifyCodeLabel": "Código de verificação (6 dígitos)",
+    "verifyCodePlaceholder": "000000",
+    "verifySubmit": "Confirmar código",
+    "verifying": "Verificando...",
+    "verifySuccessTitle": "E-mail verificado com sucesso!",
+    "verifySuccessDesc": "Sua conta está ativa agora. Redirecionando para o HTEasy...",
+    "resendCodeButton": "Enviar novo código",
+    "resendCodeCountdown": "Reenviar código em {{seconds}}s",
+    "resendCodeSuccess": "Enviamos um novo código de verificação para o seu e-mail.",
+    "verifyLaterLink": "Verificar depois",
+    "devVerificationCodeLabel": "Modo teste (sem SMTP): seu código de verificação é {{code}}",
+    "unverifiedBannerText": "Seu endereço de e-mail ({{email}}) ainda não foi verificado.",
+    "unverifiedBannerAction": "Verificar agora",
     "errors": {
       "INVALID_CREDENTIALS": "E-mail ou senha incorretos.",
       "ACCOUNT_DISABLED": "Esta conta está cancelada ou desativada.",
       "EMAIL_ALREADY_EXISTS": "Já existe uma conta cadastrada com este e-mail.",
       "VALIDATION_ERROR": "Dados inválidos. Verifique os campos preenchidos.",
       "GENERIC": "Ocorreu um erro. Tente novamente.",
-      "INVALID_OR_EXPIRED_TOKEN": "Este link de redefinição é inválido ou expirou."
+     "INVALID_OR_EXPIRED_CODE": "O código de verificação é inválido ou expirou.",
+      "VERIFICATION_COOLDOWN": "Aguarde 1 minuto antes de solicitar um novo código."
     }
   },
   "catalog": {

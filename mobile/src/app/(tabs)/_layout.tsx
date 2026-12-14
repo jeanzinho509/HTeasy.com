@@ -9,7 +9,6 @@ import {
 } from 'lucide-react-native';
 import { useCart } from '../../contexts/CartContext';
 import { colors } from '../../theme/colors';
-import { FirstLaunchPreferencesModal } from '../components/FirstLaunchPreferencesModal';
 
 export default function TabsLayout() {
   const { t } = useTranslation();
