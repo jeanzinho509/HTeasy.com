@@ -23,6 +23,18 @@ const resetPasswordSchema = z.object({
   newPassword: z.string().min(8, 'Nouvo modpas la dwe gen omwen 8 karaktè.'),
 });
 
+const verifyEmailSchema = z.object({
+  email: z.string().trim().email('Antre yon adrès imèl ki valid.'),
+  code: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Kòd verifikasyon an dwe gen 6 chif.'),
+});
+
+const resendVerificationSchema = z.object({
+  email: z.string().trim().email('Antre yon adrès imèl ki valid.'),
+});
+
 export const authController = {
   async register(req: Request, res: Response, next: NextFunction) {
     try {
@@ -70,6 +82,26 @@ export const authController = {
       return res.status(200).json({
         message: 'Modpas ou a chanje avèk siksè.',
       });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async verifyEmail(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { email, code } = verifyEmailSchema.parse(req.body);
+      const result = await authService.verifyEmail(email, code);
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async resendVerification(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { email } = resendVerificationSchema.parse(req.body);
+      const result = await authService.resendVerificationCode(email);
+      return res.status(200).json(result);
     } catch (err) {
       return next(err);
     }

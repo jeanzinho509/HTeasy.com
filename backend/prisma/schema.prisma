@@ -95,12 +95,13 @@ model User {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
 
-  products            Product[]
-  cart                Cart?
-  orders              Order[]
-  addresses           Address[]
-  passwordResetTokens PasswordResetToken[]
-  reviews             Review[]
+  products               Product[]
+  cart                   Cart?
+  orders                 Order[]
+  addresses              Address[]
+  passwordResetTokens    PasswordResetToken[]
+  emailVerificationCodes EmailVerificationCode[]
+  reviews                Review[]
 
   @@map("users")
 }
@@ -335,4 +336,19 @@ model ReviewMedia {
 
   @@index([reviewId])
   @@map("review_media")
+}
+
+model EmailVerificationCode {
+  id        String    @id @default(uuid())
+  userId    String    @map("user_id")
+  codeHash  String    @map("code_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  attempts  Int       @default(0)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("email_verification_codes")
 }
