@@ -16,6 +16,7 @@ import {
 import { api } from '../lib/api';
 import { formatPrice } from '../lib/formatPrice';
 import { useAuth } from '../contexts/AuthContext';
+import { AdminPromotionsTab } from '../components/admin/AdminPromotionsTab';
 import type {
   AdminOrder,
   AdminOverview,
@@ -47,7 +48,9 @@ export function AdminDashboardPage() {
   const { t } = useTranslation();
   const { user, isLoading: authLoading } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'users' | 'categories' | 'orders'>('users');
+  const [activeTab, setActiveTab] = useState<
+    'users' | 'categories' | 'orders' | 'promotions'
+  >('users');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -83,12 +86,13 @@ export function AdminDashboardPage() {
     setLoading(true);
     setError(null);
     try {
-      const [overviewRes, usersRes, categoriesRes, ordersRes] = await Promise.all([
-        api.get<{ overview: AdminOverview }>('/admin/overview'),
-        api.get<{ users: AdminUser[] }>('/admin/users'),
-        api.get<{ categories: Category[] }>('/categories'),
-        api.get<{ orders: AdminOrder[] }>('/admin/orders'),
-      ]);
+      const [overviewRes, usersRes, categoriesRes, ordersRes] =
+        await Promise.all([
+          api.get<{ overview: AdminOverview }>('/admin/overview'),
+          api.get<{ users: AdminUser[] }>('/admin/users'),
+          api.get<{ categories: Category[] }>('/categories'),
+          api.get<{ orders: AdminOrder[] }>('/admin/orders'),
+        ]);
 
       setOverview(overviewRes.data.overview);
       setUsers(usersRes.data.users);
@@ -164,7 +168,9 @@ export function AdminDashboardPage() {
           <h1 className="mt-4 text-xl font-bold text-gray-900">
             {t('admin.accessDeniedTitle')}
           </h1>
-          <p className="mt-2 text-sm text-gray-500">{t('admin.accessDeniedDesc')}</p>
+          <p className="mt-2 text-sm text-gray-500">
+            {t('admin.accessDeniedDesc')}
+          </p>
           {!user && (
             <Link
               to="/login"
@@ -190,25 +196,26 @@ export function AdminDashboardPage() {
         <div className="mt-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-gray-500">
-              <span className="text-xs font-medium">{t('admin.overview.revenue')}</span>
+              <span className="text-xs font-medium">
+                {t('admin.overview.revenue')}
+              </span>
               <DollarSign size={18} className="text-brand-primary" />
             </div>
             <p className="mt-2 text-2xl font-black text-gray-900">
               {formatPrice(overview.totalRevenueCents)}
             </p>
-            <p className="mt-2 text-2xl font-black text-gray-900">
-                {formatPrice(overview.totalRevenueCents)}
-              </p>
-              <p className="mt-1 text-xs font-medium text-brand-primary">
-                {t('admin.overview.platformFees', {
-                  fees: formatPrice(overview.totalPlatformFeesCents ?? 0),
-                })}
-              </p>
+            <p className="mt-1 text-xs font-medium text-brand-primary">
+              {t('admin.overview.platformFees', {
+                fees: formatPrice(overview.totalPlatformFeesCents ?? 0),
+              })}
+            </p>
           </div>
 
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-gray-500">
-              <span className="text-xs font-medium">{t('admin.overview.orders')}</span>
+              <span className="text-xs font-medium">
+                {t('admin.overview.orders')}
+              </span>
               <ShoppingBag size={18} className="text-brand-primary" />
             </div>
             <p className="mt-2 text-2xl font-black text-gray-900">
@@ -230,7 +237,9 @@ export function AdminDashboardPage() {
 
           <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
             <div className="flex items-center justify-between text-gray-500">
-              <span className="text-xs font-medium">{t('admin.overview.catalog')}</span>
+              <span className="text-xs font-medium">
+                {t('admin.overview.catalog')}
+              </span>
               <Package size={18} className="text-brand-primary" />
             </div>
             <p className="mt-2 text-2xl font-black text-gray-900">
@@ -290,9 +299,21 @@ export function AdminDashboardPage() {
         >
           {t('admin.tabs.orders', { count: orders.length })}
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('promotions')}
+          className={`shrink-0 cursor-pointer border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+            activeTab === 'promotions'
+              ? 'border-brand-primary text-brand-primary'
+              : 'border-transparent text-gray-500 hover:text-gray-800'
+          }`}
+        >
+          {t('coupons.adminTab')}
+        </button>
       </div>
 
-      {/* Aba Usuários */}
+      {/* Aba Usuarios */}
       {activeTab === 'users' && (
         <div className="mt-5 overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
           <table className="w-full text-left text-sm">
@@ -322,7 +343,10 @@ export function AdminDashboardPage() {
                     </td>
 
                     <td className="px-5 py-3.5 text-xs text-gray-600">
-                      {t('admin.users.productsCount', { count: u._count.products })} ·{' '}
+                      {t('admin.users.productsCount', {
+                        count: u._count.products,
+                      })}{' '}
+                      ·{' '}
                       {t('admin.users.ordersCount', { count: u._count.orders })}
                     </td>
 
@@ -330,7 +354,9 @@ export function AdminDashboardPage() {
                       <select
                         value={u.role}
                         disabled={isSelf}
-                        onChange={(e) => handleRoleChange(u.id, e.target.value as Role)}
+                        onChange={(e) =>
+                          handleRoleChange(u.id, e.target.value as Role)
+                        }
                         className="rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-gray-700 outline-none focus:border-brand-primary disabled:opacity-50"
                       >
                         {ROLES.map((role) => (
@@ -426,7 +452,9 @@ export function AdminDashboardPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-gray-100 bg-gray-50 px-5 py-3.5 text-sm">
                   <div>
                     <span className="font-bold text-gray-900">
-                      {t('orders.orderNumber', { id: order.id.slice(0, 8).toUpperCase() })}
+                      {t('orders.orderNumber', {
+                        id: order.id.slice(0, 8).toUpperCase(),
+                      })}
                     </span>
                     <span className="ml-3 text-xs text-gray-500">
                       {new Date(order.createdAt).toLocaleDateString()}
@@ -447,7 +475,10 @@ export function AdminDashboardPage() {
                       value={order.status}
                       disabled={order.status === 'CANCELLED'}
                       onChange={(e) =>
-                        handleOrderStatusChange(order.id, e.target.value as OrderStatus)
+                        handleOrderStatusChange(
+                          order.id,
+                          e.target.value as OrderStatus
+                        )
                       }
                       className="rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 outline-none focus:border-brand-primary disabled:opacity-50"
                     >
@@ -467,9 +498,12 @@ export function AdminDashboardPage() {
                       className="flex items-center justify-between gap-4 py-3 text-sm"
                     >
                       <div>
-                        <p className="font-medium text-gray-800">{item.product.title}</p>
+                        <p className="font-medium text-gray-800">
+                          {item.product.title}
+                        </p>
                         <p className="text-xs text-gray-500">
-                          {t('orders.quantityShort', { count: item.quantity })} ·{' '}
+                          {t('orders.quantityShort', { count: item.quantity })}{' '}
+                          ·{' '}
                           {t('admin.orders.sellerLabel', {
                             name: item.product.seller.name,
                           })}
@@ -496,6 +530,9 @@ export function AdminDashboardPage() {
           )}
         </div>
       )}
+
+      {/* Aba Cupons e Promocoes */}
+      {activeTab === 'promotions' && <AdminPromotionsTab />}
     </div>
   );
 }

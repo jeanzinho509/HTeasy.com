@@ -20,8 +20,10 @@ import { api } from '../lib/api';
 import { formatCurrency, formatPrice } from '../lib/formatPrice';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
+import { CouponBox } from '../components/cart/CouponBox';
 import type {
   Address,
+  AppliedCoupon,
   Currency,
   FulfillmentType,
   Order,
@@ -113,6 +115,13 @@ export function CartPage() {
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [submittingOrder, setSubmittingOrder] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(
+    null
+  );
+
+  useEffect(() => {
+    setAppliedCoupon(null);
+  }, [cart.subtotalCents]);
 
   useEffect(() => {
     api
@@ -241,6 +250,10 @@ export function CartPage() {
         }
       }
 
+      if (appliedCoupon) {
+        payload.couponCode = appliedCoupon.code;
+      }
+
       const { data } = await api.post<{ order: Order }>('/orders', payload);
       await refreshCart();
       navigate(`/payment/${data.order.id}`);
@@ -305,7 +318,11 @@ export function CartPage() {
     fulfillmentType === 'PICKUP' ? 0 : cart.shippingCents;
   const effectiveFreeShipping =
     fulfillmentType === 'PICKUP' || cart.freeShipping;
-  const effectiveTotalCents = cart.subtotalCents + effectiveShippingCents;
+  const discountCents = appliedCoupon?.discountCents ?? 0;
+  const effectiveTotalCents = Math.max(
+    0,
+    cart.subtotalCents + effectiveShippingCents - discountCents
+  );
 
   const selectedMeta =
     methods.find((m) => m.provider === paymentProvider) ?? methods[0];
@@ -474,6 +491,22 @@ export function CartPage() {
               </span>
             </p>
           </div>
+
+          <CouponBox
+            subtotalCents={cart.subtotalCents}
+            appliedCoupon={appliedCoupon}
+            onApply={(c) => setAppliedCoupon(c)}
+            onRemove={() => setAppliedCoupon(null)}
+          />
+
+          {appliedCoupon && (
+            <div className="mt-3 flex justify-between text-sm font-semibold text-green-700">
+              <span>
+                {t('coupons.discountRow', { code: appliedCoupon.code })}
+              </span>
+              <span>-{formatPrice(appliedCoupon.discountCents)}</span>
+            </div>
+          )}
 
           <div className="mt-4 flex justify-between text-lg font-extrabold text-gray-900">
             <span>{t('cart.totalLabel')}</span>
