@@ -5,6 +5,13 @@ import { authService } from '../services/auth.service';
 const registerSchema = z.object({
   name: z.string().trim().min(2, 'Non an dwe gen omwen 2 karaktè.'),
   email: z.string().trim().email('Antre yon adrès imèl ki valid.'),
+  phone: z
+    .string()
+    .trim()
+    .min(7, 'Antre yon nimewo telefòn ki valid.')
+    .max(40, 'Nimewo telefòn nan twò long.')
+    .optional()
+    .or(z.literal('')),
   password: z.string().min(8, 'Modpas la dwe gen omwen 8 karaktè.'),
   role: z.enum(['BUYER', 'SELLER']).optional(),
 });
@@ -19,8 +26,8 @@ const forgotPasswordSchema = z.object({
 });
 
 const resetPasswordSchema = z.object({
-  token: z.string().trim().min(10, 'Kòd reyinisyalizasyon an pa valid.'),
-  newPassword: z.string().min(8, 'Nouvo modpas la dwe gen omwen 8 karaktè.'),
+  token: z.string().trim().min(10, 'Lyen reyinisyalizasyon an pa valid.'),
+  password: z.string().min(8, 'Nouvo modpas la dwe gen omwen 8 karaktè.'),
 });
 
 const verifyEmailSchema = z.object({
@@ -77,11 +84,9 @@ export const authController = {
 
   async resetPassword(req: Request, res: Response, next: NextFunction) {
     try {
-      const { token, newPassword } = resetPasswordSchema.parse(req.body);
-      await authService.resetPassword(token, newPassword);
-      return res.status(200).json({
-        message: 'Modpas ou a chanje avèk siksè.',
-      });
+      const { token, password } = resetPasswordSchema.parse(req.body);
+      const result = await authService.resetPassword(token, password);
+      return res.status(200).json(result);
     } catch (err) {
       return next(err);
     }

@@ -51,4 +51,14 @@ export const orderController = {
       return next(err);
     }
   },
+
+  async confirmReceipt(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = String(req.params.id);
+      const order = await orderService.confirmReceipt(id, req.user!.id);
+      return res.json({ order });
+    } catch (err) {
+      return next(err);
+    }
+  },
 };

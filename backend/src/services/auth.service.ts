@@ -12,6 +12,7 @@ import {
 interface RegisterInput {
   name: string;
   email: string;
+  phone?: string;
   password: string;
   role?: 'BUYER' | 'SELLER';
 }
@@ -40,7 +41,6 @@ const publicUserSelect = {
   cookieMarketing: true,
   createdAt: true,
 } as const;
-
 
 function signToken(userId: string, role: Role): string {
   const secret = process.env.JWT_SECRET;
@@ -81,7 +81,7 @@ async function issueEmailVerificationCode(
 
   const code = crypto.randomInt(100000, 1000000).toString();
   const codeHash = crypto.createHash('sha256').update(code).digest('hex');
-  const expiresAt = new Date(Date.now() + 15 * 60 * 1000); // 15 minutos
+  const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
 
   await prisma.$transaction(async (tx) => {
     await tx.emailVerificationCode.updateMany({
@@ -114,8 +114,15 @@ async function issueEmailVerificationCode(
 }
 
 export const authService = {
-  async register({ name, email, password, role = 'BUYER' }: RegisterInput) {
+  async register({
+    name,
+    email,
+    phone,
+    password,
+    role = 'BUYER',
+  }: RegisterInput) {
     const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPhone = phone?.trim() ? phone.trim() : null;
 
     const existing = await prisma.user.findUnique({
       where: { email: normalizedEmail },
@@ -135,6 +142,7 @@ export const authService = {
       data: {
         name: name.trim(),
         email: normalizedEmail,
+        phone: normalizedPhone,
         passwordHash,
         role,
       },
@@ -380,7 +388,7 @@ export const authService = {
       .createHash('sha256')
       .update(rawToken)
       .digest('hex');
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
 
     await prisma.$transaction(async (tx) => {
       await tx.passwordResetToken.updateMany({

@@ -14,6 +14,7 @@ import {
   resolvePaymentCharge,
 } from '../lib/payments';
 import { evaluateCoupon } from './coupon.service';
+import { notificationService } from './notification.service';
 
 export interface CreateOrderInput {
   fulfillmentType?: FulfillmentType;
@@ -101,7 +102,10 @@ export const orderService = {
                           name: true,
                           phone: true,
                           addresses: {
-                            orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+                            orderBy: [
+                              { isDefault: 'desc' },
+                              { createdAt: 'desc' },
+                            ],
                             take: 1,
                           },
                         },
@@ -196,8 +200,10 @@ export const orderService = {
             }
             resolvedAddressId = saved.id;
             resolvedShippingAddress = formatSavedAddress(saved);
-            if (!resolvedRecipientName) resolvedRecipientName = saved.recipientName;
-            if (!resolvedRecipientPhone) resolvedRecipientPhone = saved.phone || '';
+            if (!resolvedRecipientName)
+              resolvedRecipientName = saved.recipientName;
+            if (!resolvedRecipientPhone)
+              resolvedRecipientPhone = saved.phone || '';
           } else if (!resolvedShippingAddress) {
             const defaultAddress = await tx.address.findFirst({
               where: { userId: buyerId },
@@ -424,5 +430,132 @@ export const orderService = {
     }
 
     return order;
+  },
+
+  async confirmReceipt(orderId: string, buyerId: string) {
+    const existing = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        payment: true,
+        shipment: true,
+        items: {
+          include: {
+            product: {
+              select: {
+                id: true,
+                title: true,
+                sellerId: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    if (!existing) {
+      throw new AppError('ORDER_NOT_FOUND', 'Kòmand la pa jwenn.', 404);
+    }
+
+    if (existing.buyerId !== buyerId) {
+      throw new AppError(
+        'FORBIDDEN',
+        'Ou pa gen pèmisyon pou konfime kòmand sa a.',
+        403
+      );
+    }
+
+    if (existing.status === 'CANCELLED') {
+      throw new AppError(
+        'ORDER_CANCELLED',
+        'Kòmand sa a anile epi li pa ka konfime.',
+        400
+      );
+    }
+
+    if (
+      existing.status === 'PENDING' &&
+      existing.payment?.status !== 'SUCCEEDED'
+    ) {
+      throw new AppError(
+        'ORDER_NOT_PAID',
+        'Peman kòmand sa a poko konfime.',
+        400
+      );
+    }
+
+    if (existing.status === 'DELIVERED') {
+      return prisma.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: orderInclude,
+      });
+    }
+
+    const now = new Date();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.order.update({
+        where: { id: orderId },
+        data: {
+          status: 'DELIVERED',
+          ...(existing.fulfillmentType === 'PICKUP' && !existing.pickedUpAt
+            ? { pickedUpAt: now }
+            : {}),
+        },
+      });
+
+      await tx.shipment.upsert({
+        where: { orderId },
+        create: {
+          orderId,
+          carrier:
+            existing.fulfillmentType === 'PICKUP'
+              ? 'Retrè kay vandè a'
+              : null,
+          status: 'DELIVERED',
+          shippedAt: now,
+          deliveredAt: now,
+        },
+        update: {
+          status: 'DELIVERED',
+          shippedAt: existing.shipment?.shippedAt ?? now,
+          deliveredAt: existing.shipment?.deliveredAt ?? now,
+        },
+      });
+    });
+
+    const sellerIds = Array.from(
+      new Set(existing.items.map((item) => item.product.sellerId))
+    );
+    const shortId = existing.id.slice(0, 8).toUpperCase();
+    const frontendBase = (
+      process.env.FRONTEND_URL || 'http://localhost:5173'
+    ).replace(/\/+$/, '');
+
+    for (const sellerId of sellerIds) {
+      notificationService
+        .createAndDispatch({
+          userId: sellerId,
+          type: 'ORDER_STATUS_UPDATED',
+          title: `Kliyan an konfime resepsyon #${shortId}`,
+          body: `Achtè a konfime li resevwa pwodwi pou kòmand #${shortId}.`,
+          data: {
+            orderId: existing.id,
+            stage: 'DELIVERED',
+            route: '/seller',
+          },
+          sendEmail: true,
+          emailSubject: `HTEasy | Resepsyon konfime (#${shortId})`,
+          ctaLabel: 'Wè kòmand yo',
+          ctaUrl: `${frontendBase}/seller`,
+        })
+        .catch((err) => {
+          console.error('Erro ao notificar confirmação de recebimento:', err);
+        });
+    }
+
+    return prisma.order.findUniqueOrThrow({
+      where: { id: orderId },
+      include: orderInclude,
+    });
   },
 };
