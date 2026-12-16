@@ -1,14 +1,16 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { useAuth } from '../contexts/AuthContext';
 import { PasswordInput } from '../components/common/PasswordInput';
 
+
 export function RegisterPage() {
   const { t } = useTranslation();
-  const { register } = useAuth();
+  const { user, register } = useAuth();
   const navigate = useNavigate();
+  const submittingRef = useRef(false);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -17,30 +19,47 @@ export function RegisterPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (!user || submitting) return;
+
+    if (user.emailVerified === false) {
+      navigate(`/verify-email?email=${encodeURIComponent(user.email)}`, {
+        replace: true,
+        state: { email: user.email },
+      });
+      return;
+    }
+
+    navigate(user.role === 'SELLER' ? '/seller' : '/', { replace: true });
+  }, [user, submitting, navigate]);
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submittingRef.current) return;
+
+    submittingRef.current = true;
     setError(null);
     setSubmitting(true);
 
+    const normalizedEmail = email.trim().toLowerCase();
+
     try {
-      await register({ name, email, password, role });
       const result = await register({
-        name,
-        email,
+        name: name.trim(),
+        email: normalizedEmail,
         password,
         role,
       });
 
-      navigate(
-        `/verify-email?email=${encodeURIComponent(result.user.email)}`,
-        {
-          replace: true,
-          state: {
-            email: result.user.email,
-            devVerificationCode: result.devVerificationCode,
-          },
-        }
-      );
+      const targetEmail = result?.user?.email || normalizedEmail;
+
+      navigate(`/verify-email?email=${encodeURIComponent(targetEmail)}`, {
+        replace: true,
+        state: {
+          email: targetEmail,
+          devVerificationCode: result?.devVerificationCode,
+        },
+      });
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const code = err.response?.data?.code as string | undefined;
@@ -53,6 +72,7 @@ export function RegisterPage() {
         setError(t('auth.errors.GENERIC'));
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }

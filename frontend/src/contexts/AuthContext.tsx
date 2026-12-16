@@ -21,7 +21,7 @@ interface RegisterInput {
   role?: 'BUYER' | 'SELLER';
 }
 
-interface RegisterResult {
+export interface RegisterResult {
   user: User;
   token: string;
   requiresEmailVerification?: boolean;
@@ -66,29 +66,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(nextUser);
   }, []);
 
-  const login = useCallback(
-    async (input: LoginInput): Promise<User> => {
-      const { data } = await api.post<{ user: User; token: string }>(
-        '/auth/login',
-        input
-      );
-      setAuthSession(data.user, data.token);
-      return data.user;
-    },
-    [setAuthSession]
-  );
+  const login = useCallback(async (input: LoginInput) => {
+    const { data } = await api.post<{ user: User; token: string }>(
+      '/auth/login',
+      input
+    );
+    localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+    setUser(data.user);
+    return data.user;
+  }, []);
 
-  const register = useCallback(
-    async (input: RegisterInput): Promise<RegisterResult> => {
-      const { data } = await api.post<RegisterResult>(
-        '/auth/register',
-        input
-      );
-      setAuthSession(data.user, data.token);
-      return data;
-    },
-    [setAuthSession]
-  );
+  const register = useCallback(async (input: RegisterInput) => {
+    const { data } = await api.post<RegisterResult>('/auth/register', input);
+    localStorage.setItem(TOKEN_STORAGE_KEY, data.token);
+    setUser(data.user);
+    return data;
+  }, []);
 
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);

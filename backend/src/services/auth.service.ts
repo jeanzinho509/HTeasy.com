@@ -41,6 +41,7 @@ const publicUserSelect = {
   createdAt: true,
 } as const;
 
+
 function signToken(userId: string, role: Role): string {
   const secret = process.env.JWT_SECRET;
   if (!secret) {
@@ -142,19 +143,26 @@ export const authService = {
 
     const token = signToken(user.id, user.role);
 
-    const verification = await issueEmailVerificationCode({
-      id: user.id,
-      name: user.name,
-      email: user.email,
-    });
+    let devVerificationCode: string | undefined;
+    try {
+      const verification = await issueEmailVerificationCode({
+        id: user.id,
+        name: user.name,
+        email: user.email,
+      });
+      devVerificationCode = verification.devVerificationCode;
+    } catch (mailError) {
+      console.error(
+        '[authService.register] Usuário criado, mas falhou o envio do código por e-mail:',
+        mailError
+      );
+    }
 
     return {
       user,
       token,
       requiresEmailVerification: true,
-      ...(verification.devVerificationCode
-        ? { devVerificationCode: verification.devVerificationCode }
-        : {}),
+      ...(devVerificationCode ? { devVerificationCode } : {}),
     };
   },
 
