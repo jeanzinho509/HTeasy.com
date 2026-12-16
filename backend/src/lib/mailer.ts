@@ -22,6 +22,18 @@ interface SendNotificationEmailParams {
   ctaUrl?: string;
 }
 
+interface RawEmailPayload {
+  to: string;
+  toName?: string;
+  subject: string;
+  text: string;
+  html: string;
+}
+
+function isBrevoConfigured(): boolean {
+  return Boolean(process.env.BREVO_API_KEY?.trim());
+}
+
 export function isSmtpConfigured(): boolean {
   return Boolean(
     process.env.SMTP_HOST &&
@@ -30,17 +42,82 @@ export function isSmtpConfigured(): boolean {
   );
 }
 
-function createTransporter() {
-  const port = Number(process.env.SMTP_PORT || 587);
-  return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port,
-    secure: port === 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
+function isMailProviderConfigured(): boolean {
+  return isBrevoConfigured() || isSmtpConfigured();
+}
+
+function parseSender(fromHeader: string): { name: string; email: string } {
+  const match = fromHeader.match(/^(.*)<([^>]+)>$/);
+  if (match) {
+    const name = match[1].trim().replace(/^["']|["']$/g, '');
+    const email = match[2].trim();
+    return { name: name || 'HTEasy Marketplace', email };
+  }
+  return { name: 'HTEasy Marketplace', email: fromHeader.trim() };
+}
+
+async function deliverEmail({
+  to,
+  toName,
+  subject,
+  text,
+  html,
+}: RawEmailPayload): Promise<boolean> {
+  const from =
+    process.env.EMAIL_FROM || 'HTEasy Marketplace <no-reply@hteasy.com>';
+
+  if (isBrevoConfigured()) {
+    const sender = parseSender(from);
+    const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+      method: 'POST',
+      headers: {
+        accept: 'application/json',
+        'content-type': 'application/json',
+        'api-key': process.env.BREVO_API_KEY!.trim(),
+      },
+      body: JSON.stringify({
+        sender,
+        to: [{ email: to, ...(toName ? { name: toName } : {}) }],
+        subject,
+        textContent: text,
+        htmlContent: html,
+      }),
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      throw new Error(
+        `Brevo API error (${response.status}): ${errorText}`
+      );
+    }
+
+    return true;
+  }
+
+  if (isSmtpConfigured()) {
+    const port = Number(process.env.SMTP_PORT || 587);
+    const transporter = nodemailer.createTransport({
+      host: process.env.SMTP_HOST,
+      port,
+      secure: port === 465,
+      auth: {
+        user: process.env.SMTP_USER,
+        pass: process.env.SMTP_PASS,
+      },
+    });
+
+    await transporter.sendMail({
+      from,
+      to,
+      subject,
+      text,
+      html,
+    });
+
+    return true;
+  }
+
+  return false;
 }
 
 export async function sendPasswordResetEmail({
@@ -48,9 +125,6 @@ export async function sendPasswordResetEmail({
   userName,
   resetUrl,
 }: SendPasswordResetEmailParams): Promise<{ delivered: boolean; previewUrl?: string }> {
-  const from =
-    process.env.EMAIL_FROM || 'HTEasy Marketplace <no-reply@hteasy.com>';
-
   const subject = 'HTEasy | Reyinisyalize modpas ou / Redefinir senha';
   const text = [
     `Bonjou ${userName},`,
@@ -82,24 +156,16 @@ export async function sendPasswordResetEmail({
     </div>
   `;
 
-  if (!isSmtpConfigured()) {
+  if (!isMailProviderConfigured()) {
     console.log('\n========================================');
-    console.log('[HTEasy Mailer - Modo Dev sem SMTP]');
+    console.log('[HTEasy Mailer - Modo Dev sem provedor de e-mail]');
     console.log(`Para: ${to}`);
     console.log(`Link de redefinição: ${resetUrl}`);
     console.log('========================================\n');
     return { delivered: false, previewUrl: resetUrl };
   }
 
-  const transporter = createTransporter();
-  await transporter.sendMail({
-    from,
-    to,
-    subject,
-    text,
-    html,
-  });
-
+  await deliverEmail({ to, toName: userName, subject, text, html });
   return { delivered: true };
 }
 
@@ -108,9 +174,6 @@ export async function sendEmailVerificationCode({
   userName,
   code,
 }: SendVerificationCodeEmailParams): Promise<{ delivered: boolean; previewCode?: string }> {
-  const from =
-    process.env.EMAIL_FROM || 'HTEasy Marketplace <no-reply@hteasy.com>';
-
   const subject = 'HTEasy | Kòd verifikasyon kont ou a';
   const text = [
     `Bonjou ${userName},`,
@@ -139,24 +202,16 @@ export async function sendEmailVerificationCode({
     </div>
   `;
 
-  if (!isSmtpConfigured()) {
+  if (!isMailProviderConfigured()) {
     console.log('\n========================================');
-    console.log('[HTEasy Mailer - Modo Dev sem SMTP]');
+    console.log('[HTEasy Mailer - Modo Dev sem provedor de e-mail]');
     console.log(`Para: ${to}`);
     console.log(`Código de verificação: ${code}`);
     console.log('========================================\n');
     return { delivered: false, previewCode: code };
   }
 
-  const transporter = createTransporter();
-  await transporter.sendMail({
-    from,
-    to,
-    subject,
-    text,
-    html,
-  });
-
+  await deliverEmail({ to, toName: userName, subject, text, html });
   return { delivered: true };
 }
 
@@ -169,9 +224,6 @@ export async function sendNotificationEmail({
   ctaLabel,
   ctaUrl,
 }: SendNotificationEmailParams): Promise<{ delivered: boolean }> {
-  const from =
-    process.env.EMAIL_FROM || 'HTEasy Marketplace <no-reply@hteasy.com>';
-
   const textLines = [`Bonjou ${userName},`, '', title, body];
   if (ctaLabel && ctaUrl) {
     textLines.push('', `${ctaLabel}: ${ctaUrl}`);
@@ -200,9 +252,9 @@ export async function sendNotificationEmail({
     </div>
   `;
 
-  if (!isSmtpConfigured()) {
+  if (!isMailProviderConfigured()) {
     console.log('\n========================================');
-    console.log('[HTEasy Mailer - Notificação Dev sem SMTP]');
+    console.log('[HTEasy Mailer - Notificação Dev sem provedor de e-mail]');
     console.log(`Para: ${to}`);
     console.log(`Assunto: ${subject}`);
     console.log(`Mensagem: ${title} | ${body}`);
@@ -211,14 +263,12 @@ export async function sendNotificationEmail({
     return { delivered: false };
   }
 
-  const transporter = createTransporter();
-  await transporter.sendMail({
-    from,
+  await deliverEmail({
     to,
+    toName: userName,
     subject,
     text: textLines.join('\n'),
     html,
   });
-
   return { delivered: true };
 }
