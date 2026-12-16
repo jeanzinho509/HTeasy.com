@@ -29,6 +29,8 @@ export default function RootLayout() {
 
         if (data?.route === '/seller') {
           router.push('/seller');
+        } else if (data?.route === '/catalog') {
+          router.push('/(tabs)/catalog');
         } else if (data?.route === '/orders') {
           router.push('/(tabs)/orders');
         }

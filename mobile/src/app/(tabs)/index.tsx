@@ -15,13 +15,14 @@ import { useTranslation } from 'react-i18next';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell, Search, Tag, Ticket, X } from 'lucide-react-native';
 import { api } from '../../lib/api';
+import { formatPrice } from '../../lib/formatPrice';
 import { getRecentlyViewed } from '../../lib/recentlyViewed';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { ProductCard } from '../../components/ProductCard';
 import { NotificationsModal } from '../../components/NotificationsModal';
 import { colors } from '../../theme/colors';
-import type { AppNotification, Category, Product } from '../../types';
+import type { AppNotification, Category, Coupon, Product } from '../../types';
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -34,6 +35,7 @@ export default function HomeScreen() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<Product[]>([]);
+  const [activeCoupons, setActiveCoupons] = useState<Coupon[]>([]);
 
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -71,16 +73,20 @@ export default function HomeScreen() {
 
   const loadHome = useCallback(async () => {
     try {
-      const [catRes, prodRes, viewed] = await Promise.all([
+      const [catRes, prodRes, couponsRes, viewed] = await Promise.all([
         api.get<{ categories: Category[] }>('/categories'),
         api.get<{ products: Product[] }>('/products', {
           params: { limit: 24, sort: 'newest' },
         }),
+        api
+          .get<{ coupons: Coupon[] }>('/coupons/active')
+          .catch(() => ({ data: { coupons: [] as Coupon[] } })),
         getRecentlyViewed(),
       ]);
 
       setCategories(catRes.data.categories || []);
       setProducts(prodRes.data.products || []);
+      setActiveCoupons(couponsRes.data.coupons || []);
       setRecentlyViewed(viewed);
 
       await loadNotifications(true);
@@ -116,7 +122,6 @@ export default function HomeScreen() {
     setUnreadCount(0);
   };
 
-  // Produtos recomendados com base nas categorias dos ultimos visualizados
   const recommendedProducts = useMemo(() => {
     if (products.length === 0) return [];
     const viewedIds = new Set(recentlyViewed.map((p) => p.id));
@@ -140,6 +145,14 @@ export default function HomeScreen() {
     router.push({
       pathname: '/(tabs)/catalog',
       params: trimmed ? { q: trimmed } : {},
+    });
+  }
+
+  function handleUseCoupon(code: string) {
+    setShowCoupons(false);
+    router.push({
+      pathname: '/(tabs)/cart',
+      params: { coupon: code },
     });
   }
 
@@ -342,7 +355,7 @@ export default function HomeScreen() {
         onMarkAllRead={handleMarkAllNotificationsRead}
       />
 
-      {/* Pop-up de Cupons e Ofertas */}
+      {/* Pop-up de Cupons Reais e Ofertas */}
       <Modal
         visible={showCoupons}
         transparent
@@ -353,8 +366,8 @@ export default function HomeScreen() {
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
-                {t('home.couponsTitle', {
-                  defaultValue: 'Koupon ak Òf HTEasy',
+                {t('coupons.activeCouponsTitle', {
+                  defaultValue: 'Koupon aktif yo',
                 })}
               </Text>
               <Pressable onPress={() => setShowCoupons(false)}>
@@ -362,41 +375,92 @@ export default function HomeScreen() {
               </Pressable>
             </View>
 
-            <View style={{ gap: 10 }}>
+            <ScrollView
+              style={{ maxHeight: 380 }}
+              contentContainerStyle={{ gap: 10 }}
+            >
+              {activeCoupons.map((coupon) => {
+                const discountText =
+                  coupon.discountType === 'PERCENTAGE'
+                    ? `-${coupon.discountValue}%`
+                    : `-${formatPrice(coupon.discountValue)}`;
+
+                return (
+                  <View key={coupon.id} style={styles.couponBox}>
+                    <View style={styles.couponTopRow}>
+                      <View style={styles.couponHeader}>
+                        <Tag size={15} color={colors.brandPrimary} />
+                        <Text style={styles.couponCode}>{coupon.code}</Text>
+                        <View style={styles.discountTag}>
+                          <Text style={styles.discountTagText}>
+                            {discountText}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Pressable
+                        onPress={() => handleUseCoupon(coupon.code)}
+                        style={styles.useCouponBtn}
+                      >
+                        <Text style={styles.useCouponBtnText}>
+                          {t('coupons.apply', { defaultValue: 'Aplike' })}
+                        </Text>
+                      </Pressable>
+                    </View>
+
+                    <Text style={styles.couponDesc}>{coupon.description}</Text>
+
+                    <View style={styles.couponMetaRow}>
+                      {coupon.minOrderCents > 0 && (
+                        <Text style={styles.couponMeta}>
+                          {t('coupons.minOrderHint', {
+                            amount: formatPrice(coupon.minOrderCents),
+                          })}
+                        </Text>
+                      )}
+                      {coupon.firstOrderOnly && (
+                        <Text style={styles.couponFirstOrder}>
+                          {t('coupons.firstOrderBadge')}
+                        </Text>
+                      )}
+                    </View>
+                  </View>
+                );
+              })}
+
+              {/* Beneficios automaticos da plataforma */}
               {[
                 {
+                  id: 'auto-first',
                   code: 'FIRSTFREE',
-                  desc: t('home.couponFirstOrder', {
-                    defaultValue: 'Livrezon gratis sou premye acha ou',
+                  desc: t('cart.freeFirstOrder', {
+                    defaultValue: 'Livrezon gratis sou premye acha ou!',
                   }),
                 },
                 {
+                  id: 'auto-50',
                   code: 'HT50FREE',
-                  desc: t('home.couponThreshold', {
-                    defaultValue: 'Livrezon gratis apati $50.00',
+                  desc: t('cart.freeThreshold', {
+                    defaultValue: 'Livrezon gratis apati $50.00!',
                   }),
                 },
                 {
+                  id: 'auto-pickup',
                   code: 'PICKUP0',
-                  desc: t('home.couponPickup', {
-                    defaultValue: 'Retrè gratis kay vandè a an Ayiti',
+                  desc: t('cart.freePickup', {
+                    defaultValue: 'Retrè gratis kay vandè a an Ayiti!',
                   }),
                 },
-              ].map((coupon) => (
-                <View key={coupon.code} style={styles.couponBox}>
+              ].map((perk) => (
+                <View key={perk.id} style={styles.perkBox}>
                   <View style={styles.couponHeader}>
-                    <Tag size={15} color={colors.brandPrimary} />
-                    <Text style={styles.couponCode}>{coupon.code}</Text>
+                    <Tag size={14} color={colors.success} />
+                    <Text style={styles.perkCode}>{perk.code}</Text>
                   </View>
-                  <Text style={styles.couponDesc}>{coupon.desc}</Text>
-                  <Text style={styles.couponActive}>
-                    {t('home.couponActive', {
-                      defaultValue: 'Aktif otomatikman nan panye a',
-                    })}
-                  </Text>
+                  <Text style={styles.couponDesc}>{perk.desc}</Text>
                 </View>
               ))}
-            </View>
+            </ScrollView>
 
             <Pressable
               onPress={() => {
@@ -575,12 +639,63 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandLight,
     borderRadius: 6,
     padding: 12,
+    gap: 6,
+  },
+  perkBox: {
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    backgroundColor: colors.successBg,
+    borderRadius: 6,
+    padding: 11,
     gap: 4,
+  },
+  couponTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
   },
   couponHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   couponCode: { fontSize: 14, fontWeight: '900', color: colors.brandPrimary },
+  perkCode: { fontSize: 13, fontWeight: '800', color: colors.success },
+  discountTag: {
+    backgroundColor: colors.brandHighlight,
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  discountTagText: {
+    fontSize: 11,
+    fontWeight: '900',
+    color: colors.brandSecondary,
+  },
+  useCouponBtn: {
+    backgroundColor: colors.brandPrimary,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  useCouponBtnText: {
+    color: '#ffffff',
+    fontSize: 11,
+    fontWeight: '800',
+  },
   couponDesc: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
-  couponActive: { fontSize: 11, fontWeight: '700', color: colors.success },
+  couponMetaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  couponMeta: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: colors.textSecondary,
+  },
+  couponFirstOrder: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.warning,
+  },
   modalCloseBtn: {
     backgroundColor: colors.brandPrimary,
     borderRadius: 6,

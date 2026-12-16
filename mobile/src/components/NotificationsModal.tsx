@@ -92,6 +92,10 @@ export function NotificationsModal({
 
     if (item.data?.route === '/seller' || item.type === 'NEW_SALE') {
       router.push('/seller');
+    } else if (item.data?.route === '/catalog' || item.type === 'PROMOTION') {
+      router.push('/(tabs)/catalog');
+    } else if (item.data?.route === '/') {
+      router.push('/');
     } else {
       router.push('/(tabs)/orders');
     }

@@ -13,7 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import {
@@ -24,8 +24,10 @@ import {
   Plus,
   ShoppingCart,
   Store,
+  Tag,
   Trash2,
   Truck,
+  X,
 } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { formatCurrency, formatPrice } from '../../lib/formatPrice';
@@ -35,7 +37,9 @@ import { useCurrency } from '../../contexts/CurrencyContext';
 import { colors } from '../../theme/colors';
 import type {
   Address,
+  AppliedCoupon,
   Currency,
+  DiscountType,
   FulfillmentType,
   Order,
   PaymentProvider,
@@ -47,6 +51,7 @@ const INTL_PROVIDERS: PaymentProvider[] = ['STRIPE', 'PAYPAL', 'CASHAPP'];
 export default function CartTabScreen() {
   const { t } = useTranslation();
   const router = useRouter();
+  const params = useLocalSearchParams<{ coupon?: string }>();
   const { user } = useAuth();
   const { cart, isLoading, refreshCart, updateItem, removeItem, clearCart } =
     useCart();
@@ -69,6 +74,14 @@ export default function CartTabScreen() {
     useState<PaymentProvider>('MONCASH');
   const [cardCurrency, setCardCurrency] = useState<Currency>('HTG');
   const [payerPhone, setPayerPhone] = useState('');
+
+  // Cupom de desconto
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(
+    null
+  );
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
 
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -95,6 +108,17 @@ export default function CartTabScreen() {
   );
 
   useEffect(() => {
+    if (typeof params.coupon === 'string' && params.coupon.trim()) {
+      setCouponInput(params.coupon.trim().toUpperCase());
+      setCouponError(null);
+    }
+  }, [params.coupon]);
+
+  useEffect(() => {
+    setAppliedCoupon(null);
+  }, [cart.subtotalCents]);
+
+  useEffect(() => {
     if (!user) return;
     if (user.preferredPaymentProvider) {
       setPaymentProvider(user.preferredPaymentProvider);
@@ -112,7 +136,11 @@ export default function CartTabScreen() {
 
   const effectiveShippingCents =
     fulfillmentType === 'PICKUP' ? 0 : cart.shippingCents;
-  const effectiveTotalCents = cart.subtotalCents + effectiveShippingCents;
+  const discountCents = appliedCoupon?.discountCents ?? 0;
+  const effectiveTotalCents = Math.max(
+    0,
+    cart.subtotalCents + effectiveShippingCents - discountCents
+  );
 
   const isMobileWallet =
     paymentProvider === 'MONCASH' || paymentProvider === 'NATCASH';
@@ -128,6 +156,55 @@ export default function CartTabScreen() {
       : effectiveTotalCents;
 
   const showRecipientFields = isGiftForOther || fulfillmentType === 'PICKUP';
+
+  async function handleValidateCoupon() {
+    const clean = couponInput.trim().toUpperCase();
+    if (!clean) return;
+
+    setCheckingCoupon(true);
+    setCouponError(null);
+
+    try {
+      const { data } = await api.post<{
+        valid: boolean;
+        discountCents: number;
+        coupon: {
+          code: string;
+          description: string;
+          discountType: DiscountType;
+          discountValue: number;
+        };
+      }>('/coupons/validate', {
+        code: clean,
+        subtotalCents: cart.subtotalCents,
+      });
+
+      setAppliedCoupon({
+        code: data.coupon.code,
+        description: data.coupon.description,
+        discountType: data.coupon.discountType,
+        discountValue: data.coupon.discountValue,
+        discountCents: data.discountCents,
+      });
+      setCouponInput('');
+    } catch (err) {
+      if (axios.isAxiosError(err)) {
+        const apiCode = err.response?.data?.code as string | undefined;
+        setCouponError(
+          apiCode
+            ? t(`coupons.errors.${apiCode}`, {
+                defaultValue:
+                  err.response?.data?.message || t('coupons.errors.GENERIC'),
+              })
+            : t('coupons.errors.GENERIC')
+        );
+      } else {
+        setCouponError(t('coupons.errors.GENERIC'));
+      }
+    } finally {
+      setCheckingCoupon(false);
+    }
+  }
 
   async function handleQuantity(itemId: string, nextQty: number) {
     setBusyItemId(itemId);
@@ -152,6 +229,7 @@ export default function CartTabScreen() {
         text: t('cart.remove'),
         style: 'destructive',
         onPress: () => {
+          setAppliedCoupon(null);
           clearCart().catch(() => setError(t('cart.errors.GENERIC')));
         },
       },
@@ -208,7 +286,12 @@ export default function CartTabScreen() {
         payload.payerPhone = payerPhone.trim();
       }
 
+      if (appliedCoupon) {
+        payload.couponCode = appliedCoupon.code;
+      }
+
       const { data } = await api.post<{ order: Order }>('/orders', payload);
+      setAppliedCoupon(null);
       await refreshCart();
 
       router.push({
@@ -324,7 +407,9 @@ export default function CartTabScreen() {
                     <View style={styles.stepper}>
                       <Pressable
                         disabled={busy}
-                        onPress={() => handleQuantity(item.id, item.quantity - 1)}
+                        onPress={() =>
+                          handleQuantity(item.id, item.quantity - 1)
+                        }
                         style={styles.stepBtn}
                       >
                         <Minus size={14} color={colors.textPrimary} />
@@ -332,7 +417,9 @@ export default function CartTabScreen() {
                       <Text style={styles.qtyValue}>{item.quantity}</Text>
                       <Pressable
                         disabled={busy || item.quantity >= item.product.stock}
-                        onPress={() => handleQuantity(item.id, item.quantity + 1)}
+                        onPress={() =>
+                          handleQuantity(item.id, item.quantity + 1)
+                        }
                         style={styles.stepBtn}
                       >
                         <Plus size={14} color={colors.textPrimary} />
@@ -353,7 +440,7 @@ export default function CartTabScreen() {
           })}
         </View>
 
-        {/* Entrega no Haiti vs Retirada grátis */}
+        {/* Entrega no Haiti vs Retirada gratis */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>{t('cart.fulfillmentLabel')}</Text>
 
@@ -414,7 +501,7 @@ export default function CartTabScreen() {
           )}
         </View>
 
-        {/* Modo Diáspora + Destinatário no Haiti */}
+        {/* Modo Diaspora + Destinatario no Haiti */}
         <View style={styles.card}>
           <View style={styles.diasporaRow}>
             <Gift size={18} color={colors.brandPrimary} />
@@ -484,7 +571,7 @@ export default function CartTabScreen() {
           )}
         </View>
 
-        {/* Endereço de entrega (apenas quando DELIVERY) */}
+        {/* Endereco de entrega (apenas quando DELIVERY) */}
         {fulfillmentType === 'DELIVERY' && (
           <View style={styles.card}>
             <View style={styles.cardHeader}>
@@ -554,7 +641,7 @@ export default function CartTabScreen() {
           </View>
         )}
 
-        {/* Métodos de pagamento (Haiti + Internacional) */}
+        {/* Metodos de pagamento (Haiti + Internacional) */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>
             {t('cart.paymentMethodLabel')}
@@ -661,6 +748,73 @@ export default function CartTabScreen() {
           )}
         </View>
 
+        {/* Cupom de desconto */}
+        <View style={styles.card}>
+          <View style={styles.couponTitleRow}>
+            <Tag size={16} color={colors.brandPrimary} />
+            <Text style={styles.sectionTitle}>
+              {t('coupons.label', { defaultValue: 'Kòd koupon rabè' })}
+            </Text>
+          </View>
+
+          {appliedCoupon ? (
+            <View style={styles.appliedCouponBox}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.appliedCouponTitle}>
+                  {t('coupons.appliedNotice', {
+                    code: appliedCoupon.code,
+                    amount: formatPrice(appliedCoupon.discountCents),
+                  })}
+                </Text>
+                <Text style={styles.appliedCouponDesc}>
+                  {appliedCoupon.description}
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => setAppliedCoupon(null)}
+                style={styles.removeCouponBtn}
+              >
+                <X size={14} color={colors.success} />
+                <Text style={styles.removeCouponText}>
+                  {t('coupons.remove')}
+                </Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.couponInputRow}>
+              <TextInput
+                value={couponInput}
+                onChangeText={(text) => {
+                  setCouponInput(text.toUpperCase());
+                  if (couponError) setCouponError(null);
+                }}
+                autoCapitalize="characters"
+                placeholder={t('coupons.placeholder', {
+                  defaultValue: 'HTEASY10',
+                })}
+                placeholderTextColor={colors.textMuted}
+                style={[styles.input, { flex: 1 }]}
+              />
+              <Pressable
+                onPress={handleValidateCoupon}
+                disabled={checkingCoupon || !couponInput.trim()}
+                style={[
+                  styles.applyCouponBtn,
+                  (checkingCoupon || !couponInput.trim()) && { opacity: 0.5 },
+                ]}
+              >
+                <Text style={styles.applyCouponText}>
+                  {checkingCoupon ? t('coupons.applying') : t('coupons.apply')}
+                </Text>
+              </Pressable>
+            </View>
+          )}
+
+          {couponError && (
+            <Text style={styles.couponErrorText}>{couponError}</Text>
+          )}
+        </View>
+
         {/* Resumo do pedido */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>{t('cart.summaryTitle')}</Text>
@@ -690,6 +844,17 @@ export default function CartTabScreen() {
 
           {fulfillmentType === 'PICKUP' && (
             <Text style={styles.freeHint}>{t('cart.freePickup')}</Text>
+          )}
+
+          {appliedCoupon && (
+            <View style={styles.summaryRow}>
+              <Text style={[styles.summaryLabel, { color: colors.success }]}>
+                {t('coupons.discountRow', { code: appliedCoupon.code })}
+              </Text>
+              <Text style={[styles.summaryValue, { color: colors.success }]}>
+                -{formatPrice(appliedCoupon.discountCents)}
+              </Text>
+            </View>
           )}
 
           <View style={[styles.summaryRow, styles.totalRow]}>
@@ -920,6 +1085,68 @@ const styles = StyleSheet.create({
   },
   currencyText: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
   currencyTextActive: { color: '#ffffff' },
+  couponTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  couponInputRow: {
+    flexDirection: 'row',
+    gap: 8,
+    alignItems: 'center',
+  },
+  applyCouponBtn: {
+    backgroundColor: colors.brandSecondary,
+    borderRadius: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+  },
+  applyCouponText: {
+    color: '#ffffff',
+    fontSize: 13,
+    fontWeight: '800',
+  },
+  appliedCouponBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    backgroundColor: colors.successBg,
+    borderRadius: 6,
+    padding: 10,
+  },
+  appliedCouponTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.success,
+  },
+  appliedCouponDesc: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  removeCouponBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+  },
+  removeCouponText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.success,
+  },
+  couponErrorText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.danger,
+  },
   summaryRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',

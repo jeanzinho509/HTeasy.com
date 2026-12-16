@@ -272,3 +272,28 @@ export interface AppNotification {
   readAt: string | null;
   createdAt: string;
 }
+
+export type DiscountType = 'PERCENTAGE' | 'FIXED_CENTS';
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  discountType: DiscountType;
+  discountValue: number;
+  minOrderCents: number;
+  maxUses?: number | null;
+  usedCount?: number;
+  firstOrderOnly: boolean;
+  active?: boolean;
+  expiresAt?: string | null;
+  createdAt?: string;
+}
+
+export interface AppliedCoupon {
+  code: string;
+  description: string;
+  discountType: DiscountType;
+  discountValue: number;
+  discountCents: number;
+}
