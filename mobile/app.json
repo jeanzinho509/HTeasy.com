@@ -22,9 +22,9 @@
       "package": "com.hteasy.app",
       "versionCode": 1,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/adaptive-icon.png",
-        "backgroundColor": "#0051c3"
-      },
+      "foregroundImage": "./assets/images/icon.png",
+      "backgroundColor": "#0051c3"
+    },
       "permissions": [
         "android.permission.RECORD_AUDIO"
       ]
