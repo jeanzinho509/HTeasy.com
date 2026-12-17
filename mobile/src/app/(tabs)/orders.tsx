@@ -16,6 +16,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
   CheckCircle2,
+  ChevronRight,
   CreditCard,
   Gift,
   MapPin,
@@ -23,6 +24,7 @@ import {
   Package,
   RotateCcw,
   Share2,
+  Star,
   Store,
   Truck,
 } from 'lucide-react-native';
@@ -63,6 +65,7 @@ export default function OrdersTabScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [refundingId, setRefundingId] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
 
   const loadOrders = useCallback(async () => {
     if (!user) {
@@ -75,7 +78,7 @@ export default function OrdersTabScreen() {
       const { data } = await api.get<{ orders: Order[] }>('/orders');
       setOrders(data.orders || []);
     } catch {
-      // Mantém lista atual
+      // Mantem lista atual
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -87,6 +90,13 @@ export default function OrdersTabScreen() {
       loadOrders();
     }, [loadOrders])
   );
+
+  function openProduct(slug: string) {
+    router.push({
+      pathname: '/product/[slug]',
+      params: { slug },
+    });
+  }
 
   function buildWhatsAppMessage(order: Order) {
     return t('orders.whatsappMessage', {
@@ -110,6 +120,27 @@ export default function OrdersTabScreen() {
     } else {
       await Share.share({ message });
     }
+  }
+
+  function handleConfirmReceipt(order: Order) {
+    Alert.alert('HTEasy', t('orders.confirmReceiptPrompt'), [
+      { text: t('seller.form.cancel'), style: 'cancel' },
+      {
+        text: t('orders.confirmReceiptButton'),
+        onPress: async () => {
+          setConfirmingId(order.id);
+          try {
+            await api.post(`/orders/${order.id}/confirm-receipt`);
+            Alert.alert('HTEasy', t('orders.receiptConfirmed'));
+            await loadOrders();
+          } catch {
+            Alert.alert('HTEasy', t('payment.errors.GENERIC'));
+          } finally {
+            setConfirmingId(null);
+          }
+        },
+      },
+    ]);
   }
 
   function handleRefund(order: Order) {
@@ -190,13 +221,25 @@ export default function OrdersTabScreen() {
       ) : (
         orders.map((order) => {
           const badge = getStatusColors(order.status);
-          const isPaid = order.payment?.status === 'SUCCEEDED';
+          const isPaid =
+            order.payment?.status === 'SUCCEEDED' ||
+            order.status === 'PAID' ||
+            order.status === 'SHIPPED' ||
+            order.status === 'DELIVERED';
           const canPay =
             order.status !== 'CANCELLED' &&
             order.payment &&
             (order.payment.status === 'PENDING' ||
               order.payment.status === 'FAILED');
-          const canRefund = isPaid && order.status !== 'CANCELLED';
+          const canConfirmReceipt =
+            isPaid &&
+            order.status !== 'DELIVERED' &&
+            order.status !== 'CANCELLED';
+          const canReviewItems = order.status === 'DELIVERED';
+          const canRefund =
+            order.payment?.status === 'SUCCEEDED' &&
+            order.status !== 'DELIVERED' &&
+            order.status !== 'CANCELLED';
 
           const stepIndex = order.shipment
             ? SHIPMENT_STEPS.indexOf(order.shipment.status)
@@ -204,7 +247,7 @@ export default function OrdersTabScreen() {
 
           return (
             <View key={order.id} style={styles.card}>
-              {/* Cabeçalho do pedido */}
+              {/* Cabecalho do pedido */}
               <View style={styles.cardHeader}>
                 <View>
                   <Text style={styles.orderNum}>
@@ -226,7 +269,7 @@ export default function OrdersTabScreen() {
                 </View>
               </View>
 
-              {/* Tipo de entrega + Diáspora */}
+              {/* Tipo de entrega + Diaspora */}
               <View style={styles.metaRow}>
                 <View style={styles.metaTag}>
                   {order.fulfillmentType === 'PICKUP' ? (
@@ -249,38 +292,61 @@ export default function OrdersTabScreen() {
                 )}
               </View>
 
-              {/* Itens */}
+              {/* Itens clicaveis + botao de avaliar quando entregue/confirmado */}
               <View style={styles.itemsList}>
                 {order.items.map((item) => {
                   const img = item.product.images?.[0]?.url;
                   return (
-                    <View key={item.id} style={styles.itemRow}>
-                      <View style={styles.thumbBox}>
-                        {img ? (
-                          <Image
-                            source={{ uri: img }}
-                            style={styles.thumb}
-                            resizeMode="contain"
-                          />
-                        ) : (
-                          <Package size={18} color={colors.textMuted} />
-                        )}
-                      </View>
-                      <View style={{ flex: 1 }}>
-                        <Text style={styles.itemTitle} numberOfLines={1}>
-                          {item.product.title}
-                        </Text>
-                        <Text style={styles.itemSub}>
-                          {t('orders.quantityShort', { count: item.quantity })}{' '}
-                          | {formatPrice(item.unitPriceCents)}
-                        </Text>
-                      </View>
+                    <View key={item.id} style={styles.itemBlock}>
+                      <Pressable
+                        onPress={() => openProduct(item.product.slug)}
+                        style={({ pressed }) => [
+                          styles.itemRow,
+                          pressed && { opacity: 0.7 },
+                        ]}
+                      >
+                        <View style={styles.thumbBox}>
+                          {img ? (
+                            <Image
+                              source={{ uri: img }}
+                              style={styles.thumb}
+                              resizeMode="contain"
+                            />
+                          ) : (
+                            <Package size={18} color={colors.textMuted} />
+                          )}
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={styles.itemTitle} numberOfLines={2}>
+                            {item.product.title}
+                          </Text>
+                          <Text style={styles.itemSub}>
+                            {t('orders.quantityShort', {
+                              count: item.quantity,
+                            })}{' '}
+                            | {formatPrice(item.unitPriceCents)}
+                          </Text>
+                        </View>
+                        <ChevronRight size={18} color={colors.textMuted} />
+                      </Pressable>
+
+                      {canReviewItems && (
+                        <Pressable
+                          onPress={() => openProduct(item.product.slug)}
+                          style={styles.reviewBtn}
+                        >
+                          <Star size={14} color="#d97706" fill="#f59e0b" />
+                          <Text style={styles.reviewBtnText}>
+                            {t('orders.rateProduct')}
+                          </Text>
+                        </Pressable>
+                      )}
                     </View>
                   );
                 })}
               </View>
 
-              {/* Destinatário / Endereço */}
+              {/* Destinatario / Endereco */}
               {(order.recipientName || order.shippingAddress) && (
                 <View style={styles.addressBox}>
                   {order.recipientName ? (
@@ -303,7 +369,7 @@ export default function OrdersTabScreen() {
                 </View>
               )}
 
-              {/* Código de retirada (PICKUP) */}
+              {/* Codigo de retirada (PICKUP) */}
               {order.fulfillmentType === 'PICKUP' && (
                 <View style={styles.pickupSection}>
                   {order.pickedUpAt ? (
@@ -423,7 +489,25 @@ export default function OrdersTabScreen() {
                 </View>
               </View>
 
-              {/* Ações (Pagar agora / Reembolso Sandbox) */}
+              {/* Acoes (Confirmar recebimento / Pagar agora / Reembolso Sandbox) */}
+              {canConfirmReceipt && (
+                <Pressable
+                  disabled={confirmingId === order.id}
+                  onPress={() => handleConfirmReceipt(order)}
+                  style={[
+                    styles.confirmReceiptBtn,
+                    confirmingId === order.id && { opacity: 0.6 },
+                  ]}
+                >
+                  <CheckCircle2 size={16} color="#ffffff" />
+                  <Text style={styles.confirmReceiptText}>
+                    {confirmingId === order.id
+                      ? t('orders.confirmingReceipt')
+                      : t('orders.confirmReceiptButton')}
+                  </Text>
+                </Pressable>
+              )}
+
               {(canPay || canRefund) && (
                 <View style={styles.actionsRow}>
                   {canPay && (
@@ -544,12 +628,13 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.border,
     paddingTop: 10,
-    gap: 8,
+    gap: 10,
   },
+  itemBlock: { gap: 8 },
   itemRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   thumbBox: {
-    width: 46,
-    height: 46,
+    width: 48,
+    height: 48,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: colors.border,
@@ -561,6 +646,22 @@ const styles = StyleSheet.create({
   thumb: { width: '100%', height: '100%' },
   itemTitle: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
   itemSub: { fontSize: 12, color: colors.textMuted, marginTop: 2 },
+  reviewBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: '#fef3c7',
+    borderWidth: 1,
+    borderColor: '#fcd34d',
+    borderRadius: 6,
+    paddingVertical: 8,
+  },
+  reviewBtnText: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#92400e',
+  },
   addressBox: {
     backgroundColor: '#f9fafb',
     borderRadius: 6,
@@ -668,6 +769,16 @@ const styles = StyleSheet.create({
   },
   totalLabel: { fontSize: 11, color: colors.textMuted },
   totalValue: { fontSize: 17, fontWeight: '900', color: colors.textPrimary },
+  confirmReceiptBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    backgroundColor: '#16a34a',
+    borderRadius: 6,
+    paddingVertical: 11,
+  },
+  confirmReceiptText: { color: '#ffffff', fontSize: 13, fontWeight: '800' },
   actionsRow: { flexDirection: 'row', gap: 8 },
   payNowBtn: {
     flex: 1,

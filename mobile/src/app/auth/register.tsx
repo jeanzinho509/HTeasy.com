@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
@@ -20,9 +20,11 @@ export default function RegisterScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { register } = useAuth();
+  const submittingRef = useRef(false);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState<'BUYER' | 'SELLER'>('BUYER');
   const [showPassword, setShowPassword] = useState(false);
@@ -30,16 +32,41 @@ export default function RegisterScreen() {
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit() {
+    if (submittingRef.current) return;
+
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanPhone = phone.trim();
+
+    if (cleanName.length < 2 || !cleanEmail || cleanPhone.length < 7 || password.length < 8) {
+      setError(t('auth.errors.VALIDATION_ERROR'));
+      return;
+    }
+
+    submittingRef.current = true;
     setError(null);
     setSubmitting(true);
+
     try {
-      await register({
-        name: name.trim(),
-        email: email.trim(),
+      const result = await register({
+        name: cleanName,
+        email: cleanEmail,
+        phone: cleanPhone,
         password,
         role,
       });
-      router.replace('/(tabs)');
+
+      const targetEmail = result?.user?.email || cleanEmail;
+
+      router.replace({
+        pathname: '/auth/verify-email',
+        params: {
+          email: targetEmail,
+          ...(result?.devVerificationCode
+            ? { devCode: result.devVerificationCode }
+            : {}),
+        },
+      });
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const code = err.response?.data?.code as string | undefined;
@@ -52,6 +79,7 @@ export default function RegisterScreen() {
         setError(t('auth.errors.GENERIC'));
       }
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -91,6 +119,18 @@ export default function RegisterScreen() {
               autoCapitalize="none"
               keyboardType="email-address"
               placeholder={t('auth.emailPlaceholder')}
+              placeholderTextColor={colors.textMuted}
+              style={styles.input}
+            />
+          </View>
+
+          <View style={styles.field}>
+            <Text style={styles.label}>{t('auth.phoneLabel')}</Text>
+            <TextInput
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+              placeholder={t('auth.phonePlaceholder')}
               placeholderTextColor={colors.textMuted}
               style={styles.input}
             />
@@ -176,7 +216,7 @@ export default function RegisterScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  container: { padding: 16, paddingTop: 20 },
+  container: { padding: 16, paddingTop: 20, paddingBottom: 32 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: 8,

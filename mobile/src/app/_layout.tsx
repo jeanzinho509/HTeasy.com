@@ -58,6 +58,10 @@ export default function RootLayout() {
             <Stack.Screen name="auth/login" options={{ title: 'HTEasy' }} />
             <Stack.Screen name="auth/register" options={{ title: 'HTEasy' }} />
             <Stack.Screen
+              name="auth/verify-email"
+              options={{ title: 'HTEasy' }}
+            />
+            <Stack.Screen
               name="auth/forgot-password"
               options={{ title: 'HTEasy' }}
             />

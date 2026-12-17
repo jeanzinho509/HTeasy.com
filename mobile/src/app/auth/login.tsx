@@ -31,7 +31,19 @@ export default function LoginScreen() {
     setError(null);
     setSubmitting(true);
     try {
-      await login({ email: email.trim(), password });
+      const loggedUser = await login({ email: email.trim(), password });
+
+      if (loggedUser.emailVerified === false) {
+        router.replace({
+          pathname: '/auth/verify-email',
+          params: {
+            email: loggedUser.email,
+            autoSend: '1',
+          },
+        });
+        return;
+      }
+
       router.replace('/(tabs)');
     } catch (err) {
       if (axios.isAxiosError(err)) {
