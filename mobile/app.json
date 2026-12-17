@@ -4,38 +4,67 @@
     "slug": "hteasy",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
     "scheme": "hteasy",
     "userInterfaceStyle": "light",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.hteasy.app",
+      "buildNumber": "1",
       "infoPlist": {
-        "NSCameraUsageDescription": "HTEasy itilize kamera a pou pran foto pwodwi ak foto pwofil ou.",
-        "NSPhotoLibraryUsageDescription": "HTEasy itilize galri a pou chwazi foto pwodwi ak foto pwofil ou."
+        "NSCameraUsageDescription": "HTEasy itilize kamera a pou pran foto ak videyo pwodwi, evalyasyon ak pwofil ou.",
+        "NSPhotoLibraryUsageDescription": "HTEasy itilize galri a pou chwazi foto ak videyo pwodwi, evalyasyon ak pwofil ou.",
+        "NSMicrophoneUsageDescription": "HTEasy itilize mikwofòn nan lè w ap anrejistre videyo pwodwi oswa evalyasyon.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
       "package": "com.hteasy.app",
+      "versionCode": 1,
       "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#0051c3"
-      }
+      },
+      "permissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      "expo-notifications",
+      "expo-video",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0051c3"
+        }
+      ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "HTEasy itilize galri a pou chwazi foto pwodwi ak foto pwofil.",
-          "cameraPermission": "HTEasy itilize kamera a pou pran foto pwodwi ak foto pwofil."
+          "photosPermission": "HTEasy itilize galri a pou chwazi foto ak videyo pwodwi ak pwofil.",
+          "cameraPermission": "HTEasy itilize kamera a pou pran foto ak videyo pwodwi ak pwofil.",
+          "microphonePermission": "HTEasy itilize mikwofòn nan lè w ap anrejistre videyo."
         }
       ],
-      "expo-notifications",
-      "expo-video"
+      "expo-status-bar"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "c5b990ec-864a-4b80-85b4-44f75c0a5c50"
+      }
     }
   }
 }
