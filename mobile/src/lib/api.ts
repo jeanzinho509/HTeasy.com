@@ -33,7 +33,7 @@ export async function setStoredToken(token: string | null): Promise<void> {
 
 export const api = axios.create({
   baseURL,
-  timeout: 25000, // Tempo extra para acordar o plano Free da Render
+  timeout: 60000,
 });
 
 api.interceptors.request.use(async (config) => {

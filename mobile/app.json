@@ -20,11 +20,10 @@
     },
     "android": {
       "package": "com.hteasy.app",
-      "versionCode": 1,
       "adaptiveIcon": {
-      "foregroundImage": "./assets/images/icon.png",
-      "backgroundColor": "#0051c3"
-    },
+        "foregroundImage": "./assets/images/icon.png",
+        "backgroundColor": "#FFC815"
+      },
       "permissions": [
         "android.permission.RECORD_AUDIO"
       ]
@@ -38,9 +37,9 @@
         "expo-splash-screen",
         {
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 200,
+          "imageWidth": 220,
           "resizeMode": "contain",
-          "backgroundColor": "#0051c3"
+          "backgroundColor": "#FFC815"
         }
       ],
       [

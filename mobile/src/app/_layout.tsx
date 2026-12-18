@@ -6,6 +6,7 @@ import '../i18n';
 import { loadSavedLanguage } from '../i18n';
 import { AuthProvider } from '../contexts/AuthContext';
 import { CurrencyProvider } from '../contexts/CurrencyContext';
+import { NotificationProvider } from '../contexts/NotificationContext';
 import { CartProvider } from '../contexts/CartContext';
 import { FirstLaunchPreferencesModal } from '../components/FirstLaunchPreferencesModal';
 import { configureForegroundNotifications } from '../lib/pushNotifications';
@@ -31,6 +32,10 @@ export default function RootLayout() {
           router.push('/seller');
         } else if (data?.route === '/catalog') {
           router.push('/(tabs)/catalog');
+        } else if (data?.route === '/') {
+          router.push('/');
+        } else if (data?.route === '/notifications') {
+          router.push('/notifications');
         } else if (data?.route === '/orders') {
           router.push('/(tabs)/orders');
         }
@@ -44,52 +49,70 @@ export default function RootLayout() {
   return (
     <AuthProvider>
       <CurrencyProvider>
-        <CartProvider>
-          <StatusBar style="light" />
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: colors.brandPrimary },
-              headerTintColor: '#ffffff',
-              headerTitleStyle: { fontWeight: '700' },
-            }}
-          >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="product/[slug]" options={{ title: 'HTEasy' }} />
-            <Stack.Screen name="auth/login" options={{ title: 'HTEasy' }} />
-            <Stack.Screen name="auth/register" options={{ title: 'HTEasy' }} />
-            <Stack.Screen
-              name="auth/verify-email"
-              options={{ title: 'HTEasy' }}
-            />
-            <Stack.Screen
-              name="auth/forgot-password"
-              options={{ title: 'HTEasy' }}
-            />
-            <Stack.Screen
-              name="payment/[orderId]"
-              options={{ title: 'HTEasy' }}
-            />
-            <Stack.Screen name="profile/edit" options={{ title: 'HTEasy' }} />
-            <Stack.Screen
-              name="profile/addresses"
-              options={{ title: 'HTEasy' }}
-            />
-            <Stack.Screen
-              name="profile/preferences"
-              options={{ title: 'HTEasy' }}
-            />
-            <Stack.Screen
-              name="profile/security"
-              options={{ title: 'HTEasy' }}
-            />
-            <Stack.Screen name="seller/index" options={{ title: 'HTEasy' }} />
-            <Stack.Screen
-              name="seller/product-form"
-              options={{ title: 'HTEasy' }}
-            />
-          </Stack>
-          <FirstLaunchPreferencesModal />
-        </CartProvider>
+        <NotificationProvider>
+          <CartProvider>
+            <StatusBar style="light" />
+            <Stack
+              screenOptions={{
+                headerStyle: { backgroundColor: colors.brandPrimary },
+                headerTintColor: '#ffffff',
+                headerTitleStyle: { fontWeight: '700' },
+              }}
+            >
+              <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+              <Stack.Screen
+                name="notifications"
+                options={{ headerShown: false }}
+              />
+              <Stack.Screen
+                name="product/[slug]"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen name="auth/login" options={{ title: 'HTEasy' }} />
+              <Stack.Screen
+                name="auth/register"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen
+                name="auth/verify-email"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen
+                name="auth/forgot-password"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen
+                name="payment/[orderId]"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen
+                name="profile/edit"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen
+                name="profile/addresses"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen
+                name="profile/preferences"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen
+                name="profile/security"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen
+                name="seller/index"
+                options={{ title: 'HTEasy' }}
+              />
+              <Stack.Screen
+                name="seller/product-form"
+                options={{ title: 'HTEasy' }}
+              />
+            </Stack>
+            <FirstLaunchPreferencesModal />
+          </CartProvider>
+        </NotificationProvider>
       </CurrencyProvider>
     </AuthProvider>
   );

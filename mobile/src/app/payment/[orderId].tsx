@@ -27,6 +27,7 @@ import {
 import { api } from '../../lib/api';
 import { formatCurrency, formatPrice } from '../../lib/formatPrice';
 import { useCurrency } from '../../contexts/CurrencyContext';
+import { useNotifications } from '../../contexts/NotificationContext';
 import { colors } from '../../theme/colors';
 import type { Currency, Order, PaymentProvider } from '../../types';
 
@@ -44,6 +45,7 @@ export default function PaymentCheckoutScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { htgRate } = useCurrency();
+  const { refreshNotifications } = useNotifications();
 
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
@@ -144,20 +146,26 @@ export default function PaymentCheckoutScreen() {
 
       await loadOrder();
 
-      if (event === 'payment.succeeded' && order.fulfillmentType !== 'PICKUP') {
-        Alert.alert('HTEasy', t('orders.orderPaid'), [
-          {
-            text: t('payment.backToOrders'),
-            onPress: () => router.replace('/(tabs)/orders'),
-          },
-        ]);
+      if (event === 'payment.succeeded') {
+        refreshNotifications(true);
+
+        if (order.fulfillmentType !== 'PICKUP') {
+          Alert.alert('HTEasy', t('orders.orderPaid'), [
+            {
+              text: t('payment.backToOrders'),
+              onPress: () => router.replace('/(tabs)/orders'),
+            },
+          ]);
+        }
       }
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const code = err.response?.data?.code as string | undefined;
         setError(
           code
-            ? t(`payment.errors.${code}`, t('payment.errors.GENERIC'))
+            ? t(`payment.errors.${code}`, {
+                defaultValue: t('payment.errors.GENERIC'),
+              })
             : t('payment.errors.GENERIC')
         );
       } else {

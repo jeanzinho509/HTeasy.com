@@ -19,10 +19,22 @@ import { formatPrice } from '../../lib/formatPrice';
 import { getRecentlyViewed } from '../../lib/recentlyViewed';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
+import { useNotifications } from '../../contexts/NotificationContext';
+import { HTEasyLogo } from '../../components/HTEasyLogo';
 import { ProductCard } from '../../components/ProductCard';
-import { NotificationsModal } from '../../components/NotificationsModal';
 import { colors } from '../../theme/colors';
-import type { AppNotification, Category, Coupon, Product } from '../../types';
+import type { Category, Product } from '../../types';
+
+interface ActiveCoupon {
+  id: string;
+  code: string;
+  description: string;
+  discountType: 'PERCENTAGE' | 'FIXED_CENTS';
+  discountValue: number;
+  minOrderCents: number;
+  firstOrderOnly: boolean;
+  expiresAt?: string | null;
+}
 
 export default function HomeScreen() {
   const { t } = useTranslation();
@@ -30,97 +42,49 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { htgRate } = useCurrency();
+  const { unreadCount, refreshNotifications } = useNotifications();
 
   const [query, setQuery] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [recentlyViewed, setRecentlyViewed] = useState<Product[]>([]);
-  const [activeCoupons, setActiveCoupons] = useState<Coupon[]>([]);
-
-  const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [unreadCount, setUnreadCount] = useState(0);
-  const [loadingNotifications, setLoadingNotifications] = useState(false);
+  const [activeCoupons, setActiveCoupons] = useState<ActiveCoupon[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showCoupons, setShowCoupons] = useState(false);
-
-  const loadNotifications = useCallback(
-    async (silent = false) => {
-      if (!user) {
-        setNotifications([]);
-        setUnreadCount(0);
-        return;
-      }
-
-      if (!silent) setLoadingNotifications(true);
-      try {
-        const { data } = await api.get<{
-          notifications: AppNotification[];
-          unreadCount: number;
-        }>('/notifications?limit=25');
-        setNotifications(data.notifications || []);
-        setUnreadCount(data.unreadCount || 0);
-      } catch {
-        // Ignora erro silencioso de atualizacao
-      } finally {
-        if (!silent) setLoadingNotifications(false);
-      }
-    },
-    [user]
-  );
 
   const loadHome = useCallback(async () => {
     try {
-      const [catRes, prodRes, couponsRes, viewed] = await Promise.all([
+      const [catRes, prodRes, viewed, couponsRes] = await Promise.all([
         api.get<{ categories: Category[] }>('/categories'),
         api.get<{ products: Product[] }>('/products', {
           params: { limit: 24, sort: 'newest' },
         }),
-        api
-          .get<{ coupons: Coupon[] }>('/coupons/active')
-          .catch(() => ({ data: { coupons: [] as Coupon[] } })),
         getRecentlyViewed(),
+        api
+          .get<{ coupons: ActiveCoupon[] }>('/coupons/active')
+          .catch(() => ({ data: { coupons: [] as ActiveCoupon[] } })),
       ]);
 
       setCategories(catRes.data.categories || []);
       setProducts(prodRes.data.products || []);
-      setActiveCoupons(couponsRes.data.coupons || []);
       setRecentlyViewed(viewed);
-
-      await loadNotifications(true);
+      setActiveCoupons(couponsRes.data.coupons || []);
     } catch {
-      // Mantem dados atuais
+      // Mantém os dados atuais caso a rede oscile
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [loadNotifications]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
       loadHome();
-    }, [loadHome])
+      refreshNotifications(true);
+    }, [loadHome, refreshNotifications])
   );
-
-  const handleMarkNotificationRead = async (id: string) => {
-    const nowIso = new Date().toISOString();
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === id ? { ...n, readAt: nowIso } : n))
-    );
-    setUnreadCount((prev) => Math.max(0, prev - 1));
-    api.patch(`/notifications/${id}/read`).catch(() => {});
-  };
-
-  const handleMarkAllNotificationsRead = async () => {
-    await api.patch('/notifications/read-all').catch(() => {});
-    const nowIso = new Date().toISOString();
-    setNotifications((prev) =>
-      prev.map((n) => (n.readAt ? n : { ...n, readAt: nowIso }))
-    );
-    setUnreadCount(0);
-  };
 
   const recommendedProducts = useMemo(() => {
     if (products.length === 0) return [];
@@ -148,19 +112,30 @@ export default function HomeScreen() {
     });
   }
 
-  function handleUseCoupon(code: string) {
+  function handleOpenNotifications() {
+    if (!user) {
+      router.push('/auth/login');
+      return;
+    }
+    router.push('/notifications' as never);
+  }
+
+  function handleApplyCouponFromModal(code: string) {
     setShowCoupons(false);
     router.push({
       pathname: '/(tabs)/cart',
-      params: { coupon: code },
+      params: { couponCode: code },
     });
   }
 
   return (
     <View style={styles.screen}>
-      {/* Cabecalho: HTEasy | Campo de Busca | Notificacoes */}
+      {/* Cabeçalho: Logo + HTEasy | Campo de Busca | Sino de Notificações */}
       <View style={[styles.topHeader, { paddingTop: insets.top + 8 }]}>
-        <Text style={styles.brandLogo}>HTEasy</Text>
+        <View style={styles.brandRow}>
+          <HTEasyLogo size={20} variant="onBlue" />
+          <Text style={styles.brandLogo}>HTEasy</Text>
+        </View>
 
         <View style={styles.headerSearch}>
           <TextInput
@@ -178,23 +153,16 @@ export default function HomeScreen() {
         </View>
 
         <Pressable
-          onPress={() => {
-            if (!user) {
-              router.push('/auth/login');
-              return;
-            }
-            setShowNotifications(true);
-            loadNotifications(true);
-          }}
-          style={styles.notifBtn}
+          onPress={handleOpenNotifications}
+          style={styles.bellBtn}
           accessibilityLabel={t('notifications.ariaLabel', {
-            defaultValue: 'Notifikasyon',
+            defaultValue: 'Notifikasyon yo',
           })}
         >
           <Bell size={20} color="#ffffff" />
           {unreadCount > 0 && (
-            <View style={styles.bellBadge}>
-              <Text style={styles.bellBadgeText}>
+            <View style={styles.redBellBadge}>
+              <Text style={styles.redBellBadgeText}>
                 {unreadCount > 99 ? '99+' : unreadCount}
               </Text>
             </View>
@@ -210,6 +178,7 @@ export default function HomeScreen() {
             onRefresh={() => {
               setRefreshing(true);
               loadHome();
+              refreshNotifications(true);
             }}
           />
         }
@@ -270,14 +239,10 @@ export default function HomeScreen() {
           </View>
         </View>
 
-        {/* Ultimos produtos visualizados */}
+        {/* Últimos produtos visualizados */}
         {recentlyViewed.length > 0 && (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>
-              {t('home.recentlyViewed', {
-                defaultValue: 'Dènye pwodwi ou gade',
-              })}
-            </Text>
+            <Text style={styles.sectionTitle}>{t('home.recentlyViewed')}</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -292,13 +257,11 @@ export default function HomeScreen() {
           </View>
         )}
 
-        {/* Produtos que talvez voce se interesse */}
+        {/* Produtos que talvez você se interesse */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>
-              {t('home.recommendedForYou', {
-                defaultValue: 'Pwodwi ki ka enterese ou',
-              })}
+              {t('home.recommendedForYou')}
             </Text>
             <Pressable onPress={() => router.push('/(tabs)/catalog')}>
               <Text style={styles.viewAll}>{t('home.viewAll')}</Text>
@@ -321,7 +284,7 @@ export default function HomeScreen() {
           )}
         </View>
 
-        {/* Ultimos lancamentos */}
+        {/* Últimos lançamentos */}
         {!loading && products.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
@@ -344,18 +307,7 @@ export default function HomeScreen() {
         )}
       </ScrollView>
 
-      {/* Modal da Central de Notificacoes */}
-      <NotificationsModal
-        visible={showNotifications}
-        onClose={() => setShowNotifications(false)}
-        notifications={notifications}
-        unreadCount={unreadCount}
-        loading={loadingNotifications}
-        onMarkRead={handleMarkNotificationRead}
-        onMarkAllRead={handleMarkAllNotificationsRead}
-      />
-
-      {/* Pop-up de Cupons Reais e Ofertas */}
+      {/* Pop-up de Cupons e Ofertas */}
       <Modal
         visible={showCoupons}
         transparent
@@ -367,7 +319,9 @@ export default function HomeScreen() {
             <View style={styles.modalHeader}>
               <Text style={styles.modalTitle}>
                 {t('coupons.activeCouponsTitle', {
-                  defaultValue: 'Koupon aktif yo',
+                  defaultValue: t('home.couponsTitle', {
+                    defaultValue: 'Koupon aktif yo',
+                  }),
                 })}
               </Text>
               <Pressable onPress={() => setShowCoupons(false)}>
@@ -380,7 +334,7 @@ export default function HomeScreen() {
               contentContainerStyle={{ gap: 10 }}
             >
               {activeCoupons.map((coupon) => {
-                const discountText =
+                const discountLabel =
                   coupon.discountType === 'PERCENTAGE'
                     ? `-${coupon.discountValue}%`
                     : `-${formatPrice(coupon.discountValue)}`;
@@ -393,16 +347,16 @@ export default function HomeScreen() {
                         <Text style={styles.couponCode}>{coupon.code}</Text>
                         <View style={styles.discountTag}>
                           <Text style={styles.discountTagText}>
-                            {discountText}
+                            {discountLabel}
                           </Text>
                         </View>
                       </View>
 
                       <Pressable
-                        onPress={() => handleUseCoupon(coupon.code)}
-                        style={styles.useCouponBtn}
+                        onPress={() => handleApplyCouponFromModal(coupon.code)}
+                        style={styles.applyCouponBtn}
                       >
-                        <Text style={styles.useCouponBtnText}>
+                        <Text style={styles.applyCouponText}>
                           {t('coupons.apply', { defaultValue: 'Aplike' })}
                         </Text>
                       </Pressable>
@@ -410,54 +364,37 @@ export default function HomeScreen() {
 
                     <Text style={styles.couponDesc}>{coupon.description}</Text>
 
-                    <View style={styles.couponMetaRow}>
-                      {coupon.minOrderCents > 0 && (
-                        <Text style={styles.couponMeta}>
-                          {t('coupons.minOrderHint', {
-                            amount: formatPrice(coupon.minOrderCents),
-                          })}
-                        </Text>
-                      )}
-                      {coupon.firstOrderOnly && (
-                        <Text style={styles.couponFirstOrder}>
-                          {t('coupons.firstOrderBadge')}
-                        </Text>
-                      )}
-                    </View>
+                    {coupon.minOrderCents > 0 && (
+                      <Text style={styles.couponHint}>
+                        {t('coupons.minOrderHint', {
+                          amount: formatPrice(coupon.minOrderCents),
+                        })}
+                      </Text>
+                    )}
+
+                    {coupon.firstOrderOnly && (
+                      <Text style={styles.couponHint}>
+                        {t('coupons.firstOrderBadge')}
+                      </Text>
+                    )}
                   </View>
                 );
               })}
 
-              {/* Beneficios automaticos da plataforma */}
+              {/* Benefícios automáticos do HTEasy */}
               {[
-                {
-                  id: 'auto-first',
-                  code: 'FIRSTFREE',
-                  desc: t('cart.freeFirstOrder', {
-                    defaultValue: 'Livrezon gratis sou premye acha ou!',
-                  }),
-                },
-                {
-                  id: 'auto-50',
-                  code: 'HT50FREE',
-                  desc: t('cart.freeThreshold', {
-                    defaultValue: 'Livrezon gratis apati $50.00!',
-                  }),
-                },
-                {
-                  id: 'auto-pickup',
-                  code: 'PICKUP0',
-                  desc: t('cart.freePickup', {
-                    defaultValue: 'Retrè gratis kay vandè a an Ayiti!',
-                  }),
-                },
+                { code: 'FIRSTFREE', desc: t('home.couponFirstOrder') },
+                { code: 'HT50FREE', desc: t('home.couponThreshold') },
+                { code: 'PICKUP0', desc: t('home.couponPickup') },
               ].map((perk) => (
-                <View key={perk.id} style={styles.perkBox}>
+                <View key={perk.code} style={styles.perkBox}>
                   <View style={styles.couponHeader}>
                     <Tag size={14} color={colors.success} />
-                    <Text style={styles.perkCode}>{perk.code}</Text>
+                    <Text style={styles.perkTitle}>{perk.desc}</Text>
                   </View>
-                  <Text style={styles.couponDesc}>{perk.desc}</Text>
+                  <Text style={styles.couponActive}>
+                    {t('home.couponActive')}
+                  </Text>
                 </View>
               ))}
             </ScrollView>
@@ -490,6 +427,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     paddingBottom: 12,
   },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   brandLogo: {
     color: '#ffffff',
     fontSize: 18,
@@ -517,25 +459,26 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     justifyContent: 'center',
   },
-  notifBtn: {
+  bellBtn: {
     position: 'relative',
     padding: 6,
   },
-  bellBadge: {
+  redBellBadge: {
     position: 'absolute',
     top: 0,
     right: 0,
-    backgroundColor: colors.brandHighlight,
-    borderRadius: 4,
-    paddingHorizontal: 4,
-    paddingVertical: 1,
-    minWidth: 16,
+    minWidth: 17,
+    height: 17,
+    borderRadius: 9,
+    backgroundColor: '#ef4444',
     alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
-  bellBadgeText: {
+  redBellBadgeText: {
     fontSize: 10,
     fontWeight: '900',
-    color: colors.brandSecondary,
+    color: '#ffffff',
   },
   container: { padding: 14, gap: 16, paddingBottom: 28 },
   catList: { gap: 8 },
@@ -639,8 +582,37 @@ const styles = StyleSheet.create({
     backgroundColor: colors.brandLight,
     borderRadius: 6,
     padding: 12,
-    gap: 6,
+    gap: 5,
   },
+  couponTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  couponHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  couponCode: { fontSize: 14, fontWeight: '900', color: colors.brandPrimary },
+  discountTag: {
+    backgroundColor: colors.brandPrimary,
+    borderRadius: 4,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+  },
+  discountTagText: { color: '#ffffff', fontSize: 11, fontWeight: '800' },
+  applyCouponBtn: {
+    backgroundColor: colors.brandPrimary,
+    borderRadius: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  applyCouponText: { color: '#ffffff', fontSize: 12, fontWeight: '800' },
+  couponDesc: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+  couponHint: { fontSize: 11, color: colors.textSecondary },
   perkBox: {
     borderWidth: 1,
     borderColor: '#bbf7d0',
@@ -649,53 +621,13 @@ const styles = StyleSheet.create({
     padding: 11,
     gap: 4,
   },
-  couponTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  couponHeader: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  couponCode: { fontSize: 14, fontWeight: '900', color: colors.brandPrimary },
-  perkCode: { fontSize: 13, fontWeight: '800', color: colors.success },
-  discountTag: {
-    backgroundColor: colors.brandHighlight,
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  discountTagText: {
-    fontSize: 11,
-    fontWeight: '900',
-    color: colors.brandSecondary,
-  },
-  useCouponBtn: {
-    backgroundColor: colors.brandPrimary,
-    borderRadius: 6,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  useCouponBtnText: {
-    color: '#ffffff',
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  couponDesc: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
-  couponMetaRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  couponMeta: {
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  couponFirstOrder: {
-    fontSize: 11,
+  perkTitle: {
+    flex: 1,
+    fontSize: 13,
     fontWeight: '700',
-    color: colors.warning,
+    color: colors.textPrimary,
   },
+  couponActive: { fontSize: 11, fontWeight: '700', color: colors.success },
   modalCloseBtn: {
     backgroundColor: colors.brandPrimary,
     borderRadius: 6,

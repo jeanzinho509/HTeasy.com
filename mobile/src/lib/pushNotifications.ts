@@ -19,10 +19,6 @@ export function configureForegroundNotifications(): void {
 
 export async function registerDevicePushToken(): Promise<string | null> {
   try {
-    if (!Device.isDevice) {
-      return null;
-    }
-
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync('default', {
         name: 'HTEasy',
@@ -41,7 +37,7 @@ export async function registerDevicePushToken(): Promise<string | null> {
       finalStatus = status;
     }
 
-    if (finalStatus !== 'granted') {
+    if (finalStatus !== 'granted' || !Device.isDevice) {
       return null;
     }
 
@@ -60,7 +56,6 @@ export async function registerDevicePushToken(): Promise<string | null> {
 
     return expoPushToken || null;
   } catch {
-    // Em simuladores ou Expo Go sem projectId configurado, ignora silenciosamente
     return null;
   }
 }
