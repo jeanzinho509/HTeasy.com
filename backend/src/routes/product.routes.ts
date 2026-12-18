@@ -1,7 +1,11 @@
 import { Router } from 'express';
 import { productController } from '../controllers/product.controller';
 import { reviewController } from '../controllers/review.controller';
-import { requireAuth, requireRole } from '../middlewares/auth';
+import {
+  requireAuth,
+  requireRole,
+  requireVerifiedEmail,
+} from '../middlewares/auth';
 
 export const productRoutes = Router();
 
@@ -14,6 +18,24 @@ productRoutes.delete(
   reviewController.remove
 );
 productRoutes.get('/:idOrSlug', productController.show);
-productRoutes.post('/', requireAuth, requireRole('SELLER', 'ADMIN'), productController.create);
-productRoutes.patch('/:id', requireAuth, requireRole('SELLER', 'ADMIN'), productController.update);
-productRoutes.delete('/:id', requireAuth, requireRole('SELLER', 'ADMIN'), productController.remove);
+productRoutes.post(
+  '/',
+  requireAuth,
+  requireRole('SELLER', 'ADMIN'),
+  requireVerifiedEmail,
+  productController.create
+);
+productRoutes.patch(
+  '/:id',
+  requireAuth,
+  requireRole('SELLER', 'ADMIN'),
+  requireVerifiedEmail,
+  productController.update
+);
+productRoutes.delete(
+  '/:id',
+  requireAuth,
+  requireRole('SELLER', 'ADMIN'),
+  requireVerifiedEmail,
+  productController.remove
+);

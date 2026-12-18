@@ -16,10 +16,13 @@ import {
   DollarSign,
   Eye,
   EyeOff,
+  Gift,
   ImagePlus,
+  KeyRound,
   MapPin,
   Package,
   Pencil,
+  Phone,
   Plus,
   ShoppingBag,
   Star,
@@ -44,20 +47,10 @@ import type {
 
 const MAX_PRODUCT_IMAGES = 6;
 
-const ORDER_STATUSES: OrderStatus[] = [
-  'PENDING',
-  'PAID',
-  'SHIPPED',
-  'DELIVERED',
-  'CANCELLED',
-];
-
 const SHIPMENT_STATUSES: ShipmentStatus[] = [
   'PREPARING',
   'IN_TRANSIT',
   'OUT_FOR_DELIVERY',
-  'DELIVERED',
-  'RETURNED',
 ];
 
 const STATUS_STYLES: Record<OrderStatus, string> = {
@@ -67,6 +60,15 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
   DELIVERED: 'bg-green-100 text-green-800',
   CANCELLED: 'bg-red-100 text-red-800',
 };
+
+function resolveEditableShipmentStatus(
+  current?: ShipmentStatus | null
+): ShipmentStatus {
+  if (current && SHIPMENT_STATUSES.includes(current)) {
+    return current;
+  }
+  return 'PREPARING';
+}
 
 function ShipmentEditor({
   order,
@@ -83,15 +85,21 @@ function ShipmentEditor({
     order.shipment?.trackingCode || ''
   );
   const [status, setStatus] = useState<ShipmentStatus>(
-    order.shipment?.status || 'PREPARING'
+    resolveEditableShipmentStatus(order.shipment?.status)
   );
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     setCarrier(order.shipment?.carrier || '');
     setTrackingCode(order.shipment?.trackingCode || '');
-    setStatus(order.shipment?.status || 'PREPARING');
+    setStatus(resolveEditableShipmentStatus(order.shipment?.status));
   }, [order.shipment]);
+
+  const isDisabled =
+    saving ||
+    order.status === 'CANCELLED' ||
+    order.status === 'DELIVERED' ||
+    order.payment?.status !== 'SUCCEEDED';
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -123,8 +131,9 @@ function ShipmentEditor({
           type="text"
           value={carrier}
           onChange={(e) => setCarrier(e.target.value)}
+          disabled={isDisabled}
           placeholder={t('shipment.carrierPlaceholder')}
-          className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-primary"
+          className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-primary disabled:opacity-60"
         />
       </div>
 
@@ -136,8 +145,9 @@ function ShipmentEditor({
           type="text"
           value={trackingCode}
           onChange={(e) => setTrackingCode(e.target.value)}
+          disabled={isDisabled}
           placeholder={t('shipment.trackingPlaceholder')}
-          className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-primary"
+          className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-primary disabled:opacity-60"
         />
       </div>
 
@@ -148,7 +158,8 @@ function ShipmentEditor({
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value as ShipmentStatus)}
-          className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-primary"
+          disabled={isDisabled}
+          className="mt-1 w-full rounded-md border border-gray-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-brand-primary disabled:opacity-60"
         >
           {SHIPMENT_STATUSES.map((s) => (
             <option key={s} value={s}>
@@ -160,12 +171,98 @@ function ShipmentEditor({
 
       <button
         type="submit"
-        disabled={saving || order.status === 'CANCELLED'}
-        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md bg-brand-primary px-3 py-1.5 text-xs font-bold text-white transition hover:bg-brand-secondary disabled:opacity-50"
+        disabled={isDisabled}
+        className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md bg-brand-primary px-3 py-1.5 text-xs font-bold text-white transition hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-50"
       >
         <Truck size={14} />
         {saving ? t('shipment.saving') : t('shipment.saveButton')}
       </button>
+    </form>
+  );
+}
+
+function PickupVerifier({
+  order,
+  onVerified,
+  onError,
+}: {
+  order: SellerOrder;
+  onVerified: () => Promise<void>;
+  onError: (err: unknown) => void;
+}) {
+  const { t } = useTranslation();
+  const [code, setCode] = useState('');
+  const [verifying, setVerifying] = useState(false);
+
+  if (order.pickedUpAt) {
+    return (
+      <div className="flex items-center gap-2 border-t border-gray-100 bg-green-50/70 px-5 py-3 text-xs font-semibold text-green-800">
+        <CheckCircle2 size={15} />
+        <span>
+          {t('seller.pickup.alreadyPickedUp', {
+            date: new Date(order.pickedUpAt).toLocaleDateString(),
+          })}
+        </span>
+      </div>
+    );
+  }
+
+  const isPaid = order.payment?.status === 'SUCCEEDED';
+
+  async function handleVerify(e: FormEvent) {
+    e.preventDefault();
+    if (!code.trim()) return;
+    setVerifying(true);
+    try {
+      await api.post(`/seller/orders/${order.id}/verify-pickup`, {
+        pickupCode: code.trim().toUpperCase(),
+      });
+      setCode('');
+      await onVerified();
+    } catch (err) {
+      onError(err);
+    } finally {
+      setVerifying(false);
+    }
+  }
+
+  return (
+    <form
+      onSubmit={handleVerify}
+      className="flex flex-col gap-2 border-t border-gray-100 bg-green-50/50 px-5 py-3.5 sm:flex-row sm:items-end"
+    >
+      <div className="flex-1">
+        <label className="flex items-center gap-1.5 text-[11px] font-bold text-green-900">
+          <KeyRound size={13} />
+          {t('seller.pickup.title')}
+        </label>
+        {isPaid ? (
+          <input
+            type="text"
+            value={code}
+            onChange={(e) => setCode(e.target.value.toUpperCase())}
+            placeholder={t('seller.pickup.codePlaceholder')}
+            className="mt-1 w-full rounded-md border border-green-300 bg-white px-2.5 py-1.5 font-mono text-xs uppercase outline-none focus:border-green-600 sm:max-w-xs"
+          />
+        ) : (
+          <p className="mt-1 text-xs text-amber-800">
+            {t('seller.pickup.waitingPayment')}
+          </p>
+        )}
+      </div>
+
+      {isPaid && (
+        <button
+          type="submit"
+          disabled={verifying || !code.trim() || order.status === 'CANCELLED'}
+          className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-md bg-green-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <CheckCircle2 size={14} />
+          {verifying
+            ? t('seller.pickup.verifying')
+            : t('seller.pickup.verifyButton')}
+        </button>
+      )}
     </form>
   );
 }
@@ -937,7 +1034,7 @@ export function SellerDashboardPage() {
                     </span>
                     <p className="mt-0.5 text-xs text-gray-600">
                       {t('seller.buyerLabel')}:{' '}
-                      <strong>{order.buyer.name}</strong> ({order.buyer.email})
+                      <strong>{order.buyer.name}</strong>
                     </p>
                   </div>
 
@@ -956,24 +1053,19 @@ export function SellerDashboardPage() {
                       {t(`orders.status.${order.status}`)}
                     </span>
 
-                    <select
-                      aria-label={t('seller.statusLabel')}
-                      value={order.status}
-                      disabled={order.status === 'CANCELLED'}
-                      onChange={(e) =>
-                        handleStatusChange(
-                          order.id,
-                          e.target.value as OrderStatus
-                        )
-                      }
-                      className="rounded-md border border-gray-300 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 outline-none focus:border-brand-primary disabled:opacity-50"
-                    >
-                      {ORDER_STATUSES.map((status) => (
-                        <option key={status} value={status}>
-                          {t(`orders.status.${status}`)}
-                        </option>
-                      ))}
-                    </select>
+                    {order.fulfillmentType !== 'PICKUP' &&
+                      order.status === 'PAID' &&
+                      order.payment?.status === 'SUCCEEDED' && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleStatusChange(order.id, 'SHIPPED')
+                          }
+                          className="cursor-pointer rounded-md bg-brand-primary px-3 py-1 text-xs font-bold text-white transition hover:bg-brand-secondary"
+                        >
+                          Make kòm voye
+                        </button>
+                      )}
                   </div>
                 </div>
 
@@ -999,14 +1091,54 @@ export function SellerDashboardPage() {
                   ))}
                 </div>
 
-                <ShipmentEditor
-                  order={order}
-                  onSaved={async () => {
-                    setNotice(t('shipment.updatedNotice'));
-                    await loadData();
-                  }}
-                  onError={(err) => setError(extractError(err))}
-                />
+                {(order.recipientName || order.isGiftForOther) && (
+                  <div className="flex flex-wrap items-center gap-3 border-t border-gray-100 bg-amber-50/40 px-5 py-2.5 text-xs text-gray-700">
+                    {order.isGiftForOther && (
+                      <span className="inline-flex items-center gap-1 rounded-md bg-blue-100 px-2 py-0.5 font-bold text-brand-secondary">
+                        <Gift size={12} />
+                        {t('orders.giftBadge')}
+                      </span>
+                    )}
+                    {order.recipientName && (
+                      <span>
+                        <strong>{t('orders.recipientLabel')}:</strong>{' '}
+                        {order.recipientName}
+                      </span>
+                    )}
+                    {order.recipientPhone && (
+                      <span className="inline-flex items-center gap-1">
+                        <Phone size={12} className="text-brand-primary" />
+                        {order.recipientPhone}
+                      </span>
+                    )}
+                    {order.recipientNote && (
+                      <span>
+                        <strong>{t('orders.recipientNote')}:</strong>{' '}
+                        {order.recipientNote}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {order.fulfillmentType === 'PICKUP' ? (
+                  <PickupVerifier
+                    order={order}
+                    onVerified={async () => {
+                      setNotice(t('seller.pickup.verifiedNotice'));
+                      await loadData();
+                    }}
+                    onError={(err) => setError(extractError(err))}
+                  />
+                ) : (
+                  <ShipmentEditor
+                    order={order}
+                    onSaved={async () => {
+                      setNotice(t('shipment.updatedNotice'));
+                      await loadData();
+                    }}
+                    onError={(err) => setError(extractError(err))}
+                  />
+                )}
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 bg-gray-50/60 px-5 py-3 text-xs text-gray-600 sm:text-sm">
                   <div className="flex items-center gap-1.5">
@@ -1014,7 +1146,10 @@ export function SellerDashboardPage() {
                       size={15}
                       className="shrink-0 text-brand-primary"
                     />
-                    <span>{order.shippingAddress}</span>
+                    <span>
+                      {order.shippingAddress ||
+                        t('seller.pickup.waitingPayment')}
+                    </span>
                   </div>
                   <p className="text-xs font-bold text-gray-900 sm:text-sm">
                     {t('seller.sellerSubtotal', {

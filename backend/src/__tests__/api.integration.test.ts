@@ -92,6 +92,8 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
       email: buyerEmail,
       password: testPassword,
       role: 'BUYER',
+
+      
     });
     expect(buyerRes.status).toBe(201);
     buyerToken = buyerRes.body.token;
@@ -116,6 +118,11 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
     expect(sellerRes.status).toBe(201);
     sellerToken = sellerRes.body.token;
     sellerId = sellerRes.body.user.id;
+    
+    await prisma.user.update({
+      where: { id: sellerId },
+      data: { emailVerified: true },
+    });
 
     const badLogin = await request(app).post('/api/auth/login').send({
       email: buyerEmail,

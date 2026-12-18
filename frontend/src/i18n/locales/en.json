@@ -128,6 +128,8 @@
     "emailPlaceholder": "name@example.com",
     "passwordLabel": "Password",
     "passwordHint": "At least 8 characters",
+    "phoneLabel": "Phone number (WhatsApp)",
+    "phonePlaceholder": "+509 3712-3456",
     "roleLabel": "Account type",
     "roleBuyer": "Buyer: I want to shop",
     "roleSeller": "Seller: I want to sell",
@@ -484,6 +486,12 @@
     "orderNumber": "Order #{{id}}",
     "shippingTo": "Delivery address",
     "pickupLocation": "Pickup location",
+    "confirmReceiptButton": "Confirm order received",
+    "confirmReceiptPrompt": "Do you confirm that you received or picked up all items in this order?",
+    "confirmingReceipt": "Confirming...",
+    "receiptConfirmed": "Order receipt confirmed! You can now review your products.",
+    "rateProduct": "Review product",
+    "viewProduct": "View product",
     "fulfillment": {
       "DELIVERY": "Delivery in Haiti",
       "PICKUP": "Seller pickup"

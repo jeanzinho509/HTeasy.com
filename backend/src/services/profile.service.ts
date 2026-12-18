@@ -283,7 +283,11 @@ export const profileService = {
   async updateSecurity(userId: string, data: UpdateSecurityInput) {
     return prisma.user.update({
       where: { id: userId },
-      data,
+      data: {
+        ...(data.locationPermission !== undefined
+          ? { locationPermission: data.locationPermission }
+          : {}),
+      },
       select: profileSelect,
     });
   },

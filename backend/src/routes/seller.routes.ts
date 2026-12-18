@@ -1,10 +1,18 @@
 import { Router } from 'express';
 import { sellerController } from '../controllers/seller.controller';
-import { requireAuth, requireRole } from '../middlewares/auth';
+import {
+  requireAuth,
+  requireRole,
+  requireVerifiedEmail,
+} from '../middlewares/auth';
 
 export const sellerRoutes = Router();
 
-sellerRoutes.use(requireAuth, requireRole('SELLER', 'ADMIN'));
+sellerRoutes.use(
+  requireAuth,
+  requireRole('SELLER', 'ADMIN'),
+  requireVerifiedEmail
+);
 
 sellerRoutes.get('/stats', sellerController.stats);
 sellerRoutes.get('/products', sellerController.listProducts);

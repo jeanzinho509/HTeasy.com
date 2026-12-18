@@ -32,8 +32,8 @@ import { api } from '../lib/api';
 import { uploadImageBlob } from '../lib/uploadImage';
 import { useAuth } from '../contexts/AuthContext';
 import { ImageCropperModal } from '../components/common/ImageCropperModal';
-import type { Address, AddressType, PaymentProvider, User } from '../types';
 import { PasswordInput } from '../components/common/PasswordInput';
+import type { Address, AddressType, PaymentProvider, User } from '../types';
 
 type ProfileTab = 'info' | 'addresses' | 'payment' | 'security' | 'privacy';
 
@@ -53,6 +53,7 @@ const PAYMENT_PROVIDERS: PaymentProvider[] = [
   'PAYPAL',
   'CASHAPP',
 ];
+
 export function ProfilePage() {
   const { t } = useTranslation();
   const { user, isLoading: authLoading, updateUser, logout } = useAuth();
@@ -390,14 +391,9 @@ export function ProfilePage() {
     }
   }
 
-  async function handleUpdateSecurityFlag(
-    updates: Partial<{
-      locationPermission: boolean;
-      twoFactorEnabled: boolean;
-      emailVerified: boolean;
-      phoneVerified: boolean;
-    }>
-  ) {
+  async function handleUpdateSecurityFlag(updates: {
+    locationPermission: boolean;
+  }) {
     setNotice(null);
     setError(null);
     try {
@@ -1254,16 +1250,15 @@ export function ProfilePage() {
                   {t('profile.security.twoFactorDesc')}
                 </p>
               </div>
-              <input
-                type="checkbox"
-                checked={twoFactorEnabled}
-                onChange={(e) =>
-                  handleUpdateSecurityFlag({
-                    twoFactorEnabled: e.target.checked,
-                  })
-                }
-                className="h-5 w-5 cursor-pointer accent-brand-primary"
-              />
+              <span
+                className={`rounded-md px-3 py-1 text-xs font-bold ${
+                  twoFactorEnabled
+                    ? 'bg-green-100 text-green-800'
+                    : 'bg-gray-100 text-gray-600'
+                }`}
+              >
+                {twoFactorEnabled ? 'ON' : 'OFF'}
+              </span>
             </div>
 
             <div className="flex items-center justify-between gap-4 border-b border-gray-100 pb-4">
@@ -1275,21 +1270,27 @@ export function ProfilePage() {
                   {t('profile.security.emailVerifiedDesc')}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  handleUpdateSecurityFlag({ emailVerified: !emailVerified })
-                }
-                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-bold ${
-                  emailVerified
-                    ? 'bg-green-100 text-green-800'
-                    : 'bg-amber-100 text-amber-800'
-                }`}
-              >
-                {emailVerified
-                  ? t('profile.security.verifiedBadge')
-                  : t('profile.security.unverifiedBadge')}
-              </button>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`rounded-md px-3 py-1 text-xs font-bold ${
+                    emailVerified
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  {emailVerified
+                    ? t('profile.security.verifiedBadge')
+                    : t('profile.security.unverifiedBadge')}
+                </span>
+                {!emailVerified && (
+                  <Link
+                    to="/verify-email"
+                    className="rounded-md bg-brand-primary px-3 py-1 text-xs font-bold text-white transition hover:bg-brand-secondary"
+                  >
+                    {t('auth.unverifiedBannerAction', 'Verifye kounye a')}
+                  </Link>
+                )}
+              </div>
             </div>
 
             <div className="flex items-center justify-between gap-4">
@@ -1301,12 +1302,8 @@ export function ProfilePage() {
                   {t('profile.security.phoneVerifiedDesc')}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  handleUpdateSecurityFlag({ phoneVerified: !phoneVerified })
-                }
-                className={`cursor-pointer rounded-md px-3 py-1 text-xs font-bold ${
+              <span
+                className={`rounded-md px-3 py-1 text-xs font-bold ${
                   phoneVerified
                     ? 'bg-green-100 text-green-800'
                     : 'bg-amber-100 text-amber-800'
@@ -1315,7 +1312,7 @@ export function ProfilePage() {
                 {phoneVerified
                   ? t('profile.security.verifiedBadge')
                   : t('profile.security.unverifiedBadge')}
-              </button>
+              </span>
             </div>
           </div>
 
@@ -1328,23 +1325,31 @@ export function ProfilePage() {
             </h2>
 
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="mt-1">
-                <PasswordInput
-                  required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                />
+              <div>
+                <label className="block text-sm font-medium text-gray-700">
+                  {t('profile.security.currentPassword')}
+                </label>
+                <div className="mt-1">
+                  <PasswordInput
+                    required
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                  />
+                </div>
               </div>
 
               <div>
                 <label className="block text-sm font-medium text-gray-700">
                   {t('profile.security.newPassword')}
                 </label>
-                <PasswordInput
-                  required
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
+                <div className="mt-1">
+                  <PasswordInput
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                </div>
               </div>
             </div>
 

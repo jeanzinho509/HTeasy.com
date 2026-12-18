@@ -242,12 +242,12 @@ export interface SellerOrder {
   sellerTotalCents: number;
   sellerFeeCents: number;
   sellerNetCents: number;
-  shippingAddress: string;
+  shippingAddress: string | null;
   createdAt: string;
   buyer: {
     id: string;
     name: string;
-    email: string;
+    email?: string;
   };
   payment?: Payment | null;
   shipment?: Shipment | null;

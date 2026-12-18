@@ -206,7 +206,7 @@ export interface SellerOrder extends Order {
   buyer: {
     id: string;
     name: string;
-    email: string;
+    email?: string;
   };
   sellerTotalCents: number;
   sellerFeeCents: number;

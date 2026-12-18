@@ -28,15 +28,20 @@ const updateProfileSchema = z.object({
     .nullable()
     .optional(),
   taxAddress: optionalString,
-  preferredPaymentProvider: z
-    .enum(ALL_PAYMENT_PROVIDERS)
-    .nullable()
-    .optional(),
+  preferredPaymentProvider: z.enum(ALL_PAYMENT_PROVIDERS).nullable().optional(),
 });
 
 const addressSchema = z.object({
-  label: z.string().trim().min(2, 'Bay adrès la yon non (egz: Kay, Biwo).').max(60),
-  recipientName: z.string().trim().min(2, 'Antre non moun k ap resevwa a.').max(100),
+  label: z
+    .string()
+    .trim()
+    .min(2, 'Bay adrès la yon non (egz: Kay, Biwo).')
+    .max(60),
+  recipientName: z
+    .string()
+    .trim()
+    .min(2, 'Antre non moun k ap resevwa a.')
+    .max(100),
   phone: z.string().trim().max(40).nullable().optional(),
   street: z.string().trim().min(4, 'Antre adrès ri a.').max(180),
   city: z.string().trim().min(2, 'Antre vil la.').max(80),
@@ -51,22 +56,25 @@ const addressSchema = z.object({
 
 const updateAddressSchema = addressSchema.partial();
 
-const securitySchema = z.object({
-  locationPermission: z.boolean().optional(),
-  twoFactorEnabled: z.boolean().optional(),
-  emailVerified: z.boolean().optional(),
-  phoneVerified: z.boolean().optional(),
-});
+// Campos sensíveis (emailVerified, phoneVerified, twoFactorEnabled) são
+// controlados exclusivamente pelos fluxos de verificação do servidor.
+const securitySchema = z
+  .object({
+    locationPermission: z.boolean().optional(),
+  })
+  .strict();
 
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Antre modpas aktyèl ou a.'),
   newPassword: z.string().min(8, 'Nouvo modpas la dwe gen omwen 8 karaktè.'),
 });
 
-const privacySchema = z.object({
-  cookieAnalytics: z.boolean().optional(),
-  cookieMarketing: z.boolean().optional(),
-});
+const privacySchema = z
+  .object({
+    cookieAnalytics: z.boolean().optional(),
+    cookieMarketing: z.boolean().optional(),
+  })
+  .strict();
 
 const deactivateSchema = z.object({
   password: z.string().min(1, 'Konfime ak modpas ou pou anile kont la.'),

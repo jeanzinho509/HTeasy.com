@@ -15,7 +15,7 @@ import {
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Download, Eye, EyeOff, Trash2 } from 'lucide-react-native';
+import { Download, Eye, EyeOff, ShieldCheck, Trash2 } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { colors } from '../../theme/colors';
@@ -28,9 +28,6 @@ export default function SecurityPrivacyScreen() {
 
   const [locationPermission, setLocationPermission] = useState(
     Boolean(user?.locationPermission)
-  );
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(
-    Boolean(user?.twoFactorEnabled)
   );
   const [cookieAnalytics, setCookieAnalytics] = useState(
     user?.cookieAnalytics ?? true
@@ -48,19 +45,17 @@ export default function SecurityPrivacyScreen() {
   const [deactivatePassword, setDeactivatePassword] = useState('');
   const [deactivating, setDeactivating] = useState(false);
 
-  async function toggleSecurity(
-    field: 'locationPermission' | 'twoFactorEnabled',
-    value: boolean
-  ) {
-    if (field === 'locationPermission') setLocationPermission(value);
-    if (field === 'twoFactorEnabled') setTwoFactorEnabled(value);
+  async function toggleLocationPermission(value: boolean) {
+    const previous = locationPermission;
+    setLocationPermission(value);
 
     try {
       const { data } = await api.patch<{ user: User }>('/profile/security', {
-        [field]: value,
+        locationPermission: value,
       });
       updateUser(data.user);
     } catch {
+      setLocationPermission(previous);
       Alert.alert('HTEasy', t('profile.errors.GENERIC'));
     }
   }
@@ -173,7 +168,7 @@ export default function SecurityPrivacyScreen() {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.container}>
-          {/* Permissões e 2FA */}
+          {/* Permissões e status de 2FA */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>
               {t('profile.security.permissionsTitle')}
@@ -190,7 +185,7 @@ export default function SecurityPrivacyScreen() {
               </View>
               <Switch
                 value={locationPermission}
-                onValueChange={(v) => toggleSecurity('locationPermission', v)}
+                onValueChange={toggleLocationPermission}
                 trackColor={{ false: '#d1d5db', true: colors.brandLight }}
                 thumbColor={
                   locationPermission ? colors.brandPrimary : '#f3f4f6'
@@ -207,12 +202,12 @@ export default function SecurityPrivacyScreen() {
                   {t('profile.security.twoFactorDesc')}
                 </Text>
               </View>
-              <Switch
-                value={twoFactorEnabled}
-                onValueChange={(v) => toggleSecurity('twoFactorEnabled', v)}
-                trackColor={{ false: '#d1d5db', true: colors.brandLight }}
-                thumbColor={twoFactorEnabled ? colors.brandPrimary : '#f3f4f6'}
-              />
+              <View style={styles.statusBadge}>
+                <ShieldCheck size={14} color={colors.brandPrimary} />
+                <Text style={styles.statusBadgeText}>
+                  {user?.twoFactorEnabled ? 'ON' : 'OFF'}
+                </Text>
+              </View>
             </View>
           </View>
 
@@ -399,6 +394,20 @@ const styles = StyleSheet.create({
   },
   rowTitle: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
   mutedText: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
+  statusBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: colors.brandLight,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+  },
+  statusBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: colors.brandPrimary,
+  },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
