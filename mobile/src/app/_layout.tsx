@@ -109,6 +109,7 @@ export default function RootLayout() {
                 name="seller/product-form"
                 options={{ title: 'HTEasy' }}
               />
+              <Stack.Screen name="become-seller" options={{ title: 'HTEasy' }} />
             </Stack>
             <FirstLaunchPreferencesModal />
           </CartProvider>

@@ -130,6 +130,21 @@ export default function ProfileTabScreen() {
             )}
           </View>
 
+            {!isSeller && (
+          <Pressable
+            onPress={() => router.push('/become-seller' as never)}
+            style={styles.sellerNotice}
+          >
+            <Store size={18} color={colors.brandPrimary} />
+            <Text style={[styles.sellerNoticeText, { flex: 1 }]}>
+              {user.sellerStatus === 'UNDER_REVIEW'
+                ? 'Demann vandè an kou verifikasyon'
+                : 'Konplete enskripsyon vandè'}
+            </Text>
+            <ChevronRight size={18} color={colors.brandPrimary} />
+          </Pressable>
+        )}
+
           <View style={styles.menuCard}>
             <Pressable
               onPress={() => router.push('/profile/edit')}

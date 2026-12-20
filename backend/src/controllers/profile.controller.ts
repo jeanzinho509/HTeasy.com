@@ -69,6 +69,24 @@ const changePasswordSchema = z.object({
   newPassword: z.string().min(8, 'Nouvo modpas la dwe gen omwen 8 karaktè.'),
 });
 
+const requestContactChangeSchema = z.object({
+  type: z.enum(['EMAIL', 'PHONE']),
+  newValue: z.string().trim().min(5).max(180),
+  currentPassword: z.string().min(1, 'Konfime ak modpas aktyèl ou a.'),
+});
+
+const confirmContactChangeSchema = z.object({
+  requestId: z.string().uuid('Demann lan pa valid.'),
+  oldCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Kòd verifikasyon an dwe gen 6 chif.'),
+  newCode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Kòd verifikasyon an dwe gen 6 chif.'),
+});
+
 const privacySchema = z
   .object({
     cookieAnalytics: z.boolean().optional(),
@@ -171,6 +189,32 @@ export const profileController = {
         newPassword
       );
       return res.json({ message: 'Modpas ou a chanje avèk siksè.' });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async requestContactChange(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = requestContactChangeSchema.parse(req.body);
+      const result = await profileService.requestContactChange(
+        req.user!.id,
+        data
+      );
+      return res.status(201).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async confirmContactChange(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = confirmContactChangeSchema.parse(req.body);
+      const result = await profileService.confirmContactChange(
+        req.user!.id,
+        data
+      );
+      return res.status(200).json(result);
     } catch (err) {
       return next(err);
     }

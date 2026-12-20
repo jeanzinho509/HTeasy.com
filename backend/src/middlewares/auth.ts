@@ -1,24 +1,38 @@
 import type { NextFunction, Request, Response } from 'express';
-import jwt from 'jsonwebtoken';
 import type { Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
-
-export interface AuthPayload {
-  sub: string;
-  role: Role;
-}
+import { ACCESS_TOKEN_COOKIE } from '../lib/cookies';
+import { extractJwtAal, getSupabaseAdmin } from '../lib/supabase';
 
 declare global {
   namespace Express {
     interface Request {
       user?: {
         id: string;
+        supabaseUserId: string;
         role: Role;
         emailVerified: boolean;
+        twoFactorEnabled: boolean;
+        aal: 'aal1' | 'aal2';
+        accessToken: string;
       };
     }
   }
+}
+
+function extractAccessToken(req: Request): string | null {
+  const authHeader = req.headers.authorization;
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim() || null;
+  }
+
+  const cookieToken = req.cookies?.[ACCESS_TOKEN_COOKIE];
+  if (typeof cookieToken === 'string' && cookieToken.trim().length > 0) {
+    return cookieToken.trim();
+  }
+
+  return null;
 }
 
 export async function requireAuth(
@@ -26,40 +40,41 @@ export async function requireAuth(
   _res: Response,
   next: NextFunction
 ) {
-  const authHeader = req.headers.authorization;
+  const token = extractAccessToken(req);
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  if (!token) {
     return next(
       new AppError('UNAUTHORIZED', 'Ou dwe konekte pou fè aksyon sa a.', 401)
     );
   }
 
-  const token = authHeader.slice(7);
-  const secret = process.env.JWT_SECRET;
-
-  if (!secret) {
-    return next(
-      new AppError(
-        'INTERNAL_ERROR',
-        'Konfigirasyon sekirite sèvè a manke.',
-        500
-      )
-    );
-  }
-
   try {
-    const decoded = jwt.verify(token, secret) as AuthPayload;
+    const supabaseAdmin = getSupabaseAdmin();
+    const { data, error } = await supabaseAdmin.auth.getUser(token);
+
+    if (error || !data?.user) {
+      return next(
+        new AppError(
+          'INVALID_TOKEN',
+          'Sesyon ou an ekspire oswa li pa valid.',
+          401
+        )
+      );
+    }
+
     const user = await prisma.user.findUnique({
-      where: { id: decoded.sub },
+      where: { supabaseUserId: data.user.id },
       select: {
         id: true,
+        supabaseUserId: true,
         role: true,
         isActive: true,
         emailVerified: true,
+        twoFactorEnabled: true,
       },
     });
 
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || !user.supabaseUserId) {
       return next(
         new AppError(
           'INVALID_TOKEN',
@@ -71,9 +86,14 @@ export async function requireAuth(
 
     req.user = {
       id: user.id,
+      supabaseUserId: user.supabaseUserId,
       role: user.role,
       emailVerified: user.emailVerified,
+      twoFactorEnabled: user.twoFactorEnabled,
+      aal: extractJwtAal(token),
+      accessToken: token,
     };
+
     return next();
   } catch {
     return next(
@@ -123,6 +143,43 @@ export function requireVerifiedEmail(
         403
       )
     );
+  }
+
+  return next();
+}
+
+// Regra de segurança: 2FA obrigatório para SELLER e ADMIN
+export function requireMfaForPrivileged(
+  req: Request,
+  _res: Response,
+  next: NextFunction
+) {
+  if (!req.user) {
+    return next(
+      new AppError('UNAUTHORIZED', 'Ou dwe konekte pou fè aksyon sa a.', 401)
+    );
+  }
+
+  if (req.user.role === 'SELLER' || req.user.role === 'ADMIN') {
+    if (!req.user.twoFactorEnabled) {
+      return next(
+        new AppError(
+          'MFA_SETUP_REQUIRED',
+          'Ou dwe aktive otantifikasyon de faktè (2FA) pou aksè espas vandè oswa administratè a.',
+          403
+        )
+      );
+    }
+
+    if (req.user.aal !== 'aal2') {
+      return next(
+        new AppError(
+          'MFA_VERIFICATION_REQUIRED',
+          'Konfime kòd 2FA ou a pou kontinye nan sesyon sa a.',
+          403
+        )
+      );
+    }
   }
 
   return next();

@@ -1,24 +1,32 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { authService } from '../services/auth.service';
+import {
+  clearAuthCookies,
+  ensureCsrfCookie,
+  REFRESH_TOKEN_COOKIE,
+  setAuthCookies,
+} from '../lib/cookies';
+import { AppError } from '../lib/appError';
 
 const registerSchema = z.object({
-  name: z.string().trim().min(2, 'Non an dwe gen omwen 2 karaktè.'),
-  email: z.string().trim().email('Antre yon adrès imèl ki valid.'),
-  phone: z
+  name: z.string().trim().min(2, 'Non an dwe gen omwen 2 karaktè.').max(120),
+  email: z.string().trim().email('Antre yon adrès imèl ki valid.').max(180),
+  phone: z.string().trim().max(40).optional(),
+  password: z
     .string()
-    .trim()
-    .min(7, 'Antre yon nimewo telefòn ki valid.')
-    .max(40, 'Nimewo telefòn nan twò long.')
-    .optional()
-    .or(z.literal('')),
-  password: z.string().min(8, 'Modpas la dwe gen omwen 8 karaktè.'),
-  role: z.enum(['BUYER', 'SELLER']).optional(),
+    .min(8, 'Modpas la dwe gen omwen 8 karaktè.')
+    .max(128),
+  wantsToSell: z.boolean().optional(),
 });
 
 const loginSchema = z.object({
   email: z.string().trim().email('Antre yon adrès imèl ki valid.'),
-  password: z.string().min(1, 'Antre modpas ou a.'),
+  password: z.string().min(1, 'Antre modpas ou a.').max(128),
+});
+
+const refreshSchema = z.object({
+  refreshToken: z.string().min(10).optional(),
 });
 
 const forgotPasswordSchema = z.object({
@@ -26,8 +34,11 @@ const forgotPasswordSchema = z.object({
 });
 
 const resetPasswordSchema = z.object({
-  token: z.string().trim().min(10, 'Lyen reyinisyalizasyon an pa valid.'),
-  password: z.string().min(8, 'Nouvo modpas la dwe gen omwen 8 karaktè.'),
+  token: z.string().trim().min(10, 'Kòd reyinisyalizasyon an pa valid.'),
+  newPassword: z
+    .string()
+    .min(8, 'Nouvo modpas la dwe gen omwen 8 karaktè.')
+    .max(128),
 });
 
 const verifyEmailSchema = z.object({
@@ -42,12 +53,38 @@ const resendVerificationSchema = z.object({
   email: z.string().trim().email('Antre yon adrès imèl ki valid.'),
 });
 
+const enrollMfaSchema = z.object({
+  friendlyName: z.string().trim().min(2).max(60).optional(),
+});
+
+const verifyMfaSchema = z.object({
+  factorId: z.string().uuid('Faktè 2FA a pa valid.'),
+  code: z.string().trim().regex(/^\d{6}$/, 'Kòd 2FA a dwe gen 6 chif.'),
+});
+
+const unenrollMfaSchema = z.object({
+  currentPassword: z.string().min(1, 'Konfime ak modpas aktyèl ou a.'),
+});
+
 export const authController = {
+  csrf(req: Request, res: Response) {
+    const csrfToken = ensureCsrfCookie(req, res);
+    return res.status(200).json({ csrfToken });
+  },
+
   async register(req: Request, res: Response, next: NextFunction) {
     try {
       const data = registerSchema.parse(req.body);
       const result = await authService.register(data);
-      return res.status(201).json(result);
+      const csrfToken = setAuthCookies(res, {
+        accessToken: result.token,
+        refreshToken: result.refreshToken,
+      });
+
+      return res.status(201).json({
+        ...result,
+        csrfToken,
+      });
     } catch (err) {
       return next(err);
     }
@@ -57,8 +94,59 @@ export const authController = {
     try {
       const data = loginSchema.parse(req.body);
       const result = await authService.login(data);
-      return res.status(200).json(result);
+      const csrfToken = setAuthCookies(res, {
+        accessToken: result.token,
+        refreshToken: result.refreshToken,
+      });
+
+      return res.status(200).json({
+        ...result,
+        csrfToken,
+      });
     } catch (err) {
+      return next(err);
+    }
+  },
+
+  async refresh(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = refreshSchema.parse(req.body || {});
+      const tokenFromCookie = req.cookies?.[REFRESH_TOKEN_COOKIE];
+      const refreshToken = parsed.refreshToken || tokenFromCookie;
+
+      if (!refreshToken || typeof refreshToken !== 'string') {
+        clearAuthCookies(res);
+        throw new AppError(
+          'INVALID_TOKEN',
+          'Sesyon ou an ekspire. Tanpri konekte ankò.',
+          401
+        );
+      }
+
+      const result = await authService.refreshSession(refreshToken);
+      const csrfToken = setAuthCookies(res, {
+        accessToken: result.token,
+        refreshToken: result.refreshToken,
+      });
+
+      return res.status(200).json({
+        ...result,
+        csrfToken,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async logout(req: Request, res: Response, next: NextFunction) {
+    try {
+      if (req.user?.accessToken) {
+        await authService.logout(req.user.accessToken);
+      }
+      clearAuthCookies(res);
+      return res.status(200).json({ loggedOut: true });
+    } catch (err) {
+      clearAuthCookies(res);
       return next(err);
     }
   },
@@ -66,7 +154,83 @@ export const authController = {
   async me(req: Request, res: Response, next: NextFunction) {
     try {
       const user = await authService.getProfile(req.user!.id);
-      return res.status(200).json({ user });
+      const csrfToken = ensureCsrfCookie(req, res);
+      const isPrivileged = user.role === 'SELLER' || user.role === 'ADMIN';
+
+      return res.status(200).json({
+        user,
+        csrfToken,
+        aal: req.user!.aal,
+        mfaRequired: user.twoFactorEnabled && req.user!.aal !== 'aal2',
+        mfaSetupRequired: isPrivileged && !user.twoFactorEnabled,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async enrollMfa(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { friendlyName } = enrollMfaSchema.parse(req.body || {});
+      const result = await authService.enrollMfa(
+        req.user!.accessToken,
+        req.user!.supabaseUserId,
+        req.user!.id,
+        friendlyName
+      );
+      return res.status(201).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async verifyMfa(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { factorId, code } = verifyMfaSchema.parse(req.body);
+      const result = await authService.verifyMfa(
+        req.user!.accessToken,
+        req.user!.id,
+        factorId,
+        code
+      );
+      const csrfToken = setAuthCookies(res, {
+        accessToken: result.token,
+        refreshToken: result.refreshToken,
+      });
+
+      return res.status(200).json({
+        ...result,
+        csrfToken,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async listMfaFactors(req: Request, res: Response, next: NextFunction) {
+    try {
+      const factors = await authService.listMfaFactors(
+        req.user!.supabaseUserId
+      );
+      return res.status(200).json({ factors });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async unenrollMfa(req: Request, res: Response, next: NextFunction) {
+    try {
+      const factorId = String(req.params.factorId);
+      const { currentPassword } = unenrollMfaSchema.parse(req.body);
+      const result = await authService.unenrollMfa({
+        accessToken: req.user!.accessToken,
+        userId: req.user!.id,
+        supabaseUserId: req.user!.supabaseUserId,
+        role: req.user!.role,
+        factorId,
+        currentPassword,
+      });
+      return res.status(200).json(result);
     } catch (err) {
       return next(err);
     }
@@ -84,9 +248,11 @@ export const authController = {
 
   async resetPassword(req: Request, res: Response, next: NextFunction) {
     try {
-      const { token, password } = resetPasswordSchema.parse(req.body);
-      const result = await authService.resetPassword(token, password);
-      return res.status(200).json(result);
+      const { token, newPassword } = resetPasswordSchema.parse(req.body);
+      await authService.resetPassword(token, newPassword);
+      return res.status(200).json({
+        message: 'Modpas ou a chanje avèk siksè.',
+      });
     } catch (err) {
       return next(err);
     }

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ShieldCheck, Truck, CreditCard, Globe } from 'lucide-react';
 import { api } from '../lib/api';
+import { useAuth } from '../contexts/AuthContext';
 import type { Product } from '../types';
 import { ProductCard } from '../components/products/ProductCard';
 
@@ -22,7 +23,14 @@ const HIGHLIGHTS = [
 
 export function HomePage() {
   const { t } = useTranslation();
+  const { user } = useAuth();
   const [latestProducts, setLatestProducts] = useState<Product[]>([]);
+
+  const sellTarget = user
+    ? user.role === 'SELLER' || user.role === 'ADMIN'
+      ? '/seller'
+      : '/become-seller'
+    : '/register';
 
   useEffect(() => {
     api
@@ -50,7 +58,7 @@ export function HomePage() {
                 {t('home.exploreOffers')}
               </Link>
               <Link
-                to="/register"
+                to={sellTarget}
                 className="inline-flex items-center justify-center rounded-md border border-white/40 bg-brand-secondary/40 px-6 py-3 text-sm font-semibold text-white transition hover:bg-brand-secondary"
               >
                 {t('home.sellOnHteasy')}

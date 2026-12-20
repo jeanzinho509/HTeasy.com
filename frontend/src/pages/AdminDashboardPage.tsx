@@ -25,6 +25,7 @@ import type {
   OrderStatus,
   Role,
 } from '../types';
+import { AdminSellerApplicationsTab } from '../components/admin/AdminSellerApplicationsTab';
 
 const ROLES: Role[] = ['BUYER', 'SELLER', 'ADMIN'];
 
@@ -48,9 +49,9 @@ export function AdminDashboardPage() {
   const { t } = useTranslation();
   const { user, isLoading: authLoading } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<
-    'users' | 'categories' | 'orders' | 'promotions'
-  >('users');
+ const [activeTab, setActiveTab] = useState<
+  'users' | 'categories' | 'orders' | 'promotions' | 'applications'
+>('users');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -59,6 +60,7 @@ export function AdminDashboardPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  
   const [newCategoryName, setNewCategoryName] = useState('');
   const [creatingCategory, setCreatingCategory] = useState(false);
 
@@ -311,6 +313,18 @@ export function AdminDashboardPage() {
         >
           {t('coupons.adminTab')}
         </button>
+
+                  <button
+            type="button"
+            onClick={() => setActiveTab('applications')}
+            className={`shrink-0 cursor-pointer border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+              activeTab === 'applications'
+                ? 'border-brand-primary text-brand-primary'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Demann Vandè
+          </button>
       </div>
 
       {/* Aba Usuarios */}
@@ -533,6 +547,9 @@ export function AdminDashboardPage() {
 
       {/* Aba Cupons e Promocoes */}
       {activeTab === 'promotions' && <AdminPromotionsTab />}
+      {activeTab === 'applications' && (
+      <AdminSellerApplicationsTab onReviewed={loadData} />
+      )}
     </div>
   );
 }

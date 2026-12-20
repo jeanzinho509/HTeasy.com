@@ -3,6 +3,10 @@ import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../app';
 import { prisma } from '../lib/prisma';
+import {
+  cleanupTestUsers,
+  promoteUserWithMfa,
+} from './helpers/authTestHelper';
 
 describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
   const runId = Date.now();
@@ -38,27 +42,11 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
   });
 
   afterAll(async () => {
-    const userIds = [buyerId, otherBuyerId, sellerId].filter(Boolean);
-
-    if (userIds.length > 0) {
-      await prisma.order.deleteMany({ where: { buyerId: { in: userIds } } });
-      await prisma.cart.deleteMany({ where: { userId: { in: userIds } } });
-      await prisma.address.deleteMany({ where: { userId: { in: userIds } } });
-    }
-
-    if (sellerId) {
-      await prisma.product.deleteMany({ where: { sellerId } });
-    }
+    await cleanupTestUsers([buyerId, otherBuyerId, sellerId]);
 
     if (categoryId) {
       await prisma.category.deleteMany({ where: { id: categoryId } });
     }
-
-    if (userIds.length > 0) {
-      await prisma.user.deleteMany({ where: { id: { in: userIds } } });
-    }
-
-    await prisma.$disconnect();
   });
 
   it('exposes security headers via helmet and returns 404 JSON on unknown routes', async () => {
@@ -86,16 +74,14 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
     }
   });
 
-  it('registers buyer and seller accounts and rejects invalid credentials', async () => {
+  it('registers buyer accounts, approves seller with 2FA, and rejects invalid credentials', async () => {
     const buyerRes = await request(app).post('/api/auth/register').send({
       name: 'Test Buyer',
       email: buyerEmail,
       password: testPassword,
-      role: 'BUYER',
-
-      
     });
     expect(buyerRes.status).toBe(201);
+    expect(buyerRes.body.user.role).toBe('BUYER');
     buyerToken = buyerRes.body.token;
     buyerId = buyerRes.body.user.id;
 
@@ -103,7 +89,6 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
       name: 'Other Buyer',
       email: otherBuyerEmail,
       password: testPassword,
-      role: 'BUYER',
     });
     expect(otherRes.status).toBe(201);
     otherBuyerToken = otherRes.body.token;
@@ -113,16 +98,19 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
       name: 'Test Seller',
       email: sellerEmail,
       password: testPassword,
-      role: 'SELLER',
+      wantsToSell: true,
     });
     expect(sellerRes.status).toBe(201);
-    sellerToken = sellerRes.body.token;
+    expect(sellerRes.body.user.role).toBe('BUYER');
     sellerId = sellerRes.body.user.id;
-    
-    await prisma.user.update({
-      where: { id: sellerId },
-      data: { emailVerified: true },
-    });
+
+    // Aprova vendedor e ativa 2FA real (aal2)
+    const promoted = await promoteUserWithMfa(
+      sellerId,
+      sellerRes.body.token,
+      'SELLER'
+    );
+    sellerToken = promoted.token;
 
     const badLogin = await request(app).post('/api/auth/login').send({
       email: buyerEmail,
@@ -157,7 +145,6 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
   });
 
   it('runs full purchase flow: product creation, stock enforcement, order total, webhook payment, and refund', async () => {
-    // 1. Vendedor cria produto de $25.00 com estoque 5
     const productRes = await request(app)
       .post('/api/products')
       .set('Authorization', `Bearer ${sellerToken}`)
@@ -171,7 +158,6 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
     expect(productRes.status).toBe(201);
     productId = productRes.body.product.id;
 
-    // 2. Comprador tenta adicionar acima do estoque -> erro 400
     const overStockRes = await request(app)
       .post('/api/cart/items')
       .set('Authorization', `Bearer ${buyerToken}`)
@@ -179,7 +165,6 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
     expect(overStockRes.status).toBe(400);
     expect(overStockRes.body.code).toBe('INSUFFICIENT_STOCK');
 
-    // 3. Comprador adiciona 2 unidades ($50.00) ao carrinho
     const cartRes = await request(app)
       .post('/api/cart/items')
       .set('Authorization', `Bearer ${buyerToken}`)
@@ -188,7 +173,6 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
     expect(cartRes.body.subtotalCents).toBe(5000);
     expect(cartRes.body.shippingCents).toBe(0);
 
-    // 4. Comprador finaliza pedido usando endereço salvo
     const addrRes = await request(app)
       .post('/api/profile/addresses')
       .set('Authorization', `Bearer ${buyerToken}`)
@@ -216,26 +200,22 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
     expect(orderRes.body.order.totalCents).toBe(5000);
     expect(orderRes.body.order.shippingAddress).toContain('10 Rue Capois');
 
-    // Confirma baixa de estoque (5 -> 3)
     const afterOrderProduct = await prisma.product.findUnique({
       where: { id: productId },
     });
     expect(afterOrderProduct?.stock).toBe(3);
 
-    // 5. Outro comprador não pode visualizar o pedido alheio -> 403
     const snoopingRes = await request(app)
       .get(`/api/orders/${orderId}`)
       .set('Authorization', `Bearer ${otherBuyerToken}`);
     expect(snoopingRes.status).toBe(403);
 
-    // 6. Webhook com segredo inválido -> 401
     const badWebhook = await request(app)
       .post('/api/payments/webhook/simulated')
       .set('x-webhook-secret', 'wrong-secret')
       .send({ externalId: paymentExternalId, event: 'payment.succeeded' });
     expect(badWebhook.status).toBe(401);
 
-    // 7. Webhook válido confirma o pagamento -> pedido passa para PAID
     const validWebhook = await request(app)
       .post('/api/payments/webhook/simulated')
       .set('x-webhook-secret', process.env.PAYMENT_WEBHOOK_SECRET!)
@@ -243,7 +223,6 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
     expect(validWebhook.status).toBe(200);
     expect(validWebhook.body.order.status).toBe('PAID');
 
-    // 8. Reembolso cancela o pedido e devolve o estoque (3 -> 5)
     const refundRes = await request(app)
       .post(`/api/payments/${orderId}/simulate`)
       .set('Authorization', `Bearer ${buyerToken}`)

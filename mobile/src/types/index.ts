@@ -1,5 +1,12 @@
 export type Role = 'BUYER' | 'SELLER' | 'ADMIN';
 
+export type SellerApplicationStatus =
+  | 'NONE'
+  | 'ONBOARDING_PENDING'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED';
+
 export type Currency = 'USD' | 'HTG';
 
 export type FulfillmentType = 'DELIVERY' | 'PICKUP';
@@ -43,6 +50,8 @@ export interface User {
   twoFactorEnabled?: boolean;
   emailVerified?: boolean;
   phoneVerified?: boolean;
+  wantsToSell?: boolean;
+  sellerStatus?: SellerApplicationStatus;
   cookieAnalytics?: boolean;
   cookieMarketing?: boolean;
   createdAt: string;

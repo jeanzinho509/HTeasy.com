@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useSearchParams,
+} from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { MailCheck, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
@@ -11,6 +16,26 @@ interface VerifyLocationState {
   email?: string;
   devVerificationCode?: string;
   autoSend?: boolean;
+  sellerOnboardingRequired?: boolean;
+}
+
+function resolvePostVerifyPath(
+  targetUser: User,
+  sellerOnboardingRequired?: boolean
+): string {
+  if (
+    targetUser.role === 'BUYER' &&
+    (targetUser.wantsToSell || sellerOnboardingRequired)
+  ) {
+    return '/become-seller';
+  }
+  if (targetUser.role === 'ADMIN') {
+    return '/admin';
+  }
+  if (targetUser.role === 'SELLER') {
+    return '/seller';
+  }
+  return '/';
 }
 
 export function VerifyEmailPage() {
@@ -21,11 +46,7 @@ export function VerifyEmailPage() {
   const { user, setAuthSession } = useAuth();
 
   const state = (location.state as VerifyLocationState | null) || null;
-  const email =
-    state?.email ||
-    searchParams.get('email') ||
-    user?.email ||
-    '';
+  const email = state?.email || searchParams.get('email') || user?.email || '';
 
   const [code, setCode] = useState('');
   const [devCode, setDevCode] = useState<string | undefined>(
@@ -42,9 +63,12 @@ export function VerifyEmailPage() {
 
   useEffect(() => {
     if (user?.emailVerified) {
-      navigate(user.role === 'SELLER' ? '/seller' : '/', { replace: true });
+      navigate(
+        resolvePostVerifyPath(user, state?.sellerOnboardingRequired),
+        { replace: true }
+      );
     }
-  }, [user, navigate]);
+  }, [user, navigate, state?.sellerOnboardingRequired]);
 
   useEffect(() => {
     if (cooldown <= 0) return;
@@ -100,7 +124,7 @@ export function VerifyEmailPage() {
       const { data } = await api.post<{
         verified: boolean;
         user: User;
-        token: string;
+        token?: string;
       }>('/auth/verify-email', {
         email,
         code,
@@ -109,8 +133,13 @@ export function VerifyEmailPage() {
       setAuthSession(data.user, data.token);
       setVerifiedSuccess(true);
 
+      const nextPath = resolvePostVerifyPath(
+        data.user,
+        state?.sellerOnboardingRequired
+      );
+
       window.setTimeout(() => {
-        navigate(data.user.role === 'SELLER' ? '/seller' : '/', {
+        navigate(nextPath, {
           replace: true,
         });
       }, 1200);

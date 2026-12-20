@@ -1,7 +1,12 @@
+import 'dotenv/config';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../app';
 import { prisma } from '../lib/prisma';
+import {
+  cleanupTestUsers,
+  promoteUserWithMfa,
+} from './helpers/authTestHelper';
 
 describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data Leakage', () => {
   const stamp = Date.now();
@@ -44,31 +49,29 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
           name: 'Sec Buyer A',
           email: buyerEmail,
           password,
-          role: 'BUYER',
         }),
         request(app).post('/api/auth/register').send({
           name: 'Sec Buyer B',
           email: otherBuyerEmail,
           password,
-          role: 'BUYER',
         }),
         request(app).post('/api/auth/register').send({
           name: 'Sec Seller A',
           email: sellerAEmail,
           password,
-          role: 'SELLER',
+          wantsToSell: true,
         }),
         request(app).post('/api/auth/register').send({
           name: 'Sec Seller B',
           email: sellerBEmail,
           password,
-          role: 'SELLER',
+          wantsToSell: true,
         }),
         request(app).post('/api/auth/register').send({
           name: 'Unverified Seller',
           email: unverifiedSellerEmail,
           password,
-          role: 'SELLER',
+          wantsToSell: true,
         }),
       ]);
 
@@ -76,17 +79,23 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
     buyerId = buyerRes.body.user.id;
     otherBuyerToken = otherRes.body.token;
     otherBuyerId = otherRes.body.user.id;
-    sellerAToken = sellerARes.body.token;
     sellerAId = sellerARes.body.user.id;
-    sellerBToken = sellerBRes.body.token;
     sellerBId = sellerBRes.body.user.id;
     unverifiedSellerToken = unverifiedRes.body.token;
     unverifiedSellerId = unverifiedRes.body.user.id;
 
-    // Verifica e-mail apenas dos vendedores A e B
-    await prisma.user.updateMany({
-      where: { id: { in: [sellerAId, sellerBId] } },
-      data: { emailVerified: true },
+    // Promove Seller A e Seller B com e-mail verificado + 2FA real (aal2)
+    const [promotedA, promotedB] = await Promise.all([
+      promoteUserWithMfa(sellerAId, sellerARes.body.token, 'SELLER'),
+      promoteUserWithMfa(sellerBId, sellerBRes.body.token, 'SELLER'),
+    ]);
+    sellerAToken = promotedA.token;
+    sellerBToken = promotedB.token;
+
+    // Promove Unverified Seller a SELLER, mas mantém emailVerified = false
+    await prisma.user.update({
+      where: { id: unverifiedSellerId },
+      data: { role: 'SELLER', emailVerified: false },
     });
 
     const prodRes = await request(app)
@@ -103,7 +112,6 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
     expect(prodRes.status).toBe(201);
     productId = prodRes.body.product.id;
 
-    // Cria pedido DELIVERY (ainda PENDING)
     await request(app)
       .post('/api/cart/items')
       .set('Authorization', `Bearer ${buyerToken}`)
@@ -124,7 +132,6 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
     deliveryOrderId = delOrderRes.body.order.id;
     deliveryPaymentExternalId = delOrderRes.body.order.payment.externalId;
 
-    // Cria pedido PICKUP (ainda PENDING)
     await request(app)
       .post('/api/cart/items')
       .set('Authorization', `Bearer ${buyerToken}`)
@@ -149,37 +156,13 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
   });
 
   afterAll(async () => {
-    const userIds = [
+    await cleanupTestUsers([
       buyerId,
       otherBuyerId,
       sellerAId,
       sellerBId,
       unverifiedSellerId,
-    ].filter(Boolean);
-    const orderIds = [deliveryOrderId, pickupOrderId].filter(Boolean);
-
-    if (orderIds.length > 0) {
-      await prisma.payment.deleteMany({ where: { orderId: { in: orderIds } } });
-      await prisma.shipment.deleteMany({ where: { orderId: { in: orderIds } } });
-      await prisma.orderItem.deleteMany({ where: { orderId: { in: orderIds } } });
-      await prisma.order.deleteMany({ where: { id: { in: orderIds } } });
-    }
-    if (productId) {
-      await prisma.cartItem.deleteMany({ where: { productId } });
-      await prisma.product.deleteMany({ where: { id: productId } });
-    }
-    if (userIds.length > 0) {
-      await prisma.notification.deleteMany({ where: { userId: { in: userIds } } });
-      await prisma.emailVerificationCode.deleteMany({
-        where: { userId: { in: userIds } },
-      });
-      await prisma.passwordResetToken.deleteMany({
-        where: { userId: { in: userIds } },
-      });
-      await prisma.cart.deleteMany({ where: { userId: { in: userIds } } });
-      await prisma.address.deleteMany({ where: { userId: { in: userIds } } });
-      await prisma.user.deleteMany({ where: { id: { in: userIds } } });
-    }
+    ]);
   });
 
   it('blocks self-verification of emailVerified, phoneVerified, and twoFactorEnabled', async () => {
@@ -262,7 +245,6 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
     expect(shipUnpaid.status).toBe(400);
     expect(shipUnpaid.body.code).toBe('PAYMENT_NOT_CONFIRMED');
 
-    // Confirma pagamento do pedido DELIVERY via webhook
     const webhookRes = await request(app)
       .post('/api/payments/webhook/simulated')
       .set('x-webhook-secret', process.env.PAYMENT_WEBHOOK_SECRET || '')
@@ -272,7 +254,6 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
       });
     expect(webhookRes.status).toBe(200);
 
-    // Após pago, endereço aparece para o vendedor, mas continua sem buyer.email nem pickupCode
     const afterPaidRes = await request(app)
       .get('/api/seller/orders')
       .set('Authorization', `Bearer ${sellerAToken}`);
@@ -282,7 +263,6 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
     expect(paidDelOrder.shippingAddress).toContain('123 Rue Secrete');
     expect(paidDelOrder.buyer.email).toBeUndefined();
 
-    // Vendedor ainda não pode auto-declarar DELIVERED
     const forgeDeliveredStatus = await request(app)
       .patch(`/api/seller/orders/${deliveryOrderId}/status`)
       .set('Authorization', `Bearer ${sellerAToken}`)
@@ -295,7 +275,6 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
       .send({ status: 'DELIVERED' });
     expect(forgeDeliveredShip.status).toBe(403);
 
-    // Vendedor PODE marcar IN_TRANSIT em pedido pago
     const validShip = await request(app)
       .patch(`/api/seller/orders/${deliveryOrderId}/shipment`)
       .set('Authorization', `Bearer ${sellerAToken}`)
@@ -350,7 +329,7 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
     expect(okPickup.body.order.pickupCode).toBeUndefined();
   });
 
-  it('revokes access immediately when an account is deactivated even with an existing JWT', async () => {
+  it('revokes access immediately when an account is deactivated even with an existing token', async () => {
     await prisma.user.update({
       where: { id: otherBuyerId },
       data: { isActive: false },

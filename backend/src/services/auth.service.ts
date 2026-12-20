@@ -1,26 +1,35 @@
 import crypto from 'node:crypto';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
-import type { Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import {
   sendPasswordResetEmail,
   sendEmailVerificationCode,
 } from '../lib/mailer';
+import {
+  createSupabaseAnonClient,
+  extractJwtAal,
+  getSupabaseAdmin,
+  revokeSupabaseSession,
+  supabaseMfaApi,
+} from '../lib/supabase';
 
 interface RegisterInput {
   name: string;
   email: string;
   phone?: string;
   password: string;
-  role?: 'BUYER' | 'SELLER';
+  wantsToSell?: boolean;
 }
 
 interface LoginInput {
   email: string;
   password: string;
 }
+
+// Hash dummy para equalizar tempo de resposta quando a conta não existe
+const DUMMY_BCRYPT_HASH =
+  '$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy';
 
 const publicUserSelect = {
   id: true,
@@ -32,6 +41,8 @@ const publicUserSelect = {
   avatarUrl: true,
   taxAddress: true,
   role: true,
+  wantsToSell: true,
+  sellerStatus: true,
   preferredPaymentProvider: true,
   locationPermission: true,
   twoFactorEnabled: true,
@@ -42,19 +53,10 @@ const publicUserSelect = {
   createdAt: true,
 } as const;
 
-function signToken(userId: string, role: Role): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret) {
-    throw new AppError(
-      'INTERNAL_ERROR',
-      'Konfigirasyon sekirite sèvè a manke.',
-      500
-    );
-  }
-
-  const expiresIn = (process.env.JWT_EXPIRES_IN ||
-    '7d') as jwt.SignOptions['expiresIn'];
-  return jwt.sign({ sub: userId, role }, secret, { expiresIn });
+function normalizePhone(phone?: string | null): string | null {
+  if (!phone) return null;
+  const cleaned = phone.trim().replace(/\s+/g, ' ');
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 async function issueEmailVerificationCode(
@@ -119,37 +121,89 @@ export const authService = {
     email,
     phone,
     password,
-    role = 'BUYER',
+    wantsToSell = false,
   }: RegisterInput) {
     const normalizedEmail = email.trim().toLowerCase();
-    const normalizedPhone = phone?.trim() ? phone.trim() : null;
+    const normalizedPhone = normalizePhone(phone);
 
-    const existing = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
+    // Verifica unicidade sem revelar qual campo já está em uso
+    const existing = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { email: normalizedEmail },
+          ...(normalizedPhone ? [{ phone: normalizedPhone }] : []),
+        ],
+      },
+      select: { id: true },
     });
 
     if (existing) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
       throw new AppError(
-        'EMAIL_ALREADY_EXISTS',
-        'Gen yon kont ki deja egziste ak imèl sa a.',
-        409
+        'REGISTRATION_FAILED',
+        'Nou pa t ka kreye kont lan ak enfòmasyon sa yo. Verifye done ou yo oswa konekte.',
+        400
       );
     }
 
-    const passwordHash = await bcrypt.hash(password, 10);
-
-    const user = await prisma.user.create({
-      data: {
-        name: name.trim(),
+    const supabaseAdmin = getSupabaseAdmin();
+    const { data: createdAuth, error: createError } =
+      await supabaseAdmin.auth.admin.createUser({
         email: normalizedEmail,
-        phone: normalizedPhone,
-        passwordHash,
-        role,
-      },
-      select: publicUserSelect,
-    });
+        password,
+        email_confirm: true,
+        user_metadata: { name: name.trim() },
+      });
 
-    const token = signToken(user.id, user.role);
+    if (createError || !createdAuth?.user) {
+      throw new AppError(
+        'REGISTRATION_FAILED',
+        'Nou pa t ka kreye kont lan ak enfòmasyon sa yo. Verifye done ou yo oswa konekte.',
+        400
+      );
+    }
+
+    const supabaseUserId = createdAuth.user.id;
+    let user;
+
+    try {
+      // Regra de segurança (Opção A): todo cadastro público começa como BUYER
+      user = await prisma.user.create({
+        data: {
+          supabaseUserId,
+          name: name.trim(),
+          email: normalizedEmail,
+          phone: normalizedPhone,
+          passwordHash: null,
+          role: 'BUYER',
+          wantsToSell: Boolean(wantsToSell),
+          sellerStatus: wantsToSell ? 'ONBOARDING_PENDING' : 'NONE',
+        },
+        select: publicUserSelect,
+      });
+    } catch {
+      await supabaseAdmin.auth.admin.deleteUser(supabaseUserId).catch(() => {});
+      throw new AppError(
+        'REGISTRATION_FAILED',
+        'Nou pa t ka kreye kont lan ak enfòmasyon sa yo. Verifye done ou yo oswa konekte.',
+        400
+      );
+    }
+
+    const anonClient = createSupabaseAnonClient();
+    const { data: signInData, error: signInError } =
+      await anonClient.auth.signInWithPassword({
+        email: normalizedEmail,
+        password,
+      });
+
+    if (signInError || !signInData.session) {
+      throw new AppError(
+        'INTERNAL_ERROR',
+        'Kont lan kreye, men sesyon an pa t ka louvri. Tanpri konekte.',
+        500
+      );
+    }
 
     let devVerificationCode: string | undefined;
     try {
@@ -168,10 +222,295 @@ export const authService = {
 
     return {
       user,
-      token,
+      token: signInData.session.access_token,
+      refreshToken: signInData.session.refresh_token,
       requiresEmailVerification: true,
+      sellerOnboardingRequired: Boolean(wantsToSell),
       ...(devVerificationCode ? { devVerificationCode } : {}),
     };
+  },
+
+  async login({ email, password }: LoginInput) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    const dbUser = await prisma.user.findUnique({
+      where: { email: normalizedEmail },
+    });
+
+    if (!dbUser || !dbUser.isActive || !dbUser.supabaseUserId) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+      throw new AppError(
+        'INVALID_CREDENTIALS',
+        'Imèl oswa modpas la pa kòrèk.',
+        401
+      );
+    }
+
+    const anonClient = createSupabaseAnonClient();
+    let signInResult = await anonClient.auth.signInWithPassword({
+      email: normalizedEmail,
+      password,
+    });
+
+    // Migração única transparente para contas criadas antes do Supabase Auth:
+    // valida o bcrypt antigo uma única vez, atualiza no Supabase e apaga o hash local.
+    if (signInResult.error && dbUser.passwordHash) {
+      const matchesLegacy = await bcrypt.compare(password, dbUser.passwordHash);
+      if (matchesLegacy) {
+        const supabaseAdmin = getSupabaseAdmin();
+        const { error: syncErr } = await supabaseAdmin.auth.admin.updateUserById(
+          dbUser.supabaseUserId,
+          { password, email_confirm: true }
+        );
+
+        if (!syncErr) {
+          await prisma.user.update({
+            where: { id: dbUser.id },
+            data: { passwordHash: null },
+          });
+
+          signInResult = await anonClient.auth.signInWithPassword({
+            email: normalizedEmail,
+            password,
+          });
+        }
+      }
+    }
+
+    if (signInResult.error || !signInResult.data.session) {
+      throw new AppError(
+        'INVALID_CREDENTIALS',
+        'Imèl oswa modpas la pa kòrèk.',
+        401
+      );
+    }
+
+    const session = signInResult.data.session;
+    const factors = await supabaseMfaApi.listFactorsForUser(
+      dbUser.supabaseUserId
+    );
+    const verifiedTotp = factors.find(
+      (f) => f.factor_type === 'totp' && f.status === 'verified'
+    );
+    const hasVerifiedMfa = Boolean(verifiedTotp);
+
+    const user =
+      dbUser.twoFactorEnabled !== hasVerifiedMfa
+        ? await prisma.user.update({
+            where: { id: dbUser.id },
+            data: { twoFactorEnabled: hasVerifiedMfa },
+            select: publicUserSelect,
+          })
+        : await prisma.user.findUniqueOrThrow({
+            where: { id: dbUser.id },
+            select: publicUserSelect,
+          });
+
+    const aal = extractJwtAal(session.access_token);
+    const isPrivileged = user.role === 'SELLER' || user.role === 'ADMIN';
+
+    return {
+      user,
+      token: session.access_token,
+      refreshToken: session.refresh_token,
+      aal,
+      mfaRequired: hasVerifiedMfa && aal !== 'aal2',
+      mfaFactorId: verifiedTotp?.id ?? null,
+      mfaSetupRequired: isPrivileged && !hasVerifiedMfa,
+    };
+  },
+
+  async refreshSession(refreshToken: string) {
+    const anonClient = createSupabaseAnonClient();
+    const { data, error } = await anonClient.auth.refreshSession({
+      refresh_token: refreshToken,
+    });
+
+    if (error || !data.session || !data.user) {
+      throw new AppError(
+        'INVALID_TOKEN',
+        'Sesyon ou an ekspire. Tanpri konekte ankò.',
+        401
+      );
+    }
+
+    const user = await prisma.user.findUnique({
+      where: { supabaseUserId: data.user.id },
+      select: { ...publicUserSelect, isActive: true },
+    });
+
+    if (!user || !user.isActive) {
+      await revokeSupabaseSession(data.session.access_token);
+      throw new AppError(
+        'INVALID_TOKEN',
+        'Sesyon ou an ekspire oswa kont sa a pa aktif ankò.',
+        401
+      );
+    }
+
+    const { isActive: _ignored, ...safeUser } = user;
+    const aal = extractJwtAal(data.session.access_token);
+
+    return {
+      user: safeUser,
+      token: data.session.access_token,
+      refreshToken: data.session.refresh_token,
+      aal,
+    };
+  },
+
+  async logout(accessToken: string) {
+    await revokeSupabaseSession(accessToken);
+    return { loggedOut: true };
+  },
+
+  async getProfile(userId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: publicUserSelect,
+    });
+
+    if (!user) {
+      throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
+    }
+
+    return user;
+  },
+
+ async enrollMfa(
+    accessToken: string,
+    supabaseUserId: string,
+    userId: string,
+    friendlyName?: string
+  ) {
+    const existingFactors =
+      await supabaseMfaApi.listFactorsForUser(supabaseUserId);
+
+    const alreadyVerified = existingFactors.find(
+      (f) => f.factor_type === 'totp' && f.status === 'verified'
+    );
+    if (alreadyVerified) {
+      await prisma.user.update({
+        where: { id: userId },
+        data: { twoFactorEnabled: true },
+      });
+      throw new AppError(
+        'MFA_ALREADY_ENABLED',
+        'Otantifikasyon de faktè (2FA) deja aktive sou kont ou a.',
+        409
+      );
+    }
+
+    // Remove tentativas anteriores inacabadas (unverified) para evitar erro de nome duplicado
+    const staleUnverified = existingFactors.filter(
+      (f) => f.factor_type === 'totp' && f.status !== 'verified'
+    );
+    for (const stale of staleUnverified) {
+      await supabaseMfaApi.deleteFactorAsAdmin(supabaseUserId, stale.id);
+    }
+
+    const enrolled = await supabaseMfaApi.enrollTotp(accessToken, friendlyName);
+    return {
+      factorId: enrolled.id,
+      qrCode: enrolled.totp.qr_code,
+      secret: enrolled.totp.secret,
+      uri: enrolled.totp.uri,
+    };
+  },
+
+  async verifyMfa(
+    accessToken: string,
+    userId: string,
+    factorId: string,
+    code: string
+  ) {
+    const verified = await supabaseMfaApi.challengeAndVerify(
+      accessToken,
+      factorId,
+      code
+    );
+
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: { twoFactorEnabled: true },
+      select: publicUserSelect,
+    });
+
+    return {
+      user,
+      token: verified.access_token,
+      refreshToken: verified.refresh_token,
+      aal: extractJwtAal(verified.access_token),
+    };
+  },
+
+  async listMfaFactors(supabaseUserId: string) {
+    const factors = await supabaseMfaApi.listFactorsForUser(supabaseUserId);
+    return factors.map((f) => ({
+      id: f.id,
+      type: f.factor_type,
+      friendlyName: f.friendly_name || 'Authenticator',
+      status: f.status,
+      createdAt: f.created_at,
+    }));
+  },
+
+  async unenrollMfa(params: {
+    accessToken: string;
+    userId: string;
+    supabaseUserId: string;
+    role: string;
+    factorId: string;
+    currentPassword: string;
+  }) {
+    if (params.role === 'SELLER' || params.role === 'ADMIN') {
+      throw new AppError(
+        'MFA_REQUIRED_FOR_ROLE',
+        'Otantifikasyon de faktè (2FA) obligatwa pou vandè ak administratè.',
+        403
+      );
+    }
+
+    const dbUser = await prisma.user.findUnique({
+      where: { id: params.userId },
+      select: { email: true },
+    });
+
+    if (!dbUser) {
+      throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
+    }
+
+    // Reautenticação obrigatória
+    const anonClient = createSupabaseAnonClient();
+    const { error: reauthError } = await anonClient.auth.signInWithPassword({
+      email: dbUser.email,
+      password: params.currentPassword,
+    });
+
+    if (reauthError) {
+      throw new AppError(
+        'INVALID_CURRENT_PASSWORD',
+        'Modpas aktyèl la pa kòrèk.',
+        401
+      );
+    }
+
+    await supabaseMfaApi.unenrollFactor(params.accessToken, params.factorId);
+
+    const remaining = await supabaseMfaApi.listFactorsForUser(
+      params.supabaseUserId
+    );
+    const stillHasVerified = remaining.some(
+      (f) => f.factor_type === 'totp' && f.status === 'verified'
+    );
+
+    const user = await prisma.user.update({
+      where: { id: params.userId },
+      data: { twoFactorEnabled: stillHasVerified },
+      select: publicUserSelect,
+    });
+
+    return { user };
   },
 
   async verifyEmail(email: string, code: string) {
@@ -193,8 +532,7 @@ export const authService = {
 
     if (user.emailVerified) {
       const { isActive: _ignored, ...safeUser } = user;
-      const token = signToken(safeUser.id, safeUser.role);
-      return { verified: true, user: safeUser, token };
+      return { verified: true, user: safeUser };
     }
 
     const latestCode = await prisma.emailVerificationCode.findFirst({
@@ -238,7 +576,7 @@ export const authService = {
 
       throw new AppError(
         'INVALID_OR_EXPIRED_CODE',
-        'Kòd verifikasyon an pa kòrèk.',
+        'Kòd verifikasyon an pa valid oswa li ekspire.',
         400
       );
     }
@@ -256,12 +594,9 @@ export const authService = {
       });
     });
 
-    const token = signToken(updatedUser.id, updatedUser.role);
-
     return {
       verified: true,
       user: updatedUser,
-      token,
     };
   },
 
@@ -279,12 +614,9 @@ export const authService = {
       },
     });
 
-    if (!user || !user.isActive) {
+    // Resposta genérica sem revelar se o e-mail existe ou já está verificado
+    if (!user || !user.isActive || user.emailVerified) {
       return { sent: true };
-    }
-
-    if (user.emailVerified) {
-      return { sent: true, alreadyVerified: true };
     }
 
     const verification = await issueEmailVerificationCode(
@@ -298,77 +630,6 @@ export const authService = {
         ? { devVerificationCode: verification.devVerificationCode }
         : {}),
     };
-  },
-
-  async login({ email, password }: LoginInput) {
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const user = await prisma.user.findUnique({
-      where: { email: normalizedEmail },
-    });
-
-    if (!user) {
-      throw new AppError(
-        'INVALID_CREDENTIALS',
-        'Imèl oswa modpas la pa kòrèk.',
-        401
-      );
-    }
-
-    if (!user.isActive) {
-      throw new AppError(
-        'ACCOUNT_DISABLED',
-        'Kont sa a anile oswa dezaktive.',
-        403
-      );
-    }
-
-    const isValidPassword = await bcrypt.compare(password, user.passwordHash);
-    if (!isValidPassword) {
-      throw new AppError(
-        'INVALID_CREDENTIALS',
-        'Imèl oswa modpas la pa kòrèk.',
-        401
-      );
-    }
-
-    const token = signToken(user.id, user.role);
-
-    return {
-      user: {
-        id: user.id,
-        name: user.name,
-        preferredName: user.preferredName,
-        username: user.username,
-        email: user.email,
-        phone: user.phone,
-        avatarUrl: user.avatarUrl,
-        taxAddress: user.taxAddress,
-        role: user.role,
-        preferredPaymentProvider: user.preferredPaymentProvider,
-        locationPermission: user.locationPermission,
-        twoFactorEnabled: user.twoFactorEnabled,
-        emailVerified: user.emailVerified,
-        phoneVerified: user.phoneVerified,
-        cookieAnalytics: user.cookieAnalytics,
-        cookieMarketing: user.cookieMarketing,
-        createdAt: user.createdAt,
-      },
-      token,
-    };
-  },
-
-  async getProfile(userId: string) {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: publicUserSelect,
-    });
-
-    if (!user) {
-      throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
-    }
-
-    return user;
   },
 
   async requestPasswordReset(email: string) {
@@ -388,7 +649,8 @@ export const authService = {
       .createHash('sha256')
       .update(rawToken)
       .digest('hex');
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+    // Regra de segurança: link de redefinição expira em 30 min e é de uso único
+    const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
 
     await prisma.$transaction(async (tx) => {
       await tx.passwordResetToken.updateMany({
@@ -433,14 +695,17 @@ export const authService = {
 
     const resetRecord = await prisma.passwordResetToken.findUnique({
       where: { tokenHash },
-      include: { user: { select: { id: true, isActive: true } } },
+      include: {
+        user: { select: { id: true, isActive: true, supabaseUserId: true } },
+      },
     });
 
     if (
       !resetRecord ||
       resetRecord.usedAt !== null ||
       resetRecord.expiresAt < new Date() ||
-      !resetRecord.user.isActive
+      !resetRecord.user.isActive ||
+      !resetRecord.user.supabaseUserId
     ) {
       throw new AppError(
         'INVALID_OR_EXPIRED_TOKEN',
@@ -449,12 +714,24 @@ export const authService = {
       );
     }
 
-    const passwordHash = await bcrypt.hash(newPassword, 10);
+    const supabaseAdmin = getSupabaseAdmin();
+    const { error } = await supabaseAdmin.auth.admin.updateUserById(
+      resetRecord.user.supabaseUserId,
+      { password: newPassword }
+    );
+
+    if (error) {
+      throw new AppError(
+        'INTERNAL_ERROR',
+        'Nou pa t ka mete nouvo modpas la ajou. Eseye ankò.',
+        500
+      );
+    }
 
     await prisma.$transaction(async (tx) => {
       await tx.user.update({
         where: { id: resetRecord.userId },
-        data: { passwordHash },
+        data: { passwordHash: null },
       });
 
       await tx.passwordResetToken.update({

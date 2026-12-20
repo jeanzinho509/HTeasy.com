@@ -1,65 +1,52 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
+import { Store } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { PasswordInput } from '../components/common/PasswordInput';
 
-
 export function RegisterPage() {
   const { t } = useTranslation();
-  const { user, register } = useAuth();
+  const { register } = useAuth();
   const navigate = useNavigate();
-  const submittingRef = useRef(false);
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
-  const [role, setRole] = useState<'BUYER' | 'SELLER'>('BUYER');
+  const [wantsToSell, setWantsToSell] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-
-  useEffect(() => {
-    if (!user || submitting) return;
-
-    if (user.emailVerified === false) {
-      navigate(`/verify-email?email=${encodeURIComponent(user.email)}`, {
-        replace: true,
-        state: { email: user.email },
-      });
-      return;
-    }
-
-    navigate(user.role === 'SELLER' ? '/seller' : '/', { replace: true });
-  }, [user, submitting, navigate]);
+  const submitLockRef = useRef(false);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (submittingRef.current) return;
-
-    submittingRef.current = true;
+    if (submitLockRef.current) return;
+    submitLockRef.current = true;
     setError(null);
     setSubmitting(true);
-
-    const normalizedEmail = email.trim().toLowerCase();
 
     try {
       const result = await register({
         name: name.trim(),
-        email: normalizedEmail,
+        email: email.trim(),
+        phone: phone.trim() || undefined,
         password,
-        role,
+        wantsToSell,
       });
 
-      const targetEmail = result?.user?.email || normalizedEmail;
-
-      navigate(`/verify-email?email=${encodeURIComponent(targetEmail)}`, {
-        replace: true,
-        state: {
-          email: targetEmail,
-          devVerificationCode: result?.devVerificationCode,
-        },
-      });
+      navigate(
+        `/verify-email?email=${encodeURIComponent(result.user.email)}`,
+        {
+          replace: true,
+          state: {
+            email: result.user.email,
+            devVerificationCode: result.devVerificationCode,
+            sellerOnboardingRequired: result.sellerOnboardingRequired,
+          },
+        }
+      );
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const code = err.response?.data?.code as string | undefined;
@@ -72,7 +59,7 @@ export function RegisterPage() {
         setError(t('auth.errors.GENERIC'));
       }
     } finally {
-      submittingRef.current = false;
+      submitLockRef.current = false;
       setSubmitting(false);
     }
   }
@@ -135,6 +122,24 @@ export function RegisterPage() {
 
           <div>
             <label
+              htmlFor="phone"
+              className="block text-sm font-medium text-gray-700"
+            >
+              {t('auth.phoneLabel')}
+            </label>
+            <input
+              id="phone"
+              type="tel"
+              autoComplete="tel"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder={t('auth.phonePlaceholder')}
+              className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
+            />
+          </div>
+
+          <div>
+            <label
               htmlFor="password"
               className="block text-sm font-medium text-gray-700"
             >
@@ -148,28 +153,31 @@ export function RegisterPage() {
                 autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder={t('auth.passwordHint')}
               />
             </div>
+            <p className="mt-1 text-xs text-gray-500">
+              {t('auth.passwordHint')}
+            </p>
           </div>
 
-          <div>
-            <label
-              htmlFor="role"
-              className="block text-sm font-medium text-gray-700"
-            >
-              {t('auth.roleLabel')}
-            </label>
-            <select
-              id="role"
-              value={role}
-              onChange={(e) => setRole(e.target.value as 'BUYER' | 'SELLER')}
-              className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
-            >
-              <option value="BUYER">{t('auth.roleBuyer')}</option>
-              <option value="SELLER">{t('auth.roleSeller')}</option>
-            </select>
-          </div>
+          <label className="flex cursor-pointer items-start gap-3 rounded-lg border border-gray-200 bg-gray-50/70 p-3.5 text-sm transition hover:border-brand-primary">
+            <input
+              type="checkbox"
+              checked={wantsToSell}
+              onChange={(e) => setWantsToSell(e.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-brand-primary"
+            />
+            <div>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-gray-900">
+                <Store size={15} className="text-brand-primary" />
+                {t('auth.roleSeller')}
+              </span>
+              <p className="mt-0.5 text-xs text-gray-500">
+                Apre ou kreye kont ou an, n ap gide ou pou konplete dosye vandè
+                ou a ak 2FA pou apwobasyon.
+              </p>
+            </div>
+          </label>
 
           <button
             type="submit"

@@ -25,6 +25,7 @@ import {ForgotPasswordPage} from './pages/ForgotPasswordPage';
 import {ResetPasswordPage} from './pages/ResetPasswordPage';
 import { EmailVerificationBanner } from './components/layout/EmailVerificationBanner';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
+import { BecomeSellerPage } from './pages/BecomeSellerPage';
 
 export function App() {
   return (
@@ -55,6 +56,7 @@ export function App() {
                   />
                   <Route path="/seller" element={<SellerDashboardPage />} />
                   <Route path="/admin" element={<AdminDashboardPage />} />
+                  <Route path="/become-seller" element={<BecomeSellerPage/>} />
                   <Route path="/profile" element={<ProfilePage />} />
                   <Route path="*" element={<NotFoundPage />} />
                   <Route path="/privacy" element={<PrivacyPolicyPage />} />

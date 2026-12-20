@@ -1,5 +1,37 @@
 export type Role = 'BUYER' | 'SELLER' | 'ADMIN';
 
+export type SellerApplicationStatus =
+  | 'NONE'
+  | 'ONBOARDING_PENDING'
+  | 'UNDER_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export interface MfaFactor {
+  id: string;
+  type: string;
+  friendlyName: string;
+  status: 'verified' | 'unverified';
+  createdAt: string;
+}
+
+export interface SellerApplication {
+  id: string;
+  userId: string;
+  storeName: string;
+  storeDescription: string;
+  businessPhone: string;
+  businessAddress: string;
+  city: string;
+  country: string;
+  documentType?: string | null;
+  documentLast4?: string | null;
+  status: SellerApplicationStatus;
+  rejectionReason?: string | null;
+  submittedAt: string;
+  reviewedAt?: string | null;
+}
+
 export type AddressType = 'HOME' | 'WORK' | 'OTHER';
 
 export type OrderStatus =
@@ -64,6 +96,8 @@ export interface User {
   cookieAnalytics?: boolean;
   cookieMarketing?: boolean;
   createdAt: string;
+  wantsToSell?: boolean;
+  sellerStatus?: SellerApplicationStatus;
 }
 
 export interface Address {

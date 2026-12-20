@@ -2,6 +2,8 @@ import { Router } from 'express';
 import { sellerController } from '../controllers/seller.controller';
 import {
   requireAuth,
+  requireMfaForPrivileged,
+  requireMfaForPrivileged as requirePrivilegedMfa,
   requireRole,
   requireVerifiedEmail,
 } from '../middlewares/auth';
@@ -11,7 +13,8 @@ export const sellerRoutes = Router();
 sellerRoutes.use(
   requireAuth,
   requireRole('SELLER', 'ADMIN'),
-  requireVerifiedEmail
+  requireVerifiedEmail,
+  requireMfaForPrivileged
 );
 
 sellerRoutes.get('/stats', sellerController.stats);

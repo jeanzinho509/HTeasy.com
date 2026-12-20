@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -9,146 +10,223 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Eye, EyeOff } from 'lucide-react-native';
+import { Eye, EyeOff, ShieldCheck } from 'lucide-react-native';
 import { useAuth } from '../../contexts/AuthContext';
 import { colors } from '../../theme/colors';
+import type { User } from '../../types';
 
 export default function LoginScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { login } = useAuth();
+  const { login, verifyMfa } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  async function handleSubmit() {
-    setError(null);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [mfaCode, setMfaCode] = useState('');
+
+  function finishNavigation(loggedUser: User, setupRequired: boolean) {
+    if (loggedUser.emailVerified === false) {
+      router.replace({
+        pathname: '/auth/verify-email',
+        params: { email: loggedUser.email, autoSend: '1' },
+      });
+      return;
+    }
+
+    if (setupRequired) {
+      Alert.alert(
+        'HTEasy',
+        'Aktive 2FA nan Pwofil > Sekirite pou aksè Espas Vandè a.'
+      );
+      router.replace('/profile/security');
+      return;
+    }
+
+    if (
+      loggedUser.role === 'BUYER' &&
+      loggedUser.wantsToSell &&
+      loggedUser.sellerStatus === 'ONBOARDING_PENDING'
+    ) {
+      router.replace('/become-seller');
+      return;
+    }
+
+    router.replace('/');
+  }
+
+  async function handleLogin() {
+    if (!email.trim() || !password) {
+      Alert.alert('HTEasy', t('auth.errors.VALIDATION_ERROR'));
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const loggedUser = await login({ email: email.trim(), password });
+      const result = await login({ email: email.trim(), password });
 
-      if (loggedUser.emailVerified === false) {
-        router.replace({
-          pathname: '/auth/verify-email',
-          params: {
-            email: loggedUser.email,
-            autoSend: '1',
-          },
-        });
+      if (result.mfaRequired && result.mfaFactorId) {
+        setMfaFactorId(result.mfaFactorId);
         return;
       }
 
-      router.replace('/(tabs)');
+      finishNavigation(result.user, result.mfaSetupRequired);
     } catch (err) {
-      if (axios.isAxiosError(err)) {
-        const code = err.response?.data?.code as string | undefined;
-        setError(
-          code
-            ? t(`auth.errors.${code}`, t('auth.errors.GENERIC'))
-            : t('auth.errors.GENERIC')
-        );
-      } else {
-        setError(t('auth.errors.GENERIC'));
-      }
+      const code = axios.isAxiosError(err)
+        ? (err.response?.data?.code as string | undefined)
+        : undefined;
+      Alert.alert(
+        'HTEasy',
+        code
+          ? t(`auth.errors.${code}`, t('auth.errors.GENERIC'))
+          : t('auth.errors.GENERIC')
+      );
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleVerifyMfa() {
+    if (!mfaFactorId || mfaCode.length !== 6) return;
+    setSubmitting(true);
+    try {
+      const verifiedUser = await verifyMfa(mfaFactorId, mfaCode);
+      finishNavigation(verifiedUser, false);
+    } catch (err) {
+      const msg = axios.isAxiosError(err)
+        ? err.response?.data?.message || t('auth.errors.GENERIC')
+        : t('auth.errors.GENERIC');
+      Alert.alert('HTEasy', msg);
     } finally {
       setSubmitting(false);
     }
   }
 
   return (
-    <KeyboardAvoidingView
-      style={styles.screen}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <ScrollView contentContainerStyle={styles.container}>
-        <View style={styles.card}>
-          <Text style={styles.title}>{t('auth.loginTitle')}</Text>
-          <Text style={styles.subtitle}>{t('auth.loginSubtitle')}</Text>
+    <>
+      <Stack.Screen options={{ title: t('auth.loginTitle') }} />
+      <KeyboardAvoidingView
+        style={styles.screen}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView contentContainerStyle={styles.container}>
+          <View style={styles.card}>
+            {mfaFactorId ? (
+              <>
+                <View style={styles.mfaHeader}>
+                  <ShieldCheck size={22} color={colors.brandPrimary} />
+                  <Text style={styles.title}>
+                    {t('profile.security.twoFactorTitle')}
+                  </Text>
+                </View>
+                <Text style={styles.subtitle}>
+                  Antre kòd 6 chif ki nan aplikasyon Authenticator ou a.
+                </Text>
 
-          {error && (
-            <View style={styles.errorBox}>
-              <Text style={styles.errorText}>{error}</Text>
-            </View>
-          )}
+                <TextInput
+                  value={mfaCode}
+                  onChangeText={(txt) =>
+                    setMfaCode(txt.replace(/\D/g, '').slice(0, 6))
+                  }
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  placeholder="000000"
+                  placeholderTextColor={colors.textMuted}
+                  style={[styles.input, styles.codeInput]}
+                />
 
-          <View style={styles.field}>
-            <Text style={styles.label}>{t('auth.emailLabel')}</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              placeholder={t('auth.emailPlaceholder')}
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
+                <Pressable
+                  disabled={submitting || mfaCode.length !== 6}
+                  onPress={handleVerifyMfa}
+                  style={[
+                    styles.submitBtn,
+                    (submitting || mfaCode.length !== 6) && { opacity: 0.6 },
+                  ]}
+                >
+                  <Text style={styles.submitBtnText}>
+                    {submitting ? t('auth.submitting') : t('auth.loginSubmit')}
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <>
+                <Text style={styles.title}>{t('auth.loginTitle')}</Text>
+                <Text style={styles.subtitle}>{t('auth.loginSubtitle')}</Text>
+
+                <View style={styles.field}>
+                  <Text style={styles.label}>{t('auth.emailLabel')}</Text>
+                  <TextInput
+                    value={email}
+                    onChangeText={setEmail}
+                    autoCapitalize="none"
+                    keyboardType="email-address"
+                    placeholder={t('auth.emailPlaceholder')}
+                    placeholderTextColor={colors.textMuted}
+                    style={styles.input}
+                  />
+                </View>
+
+                <View style={styles.field}>
+                  <Text style={styles.label}>{t('auth.passwordLabel')}</Text>
+                  <View style={styles.pwdWrap}>
+                    <TextInput
+                      value={password}
+                      onChangeText={setPassword}
+                      secureTextEntry={!showPassword}
+                      style={styles.pwdInput}
+                    />
+                    <Pressable
+                      onPress={() => setShowPassword((prev) => !prev)}
+                      style={styles.eyeBtn}
+                    >
+                      {showPassword ? (
+                        <EyeOff size={18} color={colors.textMuted} />
+                      ) : (
+                        <Eye size={18} color={colors.textMuted} />
+                      )}
+                    </Pressable>
+                  </View>
+                </View>
+
+                <Pressable
+                  onPress={() => router.push('/auth/forgot-password')}
+                  style={styles.forgotLink}
+                >
+                  <Text style={styles.linkText}>
+                    {t('auth.forgotPasswordLink')}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  disabled={submitting}
+                  onPress={handleLogin}
+                  style={[styles.submitBtn, submitting && { opacity: 0.6 }]}
+                >
+                  <Text style={styles.submitBtnText}>
+                    {submitting ? t('auth.submitting') : t('auth.loginSubmit')}
+                  </Text>
+                </Pressable>
+
+                <View style={styles.footerRow}>
+                  <Text style={styles.footerText}>{t('auth.noAccount')} </Text>
+                  <Pressable onPress={() => router.replace('/auth/register')}>
+                    <Text style={styles.linkText}>
+                      {t('auth.createAccountLink')}
+                    </Text>
+                  </Pressable>
+                </View>
+              </>
+            )}
           </View>
-
-          <View style={styles.field}>
-            <Text style={styles.label}>{t('auth.passwordLabel')}</Text>
-            <View style={styles.passwordWrap}>
-              <TextInput
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry={!showPassword}
-                placeholder="********"
-                placeholderTextColor={colors.textMuted}
-                style={styles.passwordInput}
-              />
-              <Pressable
-                onPress={() => setShowPassword((prev) => !prev)}
-                style={styles.eyeBtn}
-                accessibilityLabel={
-                  showPassword
-                    ? t('auth.hidePassword')
-                    : t('auth.showPassword')
-                }
-              >
-                {showPassword ? (
-                  <EyeOff size={18} color={colors.textMuted} />
-                ) : (
-                  <Eye size={18} color={colors.textMuted} />
-                )}
-              </Pressable>
-            </View>
-          </View>
-
-          <Pressable
-            onPress={() => router.push('/auth/forgot-password')}
-            style={styles.forgotLink}
-          >
-            <Text style={styles.linkText}>
-              {t('auth.forgotPasswordLink')}
-            </Text>
-          </Pressable>
-
-          <Pressable
-            onPress={handleSubmit}
-            disabled={submitting}
-            style={[styles.submitBtn, submitting && { opacity: 0.6 }]}
-          >
-            <Text style={styles.submitText}>
-              {submitting ? t('auth.submitting') : t('auth.loginSubmit')}
-            </Text>
-          </Pressable>
-
-          <View style={styles.footerRow}>
-            <Text style={styles.mutedText}>{t('auth.noAccount')} </Text>
-            <Pressable onPress={() => router.replace('/auth/register')}>
-              <Text style={styles.linkText}>
-                {t('auth.createAccountLink')}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </>
   );
 }
 
@@ -161,57 +239,56 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     padding: 18,
-    gap: 14,
+    gap: 12,
   },
+  mfaHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
   subtitle: { fontSize: 13, color: colors.textMuted },
-  errorBox: {
-    backgroundColor: colors.dangerBg,
-    borderRadius: 6,
-    padding: 10,
-  },
-  errorText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
-  field: { gap: 6 },
-  label: { fontSize: 13, fontWeight: '600', color: colors.textPrimary },
+  field: { gap: 5 },
+  label: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
   input: {
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 6,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontSize: 14,
     color: colors.textPrimary,
-    backgroundColor: colors.surface,
   },
-  passwordWrap: {
+  codeInput: {
+    textAlign: 'center',
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: 6,
+  },
+  pwdWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 6,
-    backgroundColor: colors.surface,
   },
-  passwordInput: {
+  pwdInput: {
     flex: 1,
     paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingVertical: 11,
     fontSize: 14,
     color: colors.textPrimary,
   },
-  eyeBtn: { paddingHorizontal: 12, paddingVertical: 10 },
+  eyeBtn: { paddingHorizontal: 12 },
   forgotLink: { alignSelf: 'flex-end' },
-  linkText: { fontSize: 13, fontWeight: '700', color: colors.brandPrimary },
   submitBtn: {
     backgroundColor: colors.brandPrimary,
     borderRadius: 6,
-    paddingVertical: 12,
+    paddingVertical: 13,
     alignItems: 'center',
   },
-  submitText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
+  submitBtnText: { color: '#ffffff', fontSize: 14, fontWeight: '800' },
   footerRow: {
     flexDirection: 'row',
     justifyContent: 'center',
-    marginTop: 4,
+    marginTop: 6,
   },
-  mutedText: { fontSize: 13, color: colors.textMuted },
+  footerText: { fontSize: 13, color: colors.textMuted },
+  linkText: { fontSize: 13, fontWeight: '700', color: colors.brandPrimary },
 });

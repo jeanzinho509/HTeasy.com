@@ -34,6 +34,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { ImageCropperModal } from '../components/common/ImageCropperModal';
 import { PasswordInput } from '../components/common/PasswordInput';
 import type { Address, AddressType, PaymentProvider, User } from '../types';
+import { MfaSettingsCard } from '../components/security/MfaSettingsCard';
 
 type ProfileTab = 'info' | 'addresses' | 'payment' | 'security' | 'privacy';
 
@@ -1315,7 +1316,7 @@ export function ProfilePage() {
               </span>
             </div>
           </div>
-
+                <MfaSettingsCard/>  
           <form
             onSubmit={handleChangePassword}
             className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"

@@ -14,6 +14,19 @@ enum Role {
   ADMIN
 }
 
+enum SellerApplicationStatus {
+  NONE
+  ONBOARDING_PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+}
+
+enum SensitiveChangeType {
+  EMAIL
+  PHONE
+}
+
 enum MediaType {
   IMAGE
   VIDEO
@@ -68,17 +81,22 @@ enum ShipmentStatus {
 }
 
 model User {
-  id                       String           @id @default(uuid())
+  id                       String                  @id @default(uuid())
   name                     String
-  preferredName            String?          @map("preferred_name")
-  username                 String?          @unique
-  email                    String           @unique
-  phone                    String?
-  avatarUrl                String?          @map("avatar_url")
-  taxAddress               String?          @map("tax_address")
-  passwordHash             String           @map("password_hash")
-  role                     Role             @default(BUYER)
-  preferredPaymentProvider PaymentProvider? @map("preferred_payment_provider")
+  preferredName            String?                 @map("preferred_name")
+  username                 String?                 @unique
+  email                    String                  @unique
+  supabaseUserId           String?                 @unique @map("supabase_user_id")
+  phone                    String?                 @unique
+  passwordHash             String?                 @map("password_hash")
+  documentNumberHash       String?                 @unique @map("document_number_hash")
+  wantsToSell              Boolean                 @default(false) @map("wants_to_sell")
+  sellerStatus             SellerApplicationStatus @default(NONE) @map("seller_status")
+  withdrawalLockedUntil    DateTime?               @map("withdrawal_locked_until")
+  avatarUrl                String?                 @map("avatar_url")
+  taxAddress               String?                 @map("tax_address")
+  role                     Role                    @default(BUYER)
+  preferredPaymentProvider PaymentProvider?        @map("preferred_payment_provider")
 
   // Segurança
   locationPermission Boolean @default(false) @map("location_permission")
@@ -104,6 +122,10 @@ model User {
   emailVerificationCodes EmailVerificationCode[]
   notifications          Notification[]
   reviews                Review[]
+
+  sellerApplication          SellerApplication?       @relation("SellerAppOwner")
+  reviewedSellerApplications SellerApplication[]      @relation("SellerAppReviewer")
+  sensitiveChangeRequests    SensitiveChangeRequest[]
 
   @@map("users")
 }
@@ -406,4 +428,50 @@ model Coupon {
 
   @@index([active, expiresAt])
   @@map("coupons")
+}
+
+model SellerApplication {
+  id               String                  @id @default(uuid())
+  userId           String                  @unique @map("user_id")
+  storeName        String                  @map("store_name")
+  storeDescription String                  @map("store_description")
+  businessPhone    String                  @map("business_phone")
+  businessAddress  String                  @map("business_address")
+  city             String
+  country          String                  @default("Haiti")
+  documentType     String?                 @map("document_type")
+  documentLast4    String?                 @map("document_last4")
+  status           SellerApplicationStatus @default(UNDER_REVIEW)
+  rejectionReason  String?                 @map("rejection_reason")
+  reviewedById     String?                 @map("reviewed_by_id")
+  reviewedAt       DateTime?               @map("reviewed_at")
+  submittedAt      DateTime                @default(now()) @map("submitted_at")
+  createdAt        DateTime                @default(now()) @map("created_at")
+  updatedAt        DateTime                @updatedAt @map("updated_at")
+
+  user       User  @relation("SellerAppOwner", fields: [userId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("SellerAppReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, submittedAt])
+  @@map("seller_applications")
+}
+
+model SensitiveChangeRequest {
+  id                   String              @id @default(uuid())
+  userId               String              @map("user_id")
+  type                 SensitiveChangeType
+  oldValue             String?             @map("old_value")
+  newValue             String              @map("new_value")
+  oldChannelCodeHash   String?             @map("old_channel_code_hash")
+  newChannelCodeHash   String              @map("new_channel_code_hash")
+  oldChannelVerifiedAt DateTime?           @map("old_channel_verified_at")
+  newChannelVerifiedAt DateTime?           @map("new_channel_verified_at")
+  completedAt          DateTime?           @map("completed_at")
+  expiresAt            DateTime            @map("expires_at")
+  createdAt            DateTime            @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type, completedAt])
+  @@map("sensitive_change_requests")
 }

@@ -3,6 +3,7 @@ import { productController } from '../controllers/product.controller';
 import { reviewController } from '../controllers/review.controller';
 import {
   requireAuth,
+  requireMfaForPrivileged,
   requireRole,
   requireVerifiedEmail,
 } from '../middlewares/auth';
@@ -23,6 +24,7 @@ productRoutes.post(
   requireAuth,
   requireRole('SELLER', 'ADMIN'),
   requireVerifiedEmail,
+  requireMfaForPrivileged,
   productController.create
 );
 productRoutes.patch(
@@ -30,6 +32,7 @@ productRoutes.patch(
   requireAuth,
   requireRole('SELLER', 'ADMIN'),
   requireVerifiedEmail,
+  requireMfaForPrivileged,
   productController.update
 );
 productRoutes.delete(
@@ -37,5 +40,6 @@ productRoutes.delete(
   requireAuth,
   requireRole('SELLER', 'ADMIN'),
   requireVerifiedEmail,
+  requireMfaForPrivileged,
   productController.remove
 );

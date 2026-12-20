@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import { prisma } from './lib/prisma';
 import { authRoutes } from './routes/auth.routes';
 import { categoryRoutes } from './routes/category.routes';
@@ -12,10 +13,12 @@ import { adminRoutes } from './routes/admin.routes';
 import { paymentRoutes } from './routes/payment.routes';
 import { profileRoutes } from './routes/profile.routes';
 import { uploadRoutes, uploadsDir } from './routes/upload.routes';
-import { apiLimiter, authLimiter } from './middlewares/rateLimiter';
-import { errorHandler } from './middlewares/errorHandler';
 import { notificationRoutes } from './routes/notification.routes';
 import { couponRoutes } from './routes/coupon.routes';
+import { sellerApplicationRoutes } from './routes/sellerApplication.routes';
+import { apiLimiter, authLimiter } from './middlewares/rateLimiter';
+import { requireCsrf } from './middlewares/csrf';
+import { errorHandler } from './middlewares/errorHandler';
 
 export const app = express();
 
@@ -27,19 +30,66 @@ app.use(
   })
 );
 
+function getAllowedOrigins(): string[] {
+  const configured = (process.env.CORS_ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+
+  if (process.env.FRONTEND_URL) {
+    configured.push(process.env.FRONTEND_URL.trim().replace(/\/+$/, ''));
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    configured.push('http://localhost:5173', 'http://127.0.0.1:5173');
+  }
+
+  return Array.from(new Set(configured));
+}
+
+const allowedOrigins = getAllowedOrigins();
+
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+    origin(origin, callback) {
+      // Requisições sem Origin (app mobile nativo, healthcheck, webhooks)
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const normalized = origin.replace(/\/+$/, '');
+      if (allowedOrigins.includes(normalized)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error('Origin not allowed by CORS'));
+    },
     credentials: true,
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-CSRF-Token',
+      'Idempotency-Key',
+    ],
   })
 );
 
+app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
 app.use('/uploads', express.static(uploadsDir));
 
 app.use('/api', apiLimiter);
 app.use('/api/auth/login', authLimiter);
 app.use('/api/auth/register', authLimiter);
+app.use('/api/auth/forgot-password', authLimiter);
+app.use('/api/auth/reset-password', authLimiter);
+app.use('/api/auth/verify-email', authLimiter);
+app.use('/api/auth/resend-verification', authLimiter);
+app.use('/api/auth/mfa/verify', authLimiter);
+app.use('/api/profile/security/password', authLimiter);
+app.use('/api/profile/security/contact-change/request', authLimiter);
+app.use('/api/profile/security/contact-change/confirm', authLimiter);
+app.use('/api', requireCsrf);
 
 app.get('/api/health', async (_req, res) => {
   try {
@@ -61,7 +111,9 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/uploads', uploadRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/coupons', couponRoutes);
+app.use('/api/seller-applications', sellerApplicationRoutes);
 app.use('/api', (_req, res) => {
   res.status(404).json({
     code: 'ROUTE_NOT_FOUND',
@@ -69,5 +121,4 @@ app.use('/api', (_req, res) => {
   });
 });
 
-app.use('/api/notifications', notificationRoutes);
 app.use(errorHandler);
