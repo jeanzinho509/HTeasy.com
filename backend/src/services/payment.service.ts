@@ -1,4 +1,9 @@
-import type { Currency, PaymentProvider, Role } from '@prisma/client';
+import {
+  Prisma,
+  type Currency,
+  type PaymentProvider,
+  type Role,
+} from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import {
@@ -17,6 +22,14 @@ interface SimulateOptions {
   provider?: PaymentProvider;
   currency?: Currency;
   payerPhone?: string;
+  failureReason?: string;
+}
+
+interface HandleWebhookInput {
+  provider: string;
+  eventId: string;
+  externalId: string;
+  event: PaymentEventType;
   failureReason?: string;
 }
 
@@ -67,6 +80,7 @@ export const paymentService = {
               newlySucceeded: false,
             };
           }
+
           if (
             order.status === 'CANCELLED' ||
             order.payment.status === 'REFUNDED'
@@ -78,54 +92,105 @@ export const paymentService = {
             );
           }
 
-          const [updatedPayment, updatedOrder] = await Promise.all([
-            tx.payment.update({
-              where: { id: order.payment.id },
-              data: {
-                status: 'SUCCEEDED',
-                failureReason: null,
-                paidAt: new Date(),
-              },
-            }),
-            tx.order.update({
-              where: { id: order.id },
-              data: { status: 'PAID' },
-            }),
-          ]);
+          // Transição atômica: impede disparo duplicado sob concorrência
+          const paidUpdate = await tx.payment.updateMany({
+            where: {
+              id: order.payment.id,
+              status: { in: ['PENDING', 'FAILED'] },
+            },
+            data: {
+              status: 'SUCCEEDED',
+              failureReason: null,
+              paidAt: new Date(),
+            },
+          });
+
+          if (paidUpdate.count === 0) {
+            const freshOrder = await tx.order.findUniqueOrThrow({
+              where: { id: orderId },
+              include: { payment: true },
+            });
+            if (freshOrder.payment?.status === 'SUCCEEDED') {
+              return {
+                order: freshOrder,
+                payment: freshOrder.payment,
+                newlySucceeded: false,
+              };
+            }
+            throw new AppError(
+              'INVALID_PAYMENT_STATE',
+              'Kòmand sa a pa ka peye nan eta aktyèl la.',
+              400
+            );
+          }
+
+          const updatedOrder = await tx.order.update({
+            where: { id: order.id },
+            data: { status: 'PAID' },
+            include: { payment: true },
+          });
 
           return {
             order: updatedOrder,
-            payment: updatedPayment,
+            payment: updatedOrder.payment!,
             newlySucceeded: true,
           };
         }
 
         if (event === 'payment.failed') {
-          if (order.payment.status === 'SUCCEEDED') {
+          const failedUpdate = await tx.payment.updateMany({
+            where: {
+              id: order.payment.id,
+              status: { in: ['PENDING', 'FAILED'] },
+            },
+            data: {
+              status: 'FAILED',
+              failureReason:
+                failureReason || 'Peman an refize nan mòd tès la.',
+            },
+          });
+
+          if (failedUpdate.count === 0) {
             throw new AppError(
               'PAYMENT_ALREADY_PAID',
-              'Peman sa a deja konfime.',
+              'Peman sa a deja konfime oswa ranbouse.',
               400
             );
           }
 
-          const updatedPayment = await tx.payment.update({
+          const updatedPayment = await tx.payment.findUniqueOrThrow({
             where: { id: order.payment.id },
-            data: {
-              status: 'FAILED',
-              failureReason: failureReason || 'Peman an refize nan mòd tès la.',
-            },
           });
 
           return { order, payment: updatedPayment, newlySucceeded: false };
         }
 
-        // payment.refunded
-        if (order.payment.status === 'REFUNDED') {
-          return { order, payment: order.payment, newlySucceeded: false };
-        }
+        // payment.refunded — transição 100% atômica (nunca devolve estoque em dobro)
+        const refundUpdate = await tx.payment.updateMany({
+          where: {
+            id: order.payment.id,
+            status: 'SUCCEEDED',
+          },
+          data: {
+            status: 'REFUNDED',
+            refundedAt: new Date(),
+          },
+        });
 
-        if (order.payment.status !== 'SUCCEEDED') {
+        if (refundUpdate.count === 0) {
+          const freshOrder = await tx.order.findUniqueOrThrow({
+            where: { id: orderId },
+            include: { payment: true },
+          });
+
+          if (freshOrder.payment?.status === 'REFUNDED') {
+            return {
+              order: freshOrder,
+              payment: freshOrder.payment,
+              newlySucceeded: false,
+            };
+          }
+
           throw new AppError(
             'INVALID_PAYMENT_STATE',
             'Se sèlman peman ki konfime ki ka ranbouse.',
@@ -133,7 +198,15 @@ export const paymentService = {
           );
         }
 
-        if (order.status !== 'CANCELLED') {
+        const cancelledOrder = await tx.order.updateMany({
+          where: {
+            id: order.id,
+            status: { not: 'CANCELLED' },
+          },
+          data: { status: 'CANCELLED' },
+        });
+
+        if (cancelledOrder.count === 1) {
           for (const item of order.items) {
             await tx.product.update({
               where: { id: item.productId },
@@ -142,23 +215,14 @@ export const paymentService = {
           }
         }
 
-        const [updatedPayment, updatedOrder] = await Promise.all([
-          tx.payment.update({
-            where: { id: order.payment.id },
-            data: {
-              status: 'REFUNDED',
-              refundedAt: new Date(),
-            },
-          }),
-          tx.order.update({
-            where: { id: order.id },
-            data: { status: 'CANCELLED' },
-          }),
-        ]);
+        const updatedOrder = await tx.order.findUniqueOrThrow({
+          where: { id: order.id },
+          include: { payment: true },
+        });
 
         return {
           order: updatedOrder,
-          payment: updatedPayment,
+          payment: updatedOrder.payment!,
           newlySucceeded: false,
         };
       },
@@ -235,19 +299,58 @@ export const paymentService = {
     return this.applyEventByOrderId(orderId, event, options.failureReason);
   },
 
-  async handleWebhook(
-    externalId: string,
-    event: PaymentEventType,
-    failureReason?: string
-  ) {
+  async handleWebhook(input: HandleWebhookInput) {
     const payment = await prisma.payment.findUnique({
-      where: { externalId },
+      where: { externalId: input.externalId },
     });
 
     if (!payment) {
       throw new AppError('PAYMENT_NOT_FOUND', 'Peman an pa jwenn.', 404);
     }
 
-    return this.applyEventByOrderId(payment.orderId, event, failureReason);
+    let webhookRecordId: string;
+
+    try {
+      const created = await prisma.webhookEvent.create({
+        data: {
+          provider: input.provider,
+          eventId: input.eventId,
+          eventType: input.event,
+          externalPaymentId: input.externalId,
+        },
+        select: { id: true },
+      });
+      webhookRecordId = created.id;
+    } catch (err) {
+      if (
+        err instanceof Prisma.PrismaClientKnownRequestError &&
+        err.code === 'P2002'
+      ) {
+        const existingOrder = await prisma.order.findUniqueOrThrow({
+          where: { id: payment.orderId },
+          include: { payment: true },
+        });
+        return {
+          duplicate: true,
+          order: existingOrder,
+          payment: existingOrder.payment,
+        };
+      }
+      throw err;
+    }
+
+    try {
+      const result = await this.applyEventByOrderId(
+        payment.orderId,
+        input.event,
+        input.failureReason
+      );
+      return { duplicate: false, ...result };
+    } catch (err) {
+      await prisma.webhookEvent
+        .delete({ where: { id: webhookRecordId } })
+        .catch(() => {});
+      throw err;
+    }
   },
 };

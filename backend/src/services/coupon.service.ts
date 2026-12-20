@@ -62,6 +62,24 @@ export async function evaluateCoupon(
     );
   }
 
+  const alreadyRedeemed = await db.couponRedemption.findUnique({
+    where: {
+      couponId_userId: {
+        couponId: coupon.id,
+        userId,
+      },
+    },
+    select: { id: true },
+  });
+
+  if (alreadyRedeemed) {
+    throw new AppError(
+      'COUPON_ALREADY_USED',
+      'Ou deja itilize koupon sa a.',
+      400
+    );
+  }
+
   if (subtotalCents < coupon.minOrderCents) {
     const minFormatted = `$${(coupon.minOrderCents / 100).toFixed(2)}`;
     throw new AppError(
@@ -114,24 +132,19 @@ export const couponService = {
     );
   },
 
-  async validateForUser(userId: string, rawCode: string, subtotalCents?: number) {
-    let resolvedSubtotal = subtotalCents;
-
-    if (resolvedSubtotal === undefined) {
-      const cart = await prisma.cart.findUnique({
-        where: { userId },
-        include: {
-          items: {
-            include: { product: { select: { priceCents: true } } },
-          },
+  async validateForUser(userId: string, rawCode: string) {
+    const cart = await prisma.cart.findUnique({
+      where: { userId },
+      include: {
+        items: {
+          include: { product: { select: { priceCents: true, active: true } } },
         },
-      });
+      },
+    });
 
-      resolvedSubtotal = (cart?.items ?? []).reduce(
-        (sum, item) => sum + item.product.priceCents * item.quantity,
-        0
-      );
-    }
+    const resolvedSubtotal = (cart?.items ?? [])
+      .filter((item) => item.product.active)
+      .reduce((sum, item) => sum + item.product.priceCents * item.quantity, 0);
 
     const { coupon, discountCents } = await evaluateCoupon(
       prisma,

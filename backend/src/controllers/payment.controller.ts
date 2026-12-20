@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { AppError } from '../lib/appError';
 import { paymentService } from '../services/payment.service';
 import { ALL_PAYMENT_PROVIDERS } from '../lib/payments';
+import {
+  extractIdempotencyKey,
+  runWithIdempotency,
+} from '../lib/idempotency';
+import { verifyWebhookSignature } from '../lib/webhookSignature';
 
 const simulateSchema = z.object({
   event: z.enum(['payment.succeeded', 'payment.failed', 'payment.refunded']),
@@ -10,11 +15,11 @@ const simulateSchema = z.object({
   currency: z.enum(['USD', 'HTG']).optional(),
   payerPhone: z.string().trim().max(40).optional(),
   failureReason: z.string().trim().max(200).optional(),
-  preferredPaymentProvider: z.enum(ALL_PAYMENT_PROVIDERS).nullable().optional(),
 });
 
 const webhookSchema = z.object({
-  externalId: z.string().min(3),
+  eventId: z.string().trim().min(3).max(120).optional(),
+  externalId: z.string().trim().min(3).max(120),
   event: z.enum(['payment.succeeded', 'payment.failed', 'payment.refunded']),
   failureReason: z.string().trim().max(200).optional(),
 });
@@ -27,17 +32,30 @@ export const paymentController = {
   async simulate(req: Request, res: Response, next: NextFunction) {
     try {
       const orderId = String(req.params.orderId);
-      const { event, provider, currency, payerPhone, failureReason } =
-        simulateSchema.parse(req.body);
+      const parsed = simulateSchema.parse(req.body);
+      const idempotencyKey = extractIdempotencyKey(
+        req.headers['idempotency-key']
+      );
 
-      const result = await paymentService.simulateAction(orderId, req.user!, event, {
-        provider,
-        currency,
-        payerPhone,
-        failureReason,
+      const { status, body, replayed } = await runWithIdempotency({
+        userId: req.user!.id,
+        scope: `POST:/api/payments/${orderId}/simulate`,
+        key: idempotencyKey,
+        payload: { orderId, ...parsed },
+        successStatus: 200,
+        execute: () =>
+          paymentService.simulateAction(orderId, req.user!, parsed.event, {
+            provider: parsed.provider,
+            currency: parsed.currency,
+            payerPhone: parsed.payerPhone,
+            failureReason: parsed.failureReason,
+          }),
       });
 
-      return res.json(result);
+      if (replayed) {
+        res.setHeader('Idempotency-Replayed', 'true');
+      }
+      return res.status(status).json(body);
     } catch (err) {
       return next(err);
     }
@@ -45,10 +63,15 @@ export const paymentController = {
 
   async simulatedWebhook(req: Request, res: Response, next: NextFunction) {
     try {
-      const expectedSecret = process.env.PAYMENT_WEBHOOK_SECRET;
-      const receivedSecret = req.headers['x-webhook-secret'];
+      const rawBody = (req as Request & { rawBody?: Buffer }).rawBody;
+      const isValid = verifyWebhookSignature({
+        rawBody,
+        signatureHeader: req.headers['x-webhook-signature'],
+        timestampHeader: req.headers['x-webhook-timestamp'],
+        secret: process.env.PAYMENT_WEBHOOK_SECRET,
+      });
 
-      if (!expectedSecret || receivedSecret !== expectedSecret) {
+      if (!isValid) {
         throw new AppError(
           'INVALID_WEBHOOK_SIGNATURE',
           'Siyati webhook la pa valid.',
@@ -56,13 +79,19 @@ export const paymentController = {
         );
       }
 
-      const { externalId, event, failureReason } = webhookSchema.parse(req.body);
-      const result = await paymentService.handleWebhook(
+      const { eventId, externalId, event, failureReason } = webhookSchema.parse(
+        req.body
+      );
+
+      const result = await paymentService.handleWebhook({
+        provider: 'simulated',
+        eventId: eventId || `${externalId}:${event}`,
         externalId,
         event,
-        failureReason
-      );
-      return res.json({ received: true, ...result });
+        failureReason,
+      });
+
+      return res.status(200).json({ received: true, ...result });
     } catch (err) {
       return next(err);
     }

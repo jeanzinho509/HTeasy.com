@@ -1,9 +1,10 @@
-import type {
-  Address,
-  Currency,
-  FulfillmentType,
-  PaymentProvider,
-  Role,
+import {
+  Prisma,
+  type Address,
+  type Currency,
+  type FulfillmentType,
+  type PaymentProvider,
+  type Role,
 } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
@@ -393,6 +394,30 @@ export const orderService = {
           include: orderInclude,
         });
 
+        if (appliedCouponId) {
+       try {
+         await tx.couponRedemption.create({
+           data: {
+             couponId: appliedCouponId,
+             userId: buyerId,
+             orderId: order.id,
+           },
+         });
+       } catch (err) {
+         if (
+           err instanceof Prisma.PrismaClientKnownRequestError &&
+           err.code === 'P2002'
+         ) {
+           throw new AppError(
+             'COUPON_ALREADY_USED',
+             'Ou deja itilize koupon sa a.',
+             400
+           );
+         }
+         throw err;
+       }
+     }
+
         await tx.cartItem.deleteMany({
           where: { cartId: cart.id },
         });
@@ -493,6 +518,7 @@ export const orderService = {
     const now = new Date();
 
     await prisma.$transaction(async (tx) => {
+     await tx.$queryRaw`SELECT id FROM users WHERE id = ${buyerId} FOR UPDATE`;
       await tx.order.update({
         where: { id: orderId },
         data: {

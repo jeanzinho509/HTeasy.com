@@ -7,6 +7,18 @@ import {
   cleanupTestUsers,
   promoteUserWithMfa,
 } from './helpers/authTestHelper';
+import { signWebhookPayload } from '../lib/webhookSignature';
+
+function sendSignedWebhook(payload: Record<string, unknown>, secret: string) {
+  const raw = JSON.stringify(payload);
+  const { timestamp, signature } = signWebhookPayload(raw, secret);
+  return request(app)
+    .post('/api/payments/webhook/simulated')
+    .set('Content-Type', 'application/json')
+    .set('x-webhook-timestamp', timestamp)
+    .set('x-webhook-signature', signature)
+    .send(raw);
+}
 
 describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data Leakage', () => {
   const stamp = Date.now();
@@ -245,13 +257,13 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
     expect(shipUnpaid.status).toBe(400);
     expect(shipUnpaid.body.code).toBe('PAYMENT_NOT_CONFIRMED');
 
-    const webhookRes = await request(app)
-      .post('/api/payments/webhook/simulated')
-      .set('x-webhook-secret', process.env.PAYMENT_WEBHOOK_SECRET || '')
-      .send({
+    const webhookRes = await sendSignedWebhook(
+      {
         externalId: deliveryPaymentExternalId,
         event: 'payment.succeeded',
-      });
+      },
+      process.env.PAYMENT_WEBHOOK_SECRET || ''
+    );
     expect(webhookRes.status).toBe(200);
 
     const afterPaidRes = await request(app)
@@ -306,13 +318,13 @@ describe('Security Block 1 — Authorization, Anti-Self-Verification, and Data L
   });
 
   it('confirms pickup only with valid code and never returns pickupCode to seller', async () => {
-    await request(app)
-      .post('/api/payments/webhook/simulated')
-      .set('x-webhook-secret', process.env.PAYMENT_WEBHOOK_SECRET || '')
-      .send({
+    await sendSignedWebhook(
+      {
         externalId: pickupPaymentExternalId,
         event: 'payment.succeeded',
-      });
+      },
+      process.env.PAYMENT_WEBHOOK_SECRET || ''
+    );
 
     const wrongCode = await request(app)
       .post(`/api/seller/orders/${pickupOrderId}/verify-pickup`)

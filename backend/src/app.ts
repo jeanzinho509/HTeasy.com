@@ -16,7 +16,7 @@ import { uploadRoutes, uploadsDir } from './routes/upload.routes';
 import { notificationRoutes } from './routes/notification.routes';
 import { couponRoutes } from './routes/coupon.routes';
 import { sellerApplicationRoutes } from './routes/sellerApplication.routes';
-import { apiLimiter, authLimiter } from './middlewares/rateLimiter';
+import { apiLimiter, authLimiter, checkoutLimiter } from './middlewares/rateLimiter';
 import { requireCsrf } from './middlewares/csrf';
 import { errorHandler } from './middlewares/errorHandler';
 import { AppError } from './lib/appError';
@@ -78,7 +78,14 @@ app.use(
 );
 
 app.use(cookieParser());
-app.use(express.json({ limit: '1mb' }));
+app.use(
+  express.json({
+    limit: '1mb',
+    verify: (req, _res, buf) => {
+      (req as express.Request & { rawBody?: Buffer }).rawBody = buf;
+    },
+  })
+);
 app.use(
   '/uploads',
   express.static(uploadsDir, {
@@ -98,6 +105,8 @@ app.use('/api/auth/mfa/verify', authLimiter);
 app.use('/api/profile/security/password', authLimiter);
 app.use('/api/profile/security/contact-change/request', authLimiter);
 app.use('/api/profile/security/contact-change/confirm', authLimiter);
+app.use('/api/orders', checkoutLimiter);
+app.use('/api/payments', checkoutLimiter);
 app.use('/api', requireCsrf);
 
 app.get('/api/health', async (_req, res) => {

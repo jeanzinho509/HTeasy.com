@@ -2,10 +2,11 @@ import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { couponService } from '../services/coupon.service';
 
-const validateCouponSchema = z.object({
-  code: z.string().trim().min(2).max(40),
-  subtotalCents: z.number().int().min(0).optional(),
-});
+const validateCouponSchema = z
+  .object({
+    code: z.string().trim().min(2).max(40),
+  })
+  .strict();
 
 const createCouponSchema = z.object({
   code: z
@@ -44,12 +45,8 @@ export const couponController = {
 
   async validate(req: Request, res: Response, next: NextFunction) {
     try {
-      const { code, subtotalCents } = validateCouponSchema.parse(req.body);
-      const result = await couponService.validateForUser(
-        req.user!.id,
-        code,
-        subtotalCents
-      );
+      const { code } = validateCouponSchema.parse(req.body);
+      const result = await couponService.validateForUser(req.user!.id, code);
       return res.json(result);
     } catch (err) {
       return next(err);

@@ -2,6 +2,10 @@ import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { orderService } from '../services/order.service';
 import { ALL_PAYMENT_PROVIDERS } from '../lib/payments';
+import {
+  extractIdempotencyKey,
+  runWithIdempotency,
+} from '../lib/idempotency';
 
 const createOrderSchema = z.object({
   fulfillmentType: z.enum(['DELIVERY', 'PICKUP']).default('DELIVERY'),
@@ -26,8 +30,26 @@ export const orderController = {
   async create(req: Request, res: Response, next: NextFunction) {
     try {
       const data = createOrderSchema.parse(req.body);
-      const order = await orderService.createFromCart(req.user!.id, data);
-      return res.status(201).json({ order });
+      const idempotencyKey = extractIdempotencyKey(
+        req.headers['idempotency-key']
+      );
+
+      const { status, body, replayed } = await runWithIdempotency({
+        userId: req.user!.id,
+        scope: 'POST:/api/orders',
+        key: idempotencyKey,
+        payload: data,
+        successStatus: 201,
+        execute: async () => {
+          const order = await orderService.createFromCart(req.user!.id, data);
+          return { order };
+        },
+      });
+
+      if (replayed) {
+        res.setHeader('Idempotency-Replayed', 'true');
+      }
+      return res.status(status).json(body);
     } catch (err) {
       return next(err);
     }

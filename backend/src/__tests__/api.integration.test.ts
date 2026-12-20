@@ -7,6 +7,19 @@ import {
   cleanupTestUsers,
   promoteUserWithMfa,
 } from './helpers/authTestHelper';
+import { signWebhookPayload } from '../lib/webhookSignature';
+
+function sendSignedWebhook(payload: Record<string, unknown>, secret: string) {
+  const raw = JSON.stringify(payload);
+  const { timestamp, signature } = signWebhookPayload(raw, secret);
+  return request(app)
+    .post('/api/payments/webhook/simulated')
+    .set('Content-Type', 'application/json')
+    .set('x-webhook-timestamp', timestamp)
+    .set('x-webhook-signature', signature)
+    .send(raw);
+}
+
 
 describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
   const runId = Date.now();
@@ -210,16 +223,16 @@ describe('HTEasy API — Security, RBAC, and Purchase Flow', () => {
       .set('Authorization', `Bearer ${otherBuyerToken}`);
     expect(snoopingRes.status).toBe(403);
 
-    const badWebhook = await request(app)
-      .post('/api/payments/webhook/simulated')
-      .set('x-webhook-secret', 'wrong-secret')
-      .send({ externalId: paymentExternalId, event: 'payment.succeeded' });
+    const badWebhook = await sendSignedWebhook(
+      { externalId: paymentExternalId, event: 'payment.succeeded' },
+      'wrong-secret'
+    );
     expect(badWebhook.status).toBe(401);
 
-    const validWebhook = await request(app)
-      .post('/api/payments/webhook/simulated')
-      .set('x-webhook-secret', process.env.PAYMENT_WEBHOOK_SECRET!)
-      .send({ externalId: paymentExternalId, event: 'payment.succeeded' });
+    const validWebhook = await sendSignedWebhook(
+      { externalId: paymentExternalId, event: 'payment.succeeded' },
+      process.env.PAYMENT_WEBHOOK_SECRET!
+    );
     expect(validWebhook.status).toBe(200);
     expect(validWebhook.body.order.status).toBe('PAID');
 

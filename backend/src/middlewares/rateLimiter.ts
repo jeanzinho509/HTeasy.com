@@ -26,3 +26,14 @@ export const authLimiter = rateLimit({
       'Twòp tantativ koneksyon. Tanpri tann 15 minit anvan ou eseye ankò.',
   },
 });
+
+export const checkoutLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: process.env.NODE_ENV === 'test' ? 500 : 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    code: 'TOO_MANY_REQUESTS',
+    message: 'Ou fè twòp tantativ peman oswa kòmand. Tann kèk minit.',
+  },
+});
