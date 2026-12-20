@@ -46,6 +46,7 @@ interface AuthContextValue {
   isLoading: boolean;
   aal: 'aal1' | 'aal2';
   mfaRequired: boolean;
+  mfaFactorId: string | null; // <-- novo
   mfaSetupRequired: boolean;
   login: (input: LoginInput) => Promise<LoginResult>;
   register: (input: RegisterInput) => Promise<RegisterResult>;
@@ -63,12 +64,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [aal, setAal] = useState<'aal1' | 'aal2'>('aal1');
   const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null); // <-- novo
   const [mfaSetupRequired, setMfaSetupRequired] = useState(false);
 
   const refreshUser = useCallback(async (): Promise<User | null> => {
     const token = await getStoredToken();
     if (!token) {
       setUser(null);
+      setMfaFactorId(null); // <-- novo
       return null;
     }
 
@@ -77,11 +80,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user: User;
         aal?: 'aal1' | 'aal2';
         mfaRequired?: boolean;
+        mfaFactorId?: string | null; // <-- novo
         mfaSetupRequired?: boolean;
       }>('/auth/me');
       setUser(data.user);
       setAal(data.aal || 'aal1');
       setMfaRequired(Boolean(data.mfaRequired));
+      setMfaFactorId(data.mfaFactorId ?? null); // <-- novo
       setMfaSetupRequired(Boolean(data.mfaSetupRequired));
       return data.user;
     } catch {
@@ -89,6 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setAal('aal1');
       setMfaRequired(false);
+      setMfaFactorId(null); // <-- novo
       setMfaSetupRequired(false);
       return null;
     }
@@ -104,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [refreshUser]);
 
-  async function login(input: LoginInput): Promise<LoginResult> {
+  const login = useCallback(async (input: LoginInput): Promise<LoginResult> => {
     const { data } = await api.post<
       LoginResult & { token: string; refreshToken?: string }
     >('/auth/login', input);
@@ -113,6 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
     setAal(data.aal || 'aal1');
     setMfaRequired(Boolean(data.mfaRequired));
+    setMfaFactorId(data.mfaFactorId ?? null); // <-- novo
     setMfaSetupRequired(Boolean(data.mfaSetupRequired));
 
     return {
@@ -122,39 +129,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       mfaFactorId: data.mfaFactorId ?? null,
       mfaSetupRequired: Boolean(data.mfaSetupRequired),
     };
-  }
+  }, []);
 
-  async function register(input: RegisterInput): Promise<RegisterResult> {
-    const { data } = await api.post<
-      RegisterResult & { token: string; refreshToken?: string }
-    >('/auth/register', input);
+  const register = useCallback(
+    async (input: RegisterInput): Promise<RegisterResult> => {
+      const { data } = await api.post<
+        RegisterResult & { token: string; refreshToken?: string }
+      >('/auth/register', input);
 
-    await setStoredSessionTokens(data.token, data.refreshToken ?? null);
-    setUser(data.user);
-    setAal('aal1');
-    setMfaRequired(false);
-    setMfaSetupRequired(false);
+      await setStoredSessionTokens(data.token, data.refreshToken ?? null);
+      setUser(data.user);
+      setAal('aal1');
+      setMfaRequired(false);
+      setMfaFactorId(null); // <-- novo
+      setMfaSetupRequired(false);
 
-    return data;
-  }
+      return data;
+    },
+    []
+  );
 
-  async function verifyMfa(factorId: string, code: string): Promise<User> {
-    const { data } = await api.post<{
-      user: User;
-      token: string;
-      refreshToken?: string;
-      aal?: 'aal1' | 'aal2';
-    }>('/auth/mfa/verify', { factorId, code });
+  const verifyMfa = useCallback(
+    async (factorId: string, code: string): Promise<User> => {
+      const { data } = await api.post<{
+        user: User;
+        token: string;
+        refreshToken?: string;
+        aal?: 'aal1' | 'aal2';
+      }>('/auth/mfa/verify', { factorId, code });
 
-    await setStoredSessionTokens(data.token, data.refreshToken ?? null);
-    setUser(data.user);
-    setAal(data.aal || 'aal2');
-    setMfaRequired(false);
-    setMfaSetupRequired(false);
-    return data.user;
-  }
+      await setStoredSessionTokens(data.token, data.refreshToken ?? null);
+      setUser(data.user);
+      setAal(data.aal || 'aal2');
+      setMfaRequired(false);
+      setMfaFactorId(null); // <-- novo
+      setMfaSetupRequired(false);
+      return data.user;
+    },
+    []
+  );
 
-  async function logout() {
+  const logout = useCallback(async () => {
     try {
       await api.post('/auth/logout');
     } catch {
@@ -164,20 +179,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setAal('aal1');
       setMfaRequired(false);
+      setMfaFactorId(null); // <-- novo
       setMfaSetupRequired(false);
     }
-  }
+  }, []);
 
-  function updateUser(nextUser: User) {
+  const updateUser = useCallback((nextUser: User) => {
     setUser(nextUser);
-  }
+  }, []);
 
-  async function setAuthSession(nextUser: User, token?: string) {
+  const setAuthSession = useCallback(async (nextUser: User, token?: string) => {
     if (token) {
       await setStoredSessionTokens(token);
     }
     setUser(nextUser);
-  }
+  }, []);
 
   return (
     <AuthContext.Provider
@@ -186,6 +202,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         aal,
         mfaRequired,
+        mfaFactorId, // <-- novo
         mfaSetupRequired,
         login,
         register,

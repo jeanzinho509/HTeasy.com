@@ -19,6 +19,7 @@ import { sellerApplicationRoutes } from './routes/sellerApplication.routes';
 import { apiLimiter, authLimiter } from './middlewares/rateLimiter';
 import { requireCsrf } from './middlewares/csrf';
 import { errorHandler } from './middlewares/errorHandler';
+import { AppError } from './lib/appError';
 
 export const app = express();
 
@@ -62,7 +63,9 @@ app.use(
         callback(null, true);
         return;
       }
-      callback(new Error('Origin not allowed by CORS'));
+      callback(
+     new AppError('CORS_NOT_ALLOWED', 'Orijin sa a pa otorize.', 403)
+      );
     },
     credentials: true,
     allowedHeaders: [
@@ -76,7 +79,13 @@ app.use(
 
 app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));
-app.use('/uploads', express.static(uploadsDir));
+app.use(
+  '/uploads',
+  express.static(uploadsDir, {
+    dotfiles: 'ignore',
+    index: false,
+  })
+);
 
 app.use('/api', apiLimiter);
 app.use('/api/auth/login', authLimiter);
@@ -114,7 +123,7 @@ app.use('/api/uploads', uploadRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/coupons', couponRoutes);
 app.use('/api/seller-applications', sellerApplicationRoutes);
-app.use('/api', (_req, res) => {
+app.use((_req, res) => {
   res.status(404).json({
     code: 'ROUTE_NOT_FOUND',
     message: 'Resous ou chèche a pa egziste.',

@@ -11,6 +11,8 @@ import { CartProvider } from '../contexts/CartContext';
 import { FirstLaunchPreferencesModal } from '../components/FirstLaunchPreferencesModal';
 import { configureForegroundNotifications } from '../lib/pushNotifications';
 import { colors } from '../theme/colors';
+import { MfaResumeModal } from '../components/MfaResumeModal';
+
 
 configureForegroundNotifications();
 
@@ -112,6 +114,7 @@ export default function RootLayout() {
               <Stack.Screen name="become-seller" options={{ title: 'HTEasy' }} />
             </Stack>
             <FirstLaunchPreferencesModal />
+            <MfaResumeModal/>
           </CartProvider>
         </NotificationProvider>
       </CurrencyProvider>

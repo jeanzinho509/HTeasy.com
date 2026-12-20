@@ -151,17 +151,30 @@ export const authController = {
     }
   },
 
-  async me(req: Request, res: Response, next: NextFunction) {
+ async me(req: Request, res: Response, next: NextFunction) {
     try {
       const user = await authService.getProfile(req.user!.id);
       const csrfToken = ensureCsrfCookie(req, res);
       const isPrivileged = user.role === 'SELLER' || user.role === 'ADMIN';
+      const mfaRequired = user.twoFactorEnabled && req.user!.aal !== 'aal2';
+
+      let mfaFactorId: string | null = null;
+      if (mfaRequired) {
+        const factors = await authService.listMfaFactors(
+          req.user!.supabaseUserId
+        );
+        const verifiedTotp = factors.find(
+          (f) => f.type === 'totp' && f.status === 'verified'
+        );
+        mfaFactorId = verifiedTotp?.id ?? null;
+      }
 
       return res.status(200).json({
         user,
         csrfToken,
         aal: req.user!.aal,
-        mfaRequired: user.twoFactorEnabled && req.user!.aal !== 'aal2',
+        mfaRequired,
+        mfaFactorId,
         mfaSetupRequired: isPrivileged && !user.twoFactorEnabled,
       });
     } catch (err) {

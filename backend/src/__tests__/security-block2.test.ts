@@ -6,8 +6,11 @@ import { prisma } from '../lib/prisma';
 import {
   cleanupTestUsers,
   enrollAndVerifyMfa,
+  generateTotpCode,
   promoteUserWithMfa,
 } from './helpers/authTestHelper';
+
+
 
 describe('Security Block 2 — Supabase Auth, HttpOnly Cookies, CSRF, 2FA, Onboarding & Contact Change', () => {
   const stamp = Date.now();
@@ -319,5 +322,166 @@ describe('Security Block 2 — Supabase Auth, HttpOnly Cookies, CSRF, 2FA, Onboa
     // Confirma trava de ~48h (entre 47h e 49h)
     expect(lockMs).toBeGreaterThan(47 * 60 * 60 * 1000);
     expect(lockMs).toBeLessThan(49 * 60 * 60 * 1000);
+  });
+
+  it('resumes interrupted 2FA session via /api/auth/me without losing login', async () => {
+    const email = `sec2.mfaresume.${stamp}@hteasy.test`;
+
+    const regRes = await request(app).post('/api/auth/register').send({
+      name: 'MFA Resume Seller',
+      email,
+      password,
+    });
+    expect(regRes.status).toBe(201);
+    const userId = regRes.body.user.id as string;
+    createdUserIds.push(userId);
+
+    const promoted = await promoteUserWithMfa(
+      userId,
+      regRes.body.token,
+      'SELLER'
+    );
+
+    // Novo login começa em aal1 (aguardando código 2FA)
+    const loginRes = await request(app).post('/api/auth/login').send({
+      email,
+      password,
+    });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.aal).toBe('aal1');
+    expect(loginRes.body.mfaRequired).toBe(true);
+    expect(loginRes.body.mfaFactorId).toBe(promoted.factorId);
+
+    const aal1Token = loginRes.body.token as string;
+
+    // Simula app morto / aba recarregada: cliente consulta /api/auth/me com o token aal1
+    const meRes = await request(app)
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${aal1Token}`);
+    expect(meRes.status).toBe(200);
+    expect(meRes.body.aal).toBe('aal1');
+    expect(meRes.body.mfaRequired).toBe(true);
+    expect(meRes.body.mfaFactorId).toBe(promoted.factorId);
+
+    // Enquanto não conclui o 2FA, rota privilegiada segue bloqueada (403)
+    const blockedSeller = await request(app)
+      .get('/api/seller/stats')
+      .set('Authorization', `Bearer ${aal1Token}`);
+    expect(blockedSeller.status).toBe(403);
+    expect(blockedSeller.body.code).toBe('MFA_VERIFICATION_REQUIRED');
+
+    // Usuário cola o código TOTP retomando com o mfaFactorId vindo de /auth/me
+    const verifyRes = await request(app)
+      .post('/api/auth/mfa/verify')
+      .set('Authorization', `Bearer ${aal1Token}`)
+      .send({
+        factorId: meRes.body.mfaFactorId,
+        code: generateTotpCode(promoted.secret),
+      });
+    expect(verifyRes.status).toBe(200);
+    expect(verifyRes.body.aal).toBe('aal2');
+
+    // Após retomar e concluir o 2FA, acesso ao painel libera
+    const okSeller = await request(app)
+      .get('/api/seller/stats')
+      .set('Authorization', `Bearer ${verifyRes.body.token}`);
+    expect(okSeller.status).toBe(200);
+  });
+
+  it('enforces single-use and 30-minute expiration on password reset tokens', async () => {
+    const email = `sec2.reset.${stamp}@hteasy.test`;
+
+    const regRes = await request(app).post('/api/auth/register').send({
+      name: 'Reset User',
+      email,
+      password,
+    });
+    expect(regRes.status).toBe(201);
+    const userId = regRes.body.user.id as string;
+    createdUserIds.push(userId);
+
+    const reqRes = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({ email });
+    expect(reqRes.status).toBe(200);
+    expect(reqRes.body.sent).toBe(true);
+
+    const record = await prisma.passwordResetToken.findFirst({
+      where: { userId, usedAt: null },
+      orderBy: { createdAt: 'desc' },
+    });
+    expect(record).not.toBeNull();
+
+    // Confirma janela de expiração de 30 minutos (não 1 hora)
+    const ttlMs = record!.expiresAt.getTime() - record!.createdAt.getTime();
+    expect(ttlMs).toBeGreaterThan(29 * 60 * 1000);
+    expect(ttlMs).toBeLessThanOrEqual(31 * 60 * 1000);
+
+    // Extrai token apenas quando devResetUrl está disponível (ambiente sem SMTP)
+    if (typeof reqRes.body.devResetUrl === 'string') {
+      const parsedUrl = new URL(reqRes.body.devResetUrl);
+      const rawToken = parsedUrl.searchParams.get('token')!;
+      expect(rawToken).toBeTruthy();
+
+      const firstUse = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ token: rawToken, newPassword: 'NewPassword456!' });
+      expect(firstUse.status).toBe(200);
+
+      // Reuso do mesmo token deve falhar (uso único)
+      const secondUse = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ token: rawToken, newPassword: 'AnotherPassword789!' });
+      expect(secondUse.status).toBe(400);
+      expect(secondUse.body.code).toBe('INVALID_OR_EXPIRED_TOKEN');
+    }
+
+    // Simula token expirado (> 30 min) e confirma recusa
+    const req2 = await request(app)
+      .post('/api/auth/forgot-password')
+      .send({ email });
+    expect(req2.status).toBe(200);
+
+    await prisma.passwordResetToken.updateMany({
+      where: { userId, usedAt: null },
+      data: { expiresAt: new Date(Date.now() - 60 * 1000) },
+    });
+
+    if (typeof req2.body.devResetUrl === 'string') {
+      const expiredToken = new URL(req2.body.devResetUrl).searchParams.get(
+        'token'
+      )!;
+      const expiredRes = await request(app)
+        .post('/api/auth/reset-password')
+        .send({ token: expiredToken, newPassword: 'ExpiredPassword123!' });
+      expect(expiredRes.status).toBe(400);
+      expect(expiredRes.body.code).toBe('INVALID_OR_EXPIRED_TOKEN');
+    }
+  });
+
+  it('rejects untrusted CORS origins without exposing Access-Control-Allow-Origin', async () => {
+    const res = await request(app)
+      .get('/api/health')
+      .set('Origin', 'https://site-malicioso.example');
+
+    expect(res.status).toBe(403);
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+
+  it('never exposes sensitive files (.env, .git, backups, or path traversal) via web', async () => {
+    const sensitivePaths = [
+      '/.env',
+      '/.git/config',
+      '/backup.sql',
+      '/uploads/../.env',
+      '/uploads/..%2F.env',
+    ];
+
+    for (const targetPath of sensitivePaths) {
+      const res = await request(app).get(targetPath);
+      expect(res.status).toBe(404);
+      expect(res.text).not.toContain('DATABASE_URL');
+      expect(res.text).not.toContain('SUPABASE_SERVICE_ROLE_KEY');
+    }
   });
 });

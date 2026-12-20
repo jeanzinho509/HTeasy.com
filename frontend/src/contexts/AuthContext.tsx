@@ -42,6 +42,7 @@ interface AuthContextValue {
   isLoading: boolean;
   aal: 'aal1' | 'aal2';
   mfaRequired: boolean;
+  mfaFactorId: string | null; // <-- novo
   mfaSetupRequired: boolean;
   login: (input: LoginInput) => Promise<LoginResult>;
   register: (input: RegisterInput) => Promise<RegisterResult>;
@@ -59,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [aal, setAal] = useState<'aal1' | 'aal2'>('aal1');
   const [mfaRequired, setMfaRequired] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null); // <-- novo
   const [mfaSetupRequired, setMfaSetupRequired] = useState(false);
 
   const refreshUser = useCallback(async (): Promise<User | null> => {
@@ -68,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         csrfToken?: string;
         aal?: 'aal1' | 'aal2';
         mfaRequired?: boolean;
+        mfaFactorId?: string | null; // <-- novo
         mfaSetupRequired?: boolean;
       }>('/auth/me');
 
@@ -77,12 +80,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       setAal(data.aal || 'aal1');
       setMfaRequired(Boolean(data.mfaRequired));
+      setMfaFactorId(data.mfaFactorId ?? null); // <-- novo
       setMfaSetupRequired(Boolean(data.mfaSetupRequired));
       return data.user;
     } catch {
       setUser(null);
       setAal('aal1');
       setMfaRequired(false);
+      setMfaFactorId(null); // <-- novo
       setMfaSetupRequired(false);
       return null;
     }
@@ -106,9 +111,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(async (input: LoginInput): Promise<LoginResult> => {
-    const { data } = await api.post<
-      LoginResult & { csrfToken?: string }
-    >('/auth/login', input);
+    const { data } = await api.post<LoginResult & { csrfToken?: string }>(
+      '/auth/login',
+      input
+    );
 
     if (data.csrfToken) {
       setCsrfToken(data.csrfToken);
@@ -117,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(data.user);
     setAal(data.aal || 'aal1');
     setMfaRequired(Boolean(data.mfaRequired));
+    setMfaFactorId(data.mfaFactorId ?? null); // <-- novo
     setMfaSetupRequired(Boolean(data.mfaSetupRequired));
 
     return {
@@ -141,6 +148,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       setAal('aal1');
       setMfaRequired(false);
+      setMfaFactorId(null); // <-- novo
       setMfaSetupRequired(false);
 
       return data;
@@ -163,6 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(data.user);
       setAal(data.aal || 'aal2');
       setMfaRequired(false);
+      setMfaFactorId(null); // <-- novo
       setMfaSetupRequired(false);
       return data.user;
     },
@@ -179,6 +188,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(null);
       setAal('aal1');
       setMfaRequired(false);
+      setMfaFactorId(null); // <-- novo
       setMfaSetupRequired(false);
     }
   }, []);
@@ -197,6 +207,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isLoading,
         aal,
         mfaRequired,
+        mfaFactorId, // <-- novo
         mfaSetupRequired,
         login,
         register,

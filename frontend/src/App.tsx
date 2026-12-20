@@ -26,6 +26,7 @@ import {ResetPasswordPage} from './pages/ResetPasswordPage';
 import { EmailVerificationBanner } from './components/layout/EmailVerificationBanner';
 import { VerifyEmailPage } from './pages/VerifyEmailPage';
 import { BecomeSellerPage } from './pages/BecomeSellerPage';
+import { MfaResumeModal } from './components/security/MfaResumeModal';
 
 export function App() {
   return (
@@ -34,6 +35,7 @@ export function App() {
         <CurrencyProvider>
         <CartProvider>
           <BrowserRouter>
+          <MfaResumeModal/>
             <div className="flex min-h-screen flex-col">
               <Header />
               <EmailVerificationBanner />
