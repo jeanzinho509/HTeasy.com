@@ -52,6 +52,7 @@ export interface User {
   phoneVerified?: boolean;
   wantsToSell?: boolean;
   sellerStatus?: SellerApplicationStatus;
+  withdrawalLockedUntil?: string | null;
   cookieAnalytics?: boolean;
   cookieMarketing?: boolean;
   createdAt: string;

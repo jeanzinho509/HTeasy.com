@@ -1,10 +1,12 @@
 import { useState, type FormEvent } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { LogOut, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 
 export function MfaResumeModal() {
+  const { t } = useTranslation();
   const location = useLocation();
   const { user, mfaRequired, mfaFactorId, verifyMfa, logout } = useAuth();
 
@@ -33,8 +35,9 @@ export function MfaResumeModal() {
     } catch (err) {
       setError(
         axios.isAxiosError(err)
-          ? err.response?.data?.message || 'Kòd 2FA a pa kòrèk.'
-          : 'Kòd 2FA a pa kòrèk.'
+          ? err.response?.data?.message ||
+              t('profile.security.mfaResume.invalidCode')
+          : t('profile.security.mfaResume.invalidCode')
       );
     } finally {
       setSubmitting(false);
@@ -42,18 +45,21 @@ export function MfaResumeModal() {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 px-4"
+    >
       <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
         <div className="flex items-center gap-2 text-brand-primary">
           <ShieldCheck size={22} />
           <h2 className="text-lg font-bold text-gray-900">
-            Konfime kòd 2FA pou kontinye
+            {t('profile.security.mfaResume.title')}
           </h2>
         </div>
 
         <p className="mt-1.5 text-sm text-gray-600">
-          Sesyon ou an ({user.email}) rete ouvri. Antre kòd 6 chif ki nan
-          aplikasyon Authenticator ou a.
+          {t('profile.security.mfaResume.subtitle', { email: user.email })}
         </p>
 
         {error && (
@@ -63,21 +69,30 @@ export function MfaResumeModal() {
         )}
 
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-          <input
-            type="text"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            pattern="\d{6}"
-            maxLength={6}
-            required
-            autoFocus
-            value={code}
-            onChange={(e) =>
-              setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-            }
-            placeholder="000000"
-            className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-center font-mono text-xl tracking-[0.35em] outline-none focus:border-brand-primary"
-          />
+          <div>
+            <label
+              htmlFor="mfa-resume-code"
+              className="mb-1 block text-xs font-semibold text-gray-700"
+            >
+              {t('profile.security.mfaResume.codeLabel')}
+            </label>
+            <input
+              id="mfa-resume-code"
+              type="text"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              pattern="\d{6}"
+              maxLength={6}
+              required
+              autoFocus
+              value={code}
+              onChange={(e) =>
+                setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+              }
+              placeholder="000000"
+              className="w-full rounded-md border border-gray-300 px-3 py-2.5 text-center font-mono text-xl tracking-[0.35em] outline-none focus:border-brand-primary"
+            />
+          </div>
 
           <div className="flex items-center justify-between gap-3">
             <button
@@ -86,7 +101,7 @@ export function MfaResumeModal() {
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-gray-300 px-3.5 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
             >
               <LogOut size={14} />
-              Dekonekte
+              {t('profile.security.mfaResume.signOut')}
             </button>
 
             <button
@@ -94,7 +109,9 @@ export function MfaResumeModal() {
               disabled={submitting || code.length !== 6}
               className="cursor-pointer rounded-md bg-brand-primary px-5 py-2 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:opacity-60"
             >
-              {submitting ? 'Ap verifye...' : 'Konfime 2FA'}
+              {submitting
+                ? t('profile.security.mfaResume.verifying')
+                : t('profile.security.mfaResume.confirm')}
             </button>
           </div>
         </form>

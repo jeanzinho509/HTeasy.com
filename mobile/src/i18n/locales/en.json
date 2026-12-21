@@ -311,7 +311,9 @@
       "usernameLabel": "Username",
       "usernamePlaceholder": "jean.hteasy",
       "saveButton": "Save profile",
-      "saving": "Saving..."
+      "saving": "Saving...",
+      "managedInSecurityHint": "For your security, email and phone changes are managed in the Security tab.",
+      "changeInSecurityAction": "Change in Security"
     },
     "addresses": {
       "addNew": "New address",
@@ -371,7 +373,48 @@
       "currentPassword": "Current password",
       "newPassword": "New password (at least 8 characters)",
       "changePasswordButton": "Update password",
-      "passwordUpdated": "Password updated successfully!"
+      "passwordUpdated": "Password updated successfully!",
+      "mfaResume": {
+        "title": "Confirm your 2FA code to continue",
+        "subtitle": "Your session ({{email}}) is still active. Enter the 6-digit code from your Authenticator app.",
+        "codeLabel": "6-digit code (Authenticator)",
+        "signOut": "Sign out",
+        "confirm": "Confirm 2FA",
+        "verifying": "Verifying...",
+        "invalidCode": "Invalid 2FA code. Check your Authenticator app and try again."
+      },
+      "contactChange": {
+        "title": "Protected email and phone change",
+        "subtitle": "Requires your current password and dual confirmation (old and new channel codes). After changing, withdrawals are locked for 48 hours.",
+        "currentEmail": "Current email",
+        "currentPhone": "Current phone",
+        "notSet": "Not set",
+        "tabEmail": "Change email",
+        "tabPhone": "Change phone",
+        "stepProgress": "Step {{current}} of {{total}}",
+        "newEmailLabel": "New email address",
+        "newEmailPlaceholder": "new@example.com",
+        "newPhoneLabel": "New phone number",
+        "newPhonePlaceholder": "+509 3700-0000",
+        "currentPasswordLabel": "Current password (to confirm your identity)",
+        "requestButton": "Send verification codes",
+        "requesting": "Sending codes...",
+        "codesSentHint": "We sent two 6-digit codes valid for 30 minutes. Enter both to complete the change.",
+        "oldCodeLabel": "Code sent to current email (6 digits)",
+        "newCodeEmailLabel": "Code sent to new email (6 digits)",
+        "newCodePhoneLabel": "Code sent to new phone (6 digits)",
+        "devCodesTitle": "Test mode: generated verification codes",
+        "devOldCode": "Old channel code",
+        "devNewCode": "New channel code",
+        "confirmButton": "Confirm change",
+        "confirming": "Confirming...",
+        "cancelButton": "Cancel",
+        "successEmail": "Your email address has been updated! For your security, withdrawals are locked for 48 hours.",
+        "successPhone": "Your phone number has been updated! For your security, withdrawals are locked for 48 hours.",
+        "withdrawalLockTitle": "48-hour withdrawal security lock active",
+        "withdrawalLockDesc": "Due to a recent contact change, withdrawals are locked until {{date}}.",
+        "phoneProdNote": "SMS verification for phone numbers will be activated with carriers in production. In test environments, codes are displayed on screen."
+      }
     },
     "privacy": {
       "cookiesTitle": "Cookie settings",
@@ -397,7 +440,12 @@
       "USERNAME_ALREADY_EXISTS": "This username is already taken.",
       "INVALID_CURRENT_PASSWORD": "Current password is incorrect.",
       "VALIDATION_ERROR": "Invalid data. Please check the fields.",
-      "GENERIC": "Something went wrong. Please try again."
+      "GENERIC": "Something went wrong. Please try again.",
+      "SENSITIVE_CHANGE_REQUIRES_VERIFICATION": "To change your email or phone, use the Security tab with dual verification.",
+      "SAME_VALUE": "The new value must be different from your current one.",
+      "CONTACT_UNAVAILABLE": "This contact cannot be used. Check your details and try again.",
+      "INVALID_OR_EXPIRED_CODE": "The verification codes are invalid or expired (30 min). Request new codes.",
+      "SMS_CHANNEL_UNAVAILABLE": "SMS phone changes are not yet active in production. They will be enabled during carrier integrations."
     }
   },
   "payment": {
@@ -664,7 +712,7 @@
     "makePrimary": "Set as main",
     "uploadError": "Could not upload the image. Check the format (JPG, PNG, WEBP) and size (max 5 MB)."
   },
- "cookieBanner": {
+  "cookieBanner": {
     "title": "Cookie preferences on HTEasy",
     "description": "We use essential cookies to keep your session and shopping cart working, along with optional cookies to measure platform performance.",
     "cookiePolicyLink": "Cookie Policy",

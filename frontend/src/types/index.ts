@@ -98,6 +98,7 @@ export interface User {
   createdAt: string;
   wantsToSell?: boolean;
   sellerStatus?: SellerApplicationStatus;
+  withdrawalLockedUntil?: string | null;
 }
 
 export interface Address {

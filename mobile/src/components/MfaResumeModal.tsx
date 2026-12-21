@@ -7,19 +7,25 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { usePathname } from 'expo-router';
+import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { LogOut, ShieldCheck } from 'lucide-react-native';
 import { useAuth } from '../contexts/AuthContext';
 import { colors } from '../theme/colors';
 
 export function MfaResumeModal() {
+  const { t } = useTranslation();
+  const pathname = usePathname();
   const { user, mfaRequired, mfaFactorId, verifyMfa, logout } = useAuth();
 
   const [code, setCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const visible = Boolean(user && mfaRequired && mfaFactorId);
+  const visible = Boolean(
+    user && mfaRequired && mfaFactorId && pathname !== '/auth/login'
+  );
 
   async function handleConfirm() {
     if (!mfaFactorId || code.length !== 6) return;
@@ -31,8 +37,9 @@ export function MfaResumeModal() {
     } catch (err) {
       setError(
         axios.isAxiosError(err)
-          ? err.response?.data?.message || 'Kòd 2FA a pa kòrèk.'
-          : 'Kòd 2FA a pa kòrèk.'
+          ? err.response?.data?.message ||
+              t('profile.security.mfaResume.invalidCode')
+          : t('profile.security.mfaResume.invalidCode')
       );
     } finally {
       setSubmitting(false);
@@ -45,12 +52,15 @@ export function MfaResumeModal() {
         <View style={styles.card}>
           <View style={styles.header}>
             <ShieldCheck size={22} color={colors.brandPrimary} />
-            <Text style={styles.title}>Konfime kòd 2FA</Text>
+            <Text style={styles.title}>
+              {t('profile.security.mfaResume.title')}
+            </Text>
           </View>
 
           <Text style={styles.subtitle}>
-            Sesyon ou an rete ouvri. Kole kòd 6 chif aplikasyon Authenticator
-            ou a pou kontinye.
+            {user?.email
+              ? t('profile.security.mfaResume.subtitle', { email: user.email })
+              : t('profile.security.twoFactorDesc')}
           </Text>
 
           {error ? <Text style={styles.error}>{error}</Text> : null}
@@ -70,7 +80,9 @@ export function MfaResumeModal() {
           <View style={styles.actions}>
             <Pressable onPress={() => logout()} style={styles.outlineBtn}>
               <LogOut size={15} color={colors.textPrimary} />
-              <Text style={styles.outlineBtnText}>Dekonekte</Text>
+              <Text style={styles.outlineBtnText}>
+                {t('profile.security.mfaResume.signOut')}
+              </Text>
             </Pressable>
 
             <Pressable
@@ -82,7 +94,9 @@ export function MfaResumeModal() {
               ]}
             >
               <Text style={styles.primaryBtnText}>
-                {submitting ? 'Ap verifye...' : 'Konfime'}
+                {submitting
+                  ? t('profile.security.mfaResume.verifying')
+                  : t('profile.security.mfaResume.confirm')}
               </Text>
             </Pressable>
           </View>

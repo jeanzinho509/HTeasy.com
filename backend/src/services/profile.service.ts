@@ -207,6 +207,19 @@ export const profileService = {
   },
 
   async requestContactChange(userId: string, input: RequestContactChangeInput) {
+    // Em produção sem provedor de SMS configurado, bloqueia troca de telefone antes de gerar códigos
+    if (
+      input.type === 'PHONE' &&
+      process.env.NODE_ENV === 'production' &&
+      !process.env.SMS_PROVIDER
+    ) {
+      throw new AppError(
+        'SMS_CHANNEL_UNAVAILABLE',
+        'Chanjman telefòn pa SMS poko aktif nan pwodiksyon.',
+        503
+      );
+    }
+
     const user = await prisma.user.findUnique({
       where: { id: userId },
       select: {

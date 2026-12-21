@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import crypto from 'node:crypto';
 import { describe, it, expect, afterAll } from 'vitest';
 import request from 'supertest';
 import { app } from '../app';
@@ -322,6 +323,18 @@ describe('Security Block 2 — Supabase Auth, HttpOnly Cookies, CSRF, 2FA, Onboa
     // Confirma trava de ~48h (entre 47h e 49h)
     expect(lockMs).toBeGreaterThan(47 * 60 * 60 * 1000);
     expect(lockMs).toBeLessThan(49 * 60 * 60 * 1000);
+
+    // Reuso da mesma solicitação de troca de contato deve falhar (uso único)
+    const reuseConfirm = await request(app)
+      .post('/api/profile/security/contact-change/confirm')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        requestId: reqRes.body.requestId,
+        oldCode: reqRes.body.devOldCode,
+        newCode: reqRes.body.devNewCode,
+      });
+    expect(reuseConfirm.status).toBe(400);
+    expect(reuseConfirm.body.code).toBe('INVALID_OR_EXPIRED_CODE');
   });
 
   it('resumes interrupted 2FA session via /api/auth/me without losing login', async () => {
@@ -417,55 +430,71 @@ describe('Security Block 2 — Supabase Auth, HttpOnly Cookies, CSRF, 2FA, Onboa
     expect(ttlMs).toBeGreaterThan(29 * 60 * 1000);
     expect(ttlMs).toBeLessThanOrEqual(31 * 60 * 1000);
 
-    // Extrai token apenas quando devResetUrl está disponível (ambiente sem SMTP)
+    // Garante teste determinístico mesmo se SMTP estiver ativo no ambiente
+    let rawToken: string;
     if (typeof reqRes.body.devResetUrl === 'string') {
-      const parsedUrl = new URL(reqRes.body.devResetUrl);
-      const rawToken = parsedUrl.searchParams.get('token')!;
-      expect(rawToken).toBeTruthy();
-
-      const firstUse = await request(app)
-        .post('/api/auth/reset-password')
-        .send({ token: rawToken, newPassword: 'NewPassword456!' });
-      expect(firstUse.status).toBe(200);
-
-      // Reuso do mesmo token deve falhar (uso único)
-      const secondUse = await request(app)
-        .post('/api/auth/reset-password')
-        .send({ token: rawToken, newPassword: 'AnotherPassword789!' });
-      expect(secondUse.status).toBe(400);
-      expect(secondUse.body.code).toBe('INVALID_OR_EXPIRED_TOKEN');
+      rawToken = new URL(reqRes.body.devResetUrl).searchParams.get('token')!;
+    } else {
+      rawToken = crypto.randomBytes(32).toString('hex');
+      const tokenHash = crypto
+        .createHash('sha256')
+        .update(rawToken)
+        .digest('hex');
+      await prisma.passwordResetToken.update({
+        where: { id: record!.id },
+        data: { tokenHash },
+      });
     }
+    expect(rawToken).toBeTruthy();
 
-    // Simula token expirado (> 30 min) e confirma recusa
-    const req2 = await request(app)
-      .post('/api/auth/forgot-password')
-      .send({ email });
-    expect(req2.status).toBe(200);
+    const firstUse = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: rawToken, newPassword: 'NewPassword456!' });
+    expect(firstUse.status).toBe(200);
 
-    await prisma.passwordResetToken.updateMany({
-      where: { userId, usedAt: null },
-      data: { expiresAt: new Date(Date.now() - 60 * 1000) },
+    // Reuso do mesmo token deve falhar (uso único)
+    const secondUse = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: rawToken, newPassword: 'AnotherPassword789!' });
+    expect(secondUse.status).toBe(400);
+    expect(secondUse.body.code).toBe('INVALID_OR_EXPIRED_TOKEN');
+
+    // Simula token expirado (> 30 min) e confirma recusa incondicional
+    const expiredRawToken = crypto.randomBytes(32).toString('hex');
+    const expiredHash = crypto
+      .createHash('sha256')
+      .update(expiredRawToken)
+      .digest('hex');
+    await prisma.passwordResetToken.create({
+      data: {
+        userId,
+        tokenHash: expiredHash,
+        expiresAt: new Date(Date.now() - 60 * 1000),
+      },
     });
 
-    if (typeof req2.body.devResetUrl === 'string') {
-      const expiredToken = new URL(req2.body.devResetUrl).searchParams.get(
-        'token'
-      )!;
-      const expiredRes = await request(app)
-        .post('/api/auth/reset-password')
-        .send({ token: expiredToken, newPassword: 'ExpiredPassword123!' });
-      expect(expiredRes.status).toBe(400);
-      expect(expiredRes.body.code).toBe('INVALID_OR_EXPIRED_TOKEN');
-    }
+    const expiredRes = await request(app)
+      .post('/api/auth/reset-password')
+      .send({ token: expiredRawToken, newPassword: 'ExpiredPassword123!' });
+    expect(expiredRes.status).toBe(400);
+    expect(expiredRes.body.code).toBe('INVALID_OR_EXPIRED_TOKEN');
   });
 
-  it('rejects untrusted CORS origins without exposing Access-Control-Allow-Origin', async () => {
+  it('rejects untrusted CORS origins (GET and OPTIONS preflight) without exposing Access-Control-Allow-Origin', async () => {
     const res = await request(app)
       .get('/api/health')
       .set('Origin', 'https://site-malicioso.example');
 
     expect(res.status).toBe(403);
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
+
+    const preflight = await request(app)
+      .options('/api/profile/security/contact-change/request')
+      .set('Origin', 'https://site-malicioso.example')
+      .set('Access-Control-Request-Method', 'POST');
+
+    expect(preflight.status).toBe(403);
+    expect(preflight.headers['access-control-allow-origin']).toBeUndefined();
   });
 
   it('never exposes sensitive files (.env, .git, backups, or path traversal) via web', async () => {
