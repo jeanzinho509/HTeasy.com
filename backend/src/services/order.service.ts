@@ -16,6 +16,7 @@ import {
 } from '../lib/payments';
 import { evaluateCoupon } from './coupon.service';
 import { notificationService } from './notification.service';
+import { escrowService } from './escrow.service';
 
 export interface CreateOrderInput {
   fulfillmentType?: FulfillmentType;
@@ -57,6 +58,19 @@ const orderInclude = {
   payment: true,
   shipment: true,
   address: true,
+  refundRequest: {
+    select: {
+      id: true,
+      status: true,
+      reason: true,
+      amountCents: true,
+      autoApproved: true,
+      reviewNote: true,
+      createdAt: true,
+      reviewedAt: true,
+      refundedAt: true,
+    },
+  },
 };
 
 function formatSavedAddress(address: Address): string {
@@ -547,6 +561,13 @@ export const orderService = {
           deliveredAt: existing.shipment?.deliveredAt ?? now,
         },
       });
+
+      // Opção 1: confirmação do comprador libera o saldo retido imediatamente para disponível
+      await escrowService.releaseOrderEscrow(
+        tx,
+        orderId,
+        'BUYER_CONFIRMED_RECEIPT'
+      );
     });
 
     const sellerIds = Array.from(

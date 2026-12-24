@@ -16,3 +16,7 @@ adminRoutes.get('/users', adminController.listUsers);
 adminRoutes.patch('/users/:id/role', adminController.updateUserRole);
 adminRoutes.get('/orders', adminController.listOrders);
 adminRoutes.patch('/orders/:id/status', adminController.updateOrderStatus);
+adminRoutes.get('/refunds', adminController.listRefunds);
+adminRoutes.patch('/refunds/:id/review', adminController.reviewRefund);
+adminRoutes.get('/withdrawals', adminController.listWithdrawals);
+adminRoutes.patch('/withdrawals/:id/review', adminController.reviewWithdrawal);

@@ -128,6 +128,13 @@ model User {
   sensitiveChangeRequests    SensitiveChangeRequest[]
   idempotencyKeys            IdempotencyKey[]
   couponRedemptions          CouponRedemption[]
+  sellerWallet               SellerWallet?
+  escrowEntries              EscrowEntry[]            @relation("SellerEscrowEntries")
+  payoutAccounts             PayoutAccount[]
+  withdrawals                WithdrawalRequest[]      @relation("SellerWithdrawals")
+  reviewedWithdrawals        WithdrawalRequest[]      @relation("WithdrawalReviewer")
+  requestedRefunds           RefundRequest[]          @relation("RefundRequester")
+  reviewedRefunds            RefundRequest[]          @relation("RefundReviewer")
 
   @@map("users")
 }
@@ -262,7 +269,10 @@ model Order {
   shipment         Shipment?
   coupon           Coupon?           @relation(fields: [couponId], references: [id], onDelete: SetNull)
   couponRedemption CouponRedemption?
+  escrowEntries    EscrowEntry[]
+  refundRequest    RefundRequest?
 
+  @@index([buyerId, createdAt])
   @@map("orders")
 }
 
@@ -301,7 +311,8 @@ model Payment {
   createdAt          DateTime        @default(now()) @map("created_at")
   updatedAt          DateTime        @updatedAt @map("updated_at")
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order          Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  refundRequests RefundRequest[]
 
   @@map("payments")
 }
@@ -533,3 +544,141 @@ model CouponRedemption {
   @@index([userId])
   @@map("coupon_redemptions")
 }
+
+enum EscrowStatus {
+  HELD
+  DISPUTED
+  RELEASED
+  REFUNDED
+}
+
+enum PayoutChannel {
+  MONCASH
+  NATCASH
+  BANK_ACCOUNT
+}
+
+enum WithdrawalStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  REJECTED
+  CANCELLED
+}
+
+enum RefundRequestStatus {
+  PENDING_ADMIN
+  AUTO_APPROVED
+  APPROVED
+  REJECTED
+}
+
+model SellerWallet {
+  id                  String   @id @default(uuid())
+  userId              String   @unique @map("user_id")
+  currency            Currency @default(USD)
+  heldCents           Int      @default(0) @map("held_cents")
+  availableCents      Int      @default(0) @map("available_cents")
+  totalWithdrawnCents Int      @default(0) @map("total_withdrawn_cents")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("seller_wallets")
+}
+
+model EscrowEntry {
+  id               String       @id @default(uuid())
+  orderId          String       @map("order_id")
+  sellerId         String       @map("seller_id")
+  grossCents       Int          @map("gross_cents")
+  platformFeeCents Int          @map("platform_fee_cents")
+  netCents         Int          @map("net_cents")
+  status           EscrowStatus @default(HELD)
+  releaseAt        DateTime?    @map("release_at")
+  releasedAt       DateTime?    @map("released_at")
+  releaseReason    String?      @map("release_reason")
+  refundedAt       DateTime?    @map("refunded_at")
+  createdAt        DateTime     @default(now()) @map("created_at")
+  updatedAt        DateTime     @updatedAt @map("updated_at")
+
+  order  Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  seller User  @relation("SellerEscrowEntries", fields: [sellerId], references: [id], onDelete: Cascade)
+
+  @@unique([orderId, sellerId])
+  @@index([sellerId, status, createdAt])
+  @@index([status, releaseAt])
+  @@map("escrow_entries")
+}
+
+model PayoutAccount {
+  id                String        @id @default(uuid())
+  userId            String        @map("user_id")
+  channel           PayoutChannel
+  accountLabel      String        @map("account_label")
+  accountHolderName String        @map("account_holder_name")
+  accountLast4      String        @map("account_last4")
+  encryptedDetails  String        @map("encrypted_details")
+  isDefault         Boolean       @default(false) @map("is_default")
+  isActive          Boolean       @default(true) @map("is_active")
+  createdAt         DateTime      @default(now()) @map("created_at")
+  updatedAt         DateTime      @updatedAt @map("updated_at")
+
+  user        User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  withdrawals WithdrawalRequest[]
+
+  @@index([userId, isActive, isDefault])
+  @@map("payout_accounts")
+}
+
+model WithdrawalRequest {
+  id              String           @id @default(uuid())
+  sellerId        String           @map("seller_id")
+  payoutAccountId String           @map("payout_account_id")
+  channel         PayoutChannel
+  amountCents     Int              @map("amount_cents")
+  currency        Currency         @default(USD)
+  status          WithdrawalStatus @default(PENDING)
+  reviewedById    String?          @map("reviewed_by_id")
+  reviewedAt      DateTime?        @map("reviewed_at")
+  rejectionReason String?          @map("rejection_reason")
+  processedAt     DateTime?        @map("processed_at")
+  createdAt       DateTime         @default(now()) @map("created_at")
+  updatedAt       DateTime         @updatedAt @map("updated_at")
+
+  seller        User          @relation("SellerWithdrawals", fields: [sellerId], references: [id], onDelete: Cascade)
+  payoutAccount PayoutAccount @relation(fields: [payoutAccountId], references: [id])
+  reviewedBy    User?         @relation("WithdrawalReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([sellerId, createdAt])
+  @@index([status, createdAt])
+  @@map("withdrawal_requests")
+}
+
+model RefundRequest {
+  id            String              @id @default(uuid())
+  orderId       String              @unique @map("order_id")
+  paymentId     String              @map("payment_id")
+  requestedById String              @map("requested_by_id")
+  reviewedById  String?             @map("reviewed_by_id")
+  reason        String
+  amountCents   Int                 @map("amount_cents")
+  status        RefundRequestStatus @default(PENDING_ADMIN)
+  autoApproved  Boolean             @default(false) @map("auto_approved")
+  reviewNote    String?             @map("review_note")
+  reviewedAt    DateTime?           @map("reviewed_at")
+  refundedAt    DateTime?           @map("refunded_at")
+  createdAt     DateTime            @default(now()) @map("created_at")
+  updatedAt     DateTime            @updatedAt @map("updated_at")
+
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payment     Payment @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  requestedBy User    @relation("RefundRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  reviewedBy  User?   @relation("RefundReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@index([requestedById, createdAt])
+  @@map("refund_requests")
+}
+
