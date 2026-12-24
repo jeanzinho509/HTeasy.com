@@ -21,15 +21,24 @@ import type { User } from '../../types';
 export default function LoginScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { login, verifyMfa } = useAuth();
+  const {
+    user,
+    mfaRequired,
+    mfaFactorId: sessionMfaFactorId,
+    login,
+    verifyMfa,
+    logout,
+  } = useAuth();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  const [localMfaFactorId, setLocalMfaFactorId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
+  const activeMfaFactorId =
+    localMfaFactorId || (mfaRequired ? sessionMfaFactorId : null);
 
   function finishNavigation(loggedUser: User, setupRequired: boolean) {
     if (loggedUser.emailVerified === false) {
@@ -43,7 +52,7 @@ export default function LoginScreen() {
     if (setupRequired) {
       Alert.alert(
         'HTEasy',
-        'Aktive 2FA nan Pwofil > Sekirite pou aksè Espas Vandè a.'
+        t('profile.security.twoFactorDesc')
       );
       router.replace('/profile/security');
       return;
@@ -72,7 +81,7 @@ export default function LoginScreen() {
       const result = await login({ email: email.trim(), password });
 
       if (result.mfaRequired && result.mfaFactorId) {
-        setMfaFactorId(result.mfaFactorId);
+        setLocalMfaFactorId(result.mfaFactorId);
         return;
       }
 
@@ -93,19 +102,28 @@ export default function LoginScreen() {
   }
 
   async function handleVerifyMfa() {
-    if (!mfaFactorId || mfaCode.length !== 6) return;
+    if (!activeMfaFactorId || mfaCode.length !== 6) return;
     setSubmitting(true);
     try {
-      const verifiedUser = await verifyMfa(mfaFactorId, mfaCode);
+      const verifiedUser = await verifyMfa(activeMfaFactorId, mfaCode);
+      setLocalMfaFactorId(null);
+      setMfaCode('');
       finishNavigation(verifiedUser, false);
     } catch (err) {
       const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message || t('auth.errors.GENERIC')
-        : t('auth.errors.GENERIC');
+        ? err.response?.data?.message ||
+          t('profile.security.mfaResume.invalidCode')
+        : t('profile.security.mfaResume.invalidCode');
       Alert.alert('HTEasy', msg);
     } finally {
       setSubmitting(false);
     }
+  }
+
+  async function handleCancelMfa() {
+    setLocalMfaFactorId(null);
+    setMfaCode('');
+    await logout();
   }
 
   return (
@@ -117,16 +135,20 @@ export default function LoginScreen() {
       >
         <ScrollView contentContainerStyle={styles.container}>
           <View style={styles.card}>
-            {mfaFactorId ? (
+            {activeMfaFactorId ? (
               <>
                 <View style={styles.mfaHeader}>
                   <ShieldCheck size={22} color={colors.brandPrimary} />
                   <Text style={styles.title}>
-                    {t('profile.security.twoFactorTitle')}
+                    {t('profile.security.mfaResume.title')}
                   </Text>
                 </View>
                 <Text style={styles.subtitle}>
-                  Antre kòd 6 chif ki nan aplikasyon Authenticator ou a.
+                  {user?.email
+                    ? t('profile.security.mfaResume.subtitle', {
+                        email: user.email,
+                      })
+                    : t('profile.security.twoFactorDesc')}
                 </Text>
 
                 <TextInput
@@ -150,7 +172,18 @@ export default function LoginScreen() {
                   ]}
                 >
                   <Text style={styles.submitBtnText}>
-                    {submitting ? t('auth.submitting') : t('auth.loginSubmit')}
+                    {submitting
+                      ? t('profile.security.mfaResume.verifying')
+                      : t('profile.security.mfaResume.confirm')}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={handleCancelMfa}
+                  style={{ alignItems: 'center', paddingVertical: 6 }}
+                >
+                  <Text style={styles.linkText}>
+                    {t('profile.security.mfaResume.signOut')}
                   </Text>
                 </Pressable>
               </>

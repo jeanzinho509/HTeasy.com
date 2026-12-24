@@ -179,7 +179,7 @@
       "EMAIL_ALREADY_EXISTS": "Já existe uma conta cadastrada com este e-mail.",
       "VALIDATION_ERROR": "Dados inválidos. Verifique os campos preenchidos.",
       "GENERIC": "Ocorreu um erro. Tente novamente.",
-     "INVALID_OR_EXPIRED_CODE": "O código de verificação é inválido ou expirou.",
+      "INVALID_OR_EXPIRED_CODE": "O código de verificação é inválido ou expirou.",
       "VERIFICATION_COOLDOWN": "Aguarde 1 minuto antes de solicitar um novo código."
     }
   },
@@ -309,7 +309,9 @@
       "usernameLabel": "Nome de usuário",
       "usernamePlaceholder": "jean.hteasy",
       "saveButton": "Salvar perfil",
-      "saving": "Salvando..."
+      "saving": "Salvando...",
+      "managedInSecurityHint": "Para sua segurança, a alteração de e-mail e telefone é feita na aba Segurança.",
+      "changeInSecurityAction": "Alterar em Segurança"
     },
     "addresses": {
       "addNew": "Novo endereço",
@@ -369,7 +371,48 @@
       "currentPassword": "Senha atual",
       "newPassword": "Nova senha (mínimo 8 caracteres)",
       "changePasswordButton": "Atualizar senha",
-      "passwordUpdated": "Senha alterada com sucesso!"
+      "passwordUpdated": "Senha alterada com sucesso!",
+      "mfaResume": {
+        "title": "Confirme o código 2FA para continuar",
+        "subtitle": "Sua sessão ({{email}}) continua ativa. Digite o código de 6 dígitos do seu aplicativo Authenticator.",
+        "codeLabel": "Código de 6 dígitos (Authenticator)",
+        "signOut": "Sair",
+        "confirm": "Confirmar 2FA",
+        "verifying": "Verificando...",
+        "invalidCode": "Código 2FA inválido. Confira seu aplicativo Authenticator e tente novamente."
+      },
+      "contactChange": {
+        "title": "Troca protegida de e-mail e telefone",
+        "subtitle": "Exige sua senha atual e confirmação dupla (códigos no canal antigo e no novo). Após a alteração, os saques ficam bloqueados por 48 horas.",
+        "currentEmail": "E-mail atual",
+        "currentPhone": "Telefone atual",
+        "notSet": "Não cadastrado",
+        "tabEmail": "Alterar e-mail",
+        "tabPhone": "Alterar telefone",
+        "stepProgress": "Passo {{current}} de {{total}}",
+        "newEmailLabel": "Novo endereço de e-mail",
+        "newEmailPlaceholder": "novo@exemplo.com",
+        "newPhoneLabel": "Novo número de telefone",
+        "newPhonePlaceholder": "+509 3700-0000",
+        "currentPasswordLabel": "Senha atual (para confirmar sua identidade)",
+        "requestButton": "Enviar códigos de verificação",
+        "requesting": "Enviando códigos...",
+        "codesSentHint": "Enviamos 2 códigos de 6 dígitos válidos por 30 minutos. Digite ambos para concluir a alteração.",
+        "oldCodeLabel": "Código enviado ao e-mail atual (6 dígitos)",
+        "newCodeEmailLabel": "Código enviado ao novo e-mail (6 dígitos)",
+        "newCodePhoneLabel": "Código enviado ao novo telefone (6 dígitos)",
+        "devCodesTitle": "Modo teste: códigos de verificação gerados",
+        "devOldCode": "Código do canal antigo",
+        "devNewCode": "Código do novo canal",
+        "confirmButton": "Confirmar alteração",
+        "confirming": "Confirmando...",
+        "cancelButton": "Cancelar",
+        "successEmail": "Seu e-mail foi alterado com sucesso! Para sua segurança, os saques ficam bloqueados por 48 horas.",
+        "successPhone": "Seu telefone foi alterado com sucesso! Para sua segurança, os saques ficam bloqueados por 48 horas.",
+        "withdrawalLockTitle": "Trava de segurança de saques ativa (48h)",
+        "withdrawalLockDesc": "Por segurança após uma troca recente de contato, os saques estão bloqueados até {{date}}.",
+        "phoneProdNote": "A verificação por SMS será ativada com as operadoras na fase de integrações reais. Em ambiente de testes, os códigos são exibidos na tela."
+      }
     },
     "privacy": {
       "cookiesTitle": "Configurações de Cookies",
@@ -395,7 +438,12 @@
       "USERNAME_ALREADY_EXISTS": "Este nome de usuário já está em uso.",
       "INVALID_CURRENT_PASSWORD": "A senha atual está incorreta.",
       "VALIDATION_ERROR": "Dados inválidos. Verifique os campos.",
-      "GENERIC": "Ocorreu um erro. Tente novamente."
+      "GENERIC": "Ocorreu um erro. Tente novamente.",
+      "SENSITIVE_CHANGE_REQUIRES_VERIFICATION": "Para alterar seu e-mail ou telefone, use a aba Segurança com dupla verificação.",
+      "SAME_VALUE": "O novo valor deve ser diferente do atual.",
+      "CONTACT_UNAVAILABLE": "Não foi possível usar este contato. Verifique os dados e tente novamente.",
+      "INVALID_OR_EXPIRED_CODE": "Os códigos são inválidos ou expiraram (30 min). Solicite novos códigos.",
+      "SMS_CHANNEL_UNAVAILABLE": "A troca de telefone por SMS ainda não está ativa em produção. Será liberada na etapa de integrações reais."
     }
   },
   "payment": {
@@ -656,7 +704,7 @@
     "makePrimary": "Definir como principal",
     "uploadError": "Não foi possível enviar a imagem. Verifique o formato (JPG, PNG, WEBP) e o tamanho (máx. 5 MB)."
   },
- "cookieBanner": {
+  "cookieBanner": {
     "title": "Preferências de cookies no HTEasy",
     "description": "Utilizamos cookies essenciais para manter sua sessão e seu carrinho funcionando, além de cookies opcionais para medir o desempenho da plataforma.",
     "cookiePolicyLink": "Política de Cookies",

@@ -92,7 +92,7 @@
       "GENERIC": "Impossible d'appliquer le coupon. Veuillez réessayer."
     }
   },
- "home": {
+  "home": {
     "heroTitle": "Achetez en Haïti ou depuis la diaspora",
     "heroSubtitle": "Payez par MonCash, NatCash ou carte en USD et HTG. Livraison en Haïti ou retrait gratuit chez le vendeur avec code de sécurité.",
     "exploreOffers": "Parcourir le catalogue",
@@ -311,7 +311,9 @@
       "usernameLabel": "Nom d'utilisateur",
       "usernamePlaceholder": "jean.hteasy",
       "saveButton": "Enregistrer le profil",
-      "saving": "Enregistrement..."
+      "saving": "Enregistrement...",
+      "managedInSecurityHint": "Pour votre sécurité, la modification de l'e-mail et du téléphone se fait dans l'onglet Sécurité.",
+      "changeInSecurityAction": "Modifier dans Sécurité"
     },
     "addresses": {
       "addNew": "Nouvelle adresse",
@@ -371,7 +373,48 @@
       "currentPassword": "Mot de passe actuel",
       "newPassword": "Nouveau mot de passe (au moins 8 caractères)",
       "changePasswordButton": "Mettre à jour le mot de passe",
-      "passwordUpdated": "Mot de passe modifié avec succès !"
+      "passwordUpdated": "Mot de passe modifié avec succès !",
+      "mfaResume": {
+        "title": "Confirmez le code 2FA pour continuer",
+        "subtitle": "Votre session ({{email}}) est restée ouverte. Saisissez le code à 6 chiffres de votre application Authenticator.",
+        "codeLabel": "Code à 6 chiffres (Authenticator)",
+        "signOut": "Se déconnecter",
+        "confirm": "Confirmer 2FA",
+        "verifying": "Vérification...",
+        "invalidCode": "Le code 2FA est incorrect. Vérifiez votre application Authenticator et réessayez."
+      },
+      "contactChange": {
+        "title": "Modification protégée de l'e-mail et du téléphone",
+        "subtitle": "Exige votre mot de passe actuel et une double confirmation (ancien et nouveau canal). Après modification, les retraits sont bloqués pendant 48 h.",
+        "currentEmail": "E-mail actuel",
+        "currentPhone": "Téléphone actuel",
+        "notSet": "Non renseigné",
+        "tabEmail": "Changer l'e-mail",
+        "tabPhone": "Changer le téléphone",
+        "stepProgress": "Étape {{current}} sur {{total}}",
+        "newEmailLabel": "Nouvelle adresse e-mail",
+        "newEmailPlaceholder": "nouveau@exemple.com",
+        "newPhoneLabel": "Nouveau numéro de téléphone",
+        "newPhonePlaceholder": "+509 3700-0000",
+        "currentPasswordLabel": "Mot de passe actuel (pour confirmer votre identité)",
+        "requestButton": "Envoyer les codes de vérification",
+        "requesting": "Envoi des codes...",
+        "codesSentHint": "Nous avons envoyé 2 codes à 6 chiffres valables 30 minutes. Saisissez les deux pour finaliser le changement.",
+        "oldCodeLabel": "Code reçu sur l'e-mail actuel (6 chiffres)",
+        "newCodeEmailLabel": "Code reçu sur le nouvel e-mail (6 chiffres)",
+        "newCodePhoneLabel": "Code reçu sur le nouveau téléphone (6 chiffres)",
+        "devCodesTitle": "Mode test : codes de vérification générés",
+        "devOldCode": "Code ancien canal",
+        "devNewCode": "Code nouveau canal",
+        "confirmButton": "Confirmer la modification",
+        "confirming": "Confirmation...",
+        "cancelButton": "Annuler",
+        "successEmail": "Votre adresse e-mail a été modifiée avec succès ! Pour votre sécurité, les retraits sont bloqués pendant 48 h.",
+        "successPhone": "Votre numéro de téléphone a été modifié avec succès ! Pour votre sécurité, les retraits sont bloqués pendant 48 h.",
+        "withdrawalLockTitle": "Verrouillage de sécurité des retraits actif (48 h)",
+        "withdrawalLockDesc": "Suite à une modification récente de vos coordonnées, les retraits sont bloqués jusqu'au {{date}}.",
+        "phoneProdNote": "La vérification par SMS sera activée avec les opérateurs en production. En environnement de test, les codes s'affichent à l'écran."
+      }
     },
     "privacy": {
       "cookiesTitle": "Paramètres des cookies",
@@ -397,7 +440,12 @@
       "USERNAME_ALREADY_EXISTS": "Ce nom d'utilisateur est déjà pris.",
       "INVALID_CURRENT_PASSWORD": "Le mot de passe actuel est incorrect.",
       "VALIDATION_ERROR": "Les données ne sont pas valides. Veuillez vérifier les champs.",
-      "GENERIC": "Une erreur s'est produite. Veuillez réessayer."
+      "GENERIC": "Une erreur s'est produite. Veuillez réessayer.",
+      "SENSITIVE_CHANGE_REQUIRES_VERIFICATION": "Pour modifier votre e-mail ou téléphone, utilisez l'onglet Sécurité avec double vérification.",
+      "SAME_VALUE": "La nouvelle valeur doit être différente de celle déjà enregistrée.",
+      "CONTACT_UNAVAILABLE": "Impossible d'utiliser ces coordonnées. Vérifiez vos informations et réessayez.",
+      "INVALID_OR_EXPIRED_CODE": "Les codes sont incorrects ou la demande a expiré (30 min). Demandez de nouveaux codes.",
+      "SMS_CHANNEL_UNAVAILABLE": "La modification du téléphone par SMS n'est pas encore active en production. Elle sera activée lors des intégrations opérateurs."
     }
   },
   "payment": {
@@ -664,7 +712,7 @@
     "makePrimary": "Définir comme principale",
     "uploadError": "Impossible d'envoyer l'image. Vérifiez le format (JPG, PNG, WEBP) et la taille (max. 5 Mo)."
   },
- "cookieBanner": {
+  "cookieBanner": {
     "title": "Préférences de cookies sur HTEasy",
     "description": "Nous utilisons des cookies essentiels au fonctionnement de votre session et de votre panier, ainsi que des cookies optionnels pour mesurer les performances de la plateforme.",
     "cookiePolicyLink": "Politique de cookies",

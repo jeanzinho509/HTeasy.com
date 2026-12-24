@@ -12,10 +12,16 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { Stack } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Camera, ImageIcon, Trash2, User as UserIcon } from 'lucide-react-native';
+import {
+  Camera,
+  ImageIcon,
+  Shield,
+  Trash2,
+  User as UserIcon,
+} from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { pickAndUploadImage } from '../../lib/uploadImage';
 import { useAuth } from '../../contexts/AuthContext';
@@ -24,6 +30,7 @@ import type { User } from '../../types';
 
 export default function EditProfileScreen() {
   const { t } = useTranslation();
+  const router = useRouter();
   const { user, updateUser } = useAuth();
 
   const [name, setName] = useState(user?.name || '');
@@ -99,8 +106,6 @@ export default function EditProfileScreen() {
         name: name.trim(),
         preferredName: preferredName.trim() || null,
         username: username.trim() || '',
-        email: email.trim(),
-        phone: phone.trim() || null,
         taxAddress: taxAddress.trim() || null,
       });
       updateUser(data.user);
@@ -230,23 +235,33 @@ export default function EditProfileScreen() {
               <Text style={styles.label}>{t('profile.info.emailLabel')}</Text>
               <TextInput
                 value={email}
-                onChangeText={setEmail}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                style={styles.input}
+                editable={false}
+                style={[styles.input, styles.readOnlyInput]}
               />
             </View>
 
             <View style={styles.field}>
               <Text style={styles.label}>{t('profile.info.phoneLabel')}</Text>
               <TextInput
-                value={phone}
-                onChangeText={setPhone}
-                keyboardType="phone-pad"
-                placeholder={t('profile.info.phonePlaceholder')}
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
+                value={phone || t('profile.security.contactChange.notSet')}
+                editable={false}
+                style={[styles.input, styles.readOnlyInput]}
               />
+            </View>
+
+            <View style={styles.securityShortcutBox}>
+              <Text style={styles.securityShortcutHint}>
+                {t('profile.info.managedInSecurityHint')}
+              </Text>
+              <Pressable
+                onPress={() => router.push('/profile/security')}
+                style={styles.securityShortcutBtn}
+              >
+                <Shield size={14} color={colors.brandPrimary} />
+                <Text style={styles.securityShortcutBtnText}>
+                  {t('profile.info.changeInSecurityAction')}
+                </Text>
+              </Pressable>
             </View>
 
             <View style={styles.field}>
@@ -341,6 +356,40 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 14,
     color: colors.textPrimary,
+  },
+  readOnlyInput: {
+    backgroundColor: '#f3f4f6',
+    color: colors.textMuted,
+  },
+  securityShortcutBox: {
+    backgroundColor: '#f9fafb',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+    padding: 10,
+    gap: 8,
+  },
+  securityShortcutHint: {
+    fontSize: 12,
+    color: colors.textMuted,
+    lineHeight: 16,
+  },
+  securityShortcutBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.brandPrimary,
+    borderRadius: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    alignSelf: 'flex-start',
+  },
+  securityShortcutBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: colors.brandPrimary,
   },
   saveBtn: {
     marginTop: 4,

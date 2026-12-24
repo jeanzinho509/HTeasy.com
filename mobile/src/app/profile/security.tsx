@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -18,6 +18,7 @@ import axios from 'axios';
 import { Download, Eye, EyeOff, ShieldCheck, Trash2 } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { ContactChangeCard } from '../../components/ContactChangeCard';
 import { colors } from '../../theme/colors';
 import type { User } from '../../types';
 
@@ -40,6 +41,18 @@ export default function SecurityPrivacyScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [changingPwd, setChangingPwd] = useState(false);
+
+  useEffect(() => {
+    api
+      .get<{ user: User }>('/profile')
+      .then((res) => {
+        updateUser(res.data.user);
+        setLocationPermission(Boolean(res.data.user.locationPermission));
+        setCookieAnalytics(res.data.user.cookieAnalytics ?? true);
+        setCookieMarketing(res.data.user.cookieMarketing ?? false);
+      })
+      .catch(() => {});
+  }, [updateUser]);
 
   const [exporting, setExporting] = useState(false);
   const [deactivatePassword, setDeactivatePassword] = useState('');
@@ -210,6 +223,9 @@ export default function SecurityPrivacyScreen() {
               </View>
             </View>
           </View>
+
+          {/* Troca protegida de E-mail e Telefone */}
+          <ContactChangeCard />
 
           {/* Trocar Senha */}
           <View style={styles.card}>

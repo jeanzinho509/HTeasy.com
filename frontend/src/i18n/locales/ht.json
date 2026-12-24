@@ -92,7 +92,7 @@
       "GENERIC": "Nou pa t ka aplike koupon an. Eseye ankò."
     }
   },
- "home": {
+  "home": {
     "heroTitle": "Achte an Ayiti oswa depi dyaspora a",
     "heroSubtitle": "Peye ak MonCash, NatCash oswa kat an USD ak HTG. Resevwa lakay ou an Ayiti oswa retire gratis kay vandè a ak kòd sekirite.",
     "exploreOffers": "Wè katalòg la",
@@ -312,7 +312,9 @@
       "usernameLabel": "Non itilizatè",
       "usernamePlaceholder": "jean.hteasy",
       "saveButton": "Anrejistre pwofil la",
-      "saving": "Ap anrejistre..."
+      "saving": "Ap anrejistre...",
+      "managedInSecurityHint": "Pou sekirite ou, chanjman imèl ak telefòn fèt nan onglè Sekirite.",
+      "changeInSecurityAction": "Chanje nan Sekirite"
     },
     "addresses": {
       "addNew": "Nouvo adrès",
@@ -372,7 +374,48 @@
       "currentPassword": "Modpas aktyèl",
       "newPassword": "Nouvo modpas (omwen 8 karaktè)",
       "changePasswordButton": "Mete modpas la ajou",
-      "passwordUpdated": "Modpas ou a chanje avèk siksè!"
+      "passwordUpdated": "Modpas ou a chanje avèk siksè!",
+      "mfaResume": {
+        "title": "Konfime kòd 2FA pou kontinye",
+        "subtitle": "Sesyon ou an ({{email}}) rete ouvri. Antre kòd 6 chif ki nan aplikasyon Authenticator ou a.",
+        "codeLabel": "Kòd 6 chif (Authenticator)",
+        "signOut": "Dekonekte",
+        "confirm": "Konfime 2FA",
+        "verifying": "Ap verifye...",
+        "invalidCode": "Kòd 2FA a pa kòrèk. Verifye aplikasyon Authenticator ou a epi eseye ankò."
+      },
+      "contactChange": {
+        "title": "Chanjman pwoteje pou imèl ak telefòn",
+        "subtitle": "Mande modpas aktyèl ou ak doub konfimasyon (kòd sou ansyen ak nouvo kanal la). Apre chanjman an, retrè lajan bloke pou 48 èdtan.",
+        "currentEmail": "Imèl aktyèl",
+        "currentPhone": "Telefòn aktyèl",
+        "notSet": "Poko anrejistre",
+        "tabEmail": "Chanje imèl",
+        "tabPhone": "Chanje telefòn",
+        "stepProgress": "Etap {{current}} sou {{total}}",
+        "newEmailLabel": "Nouvo adrès imèl",
+        "newEmailPlaceholder": "nouvo@egzanp.com",
+        "newPhoneLabel": "Nouvo nimewo telefòn",
+        "newPhonePlaceholder": "+509 3700-0000",
+        "currentPasswordLabel": "Modpas aktyèl (pou konfime idantite ou)",
+        "requestButton": "Voye kòd verifikasyon yo",
+        "requesting": "Ap voye kòd yo...",
+        "codesSentHint": "Nou voye 2 kòd 6 chif ki ekspire nan 30 minit. Antre tou de pou finalize chanjman an.",
+        "oldCodeLabel": "Kòd sou imèl aktyèl la (6 chif)",
+        "newCodeEmailLabel": "Kòd sou nouvo imèl la (6 chif)",
+        "newCodePhoneLabel": "Kòd sou nouvo telefòn nan (6 chif)",
+        "devCodesTitle": "Mòd tès: kòd verifikasyon jenere",
+        "devOldCode": "Kòd ansyen kanal",
+        "devNewCode": "Kòd nouvo kanal",
+        "confirmButton": "Konfime chanjman an",
+        "confirming": "Ap konfime...",
+        "cancelButton": "Anile",
+        "successEmail": "Adrès imèl ou a chanje avèk siksè! Pou sekirite ou, retrè lajan bloke pou 48 èdtan.",
+        "successPhone": "Nimewo telefòn ou a chanje avèk siksè! Pou sekirite ou, retrè lajan bloke pou 48 èdtan.",
+        "withdrawalLockTitle": "Blokaj sekirite retrè aktif (48 èdtan)",
+        "withdrawalLockDesc": "Akoz yon chanjman kontak resan, retrè lajan yo bloke jiska {{date}}.",
+        "phoneProdNote": "Verifikasyon SMS sou telefòn ap aktive ak operatè yo nan faz pwodiksyon an. Nan anviwònman tès, kòd yo parèt sou ekran an."
+      }
     },
     "privacy": {
       "cookiesTitle": "Konfigirasyon Cookie yo",
@@ -398,7 +441,12 @@
       "USERNAME_ALREADY_EXISTS": "Non itilizatè sa a deja pran.",
       "INVALID_CURRENT_PASSWORD": "Modpas aktyèl la pa kòrèk.",
       "VALIDATION_ERROR": "Done yo pa valid. Tanpri verifye chan yo.",
-      "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò."
+      "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò.",
+      "SENSITIVE_CHANGE_REQUIRES_VERIFICATION": "Pou chanje imèl oswa telefòn ou, pase nan onglè Sekirite pou doub verifikasyon an.",
+      "SAME_VALUE": "Nouvo valè a dwe diferan ak sa ki deja anrejistre a.",
+      "CONTACT_UNAVAILABLE": "Nou pa t ka itilize kontak sa a. Verifye done ou yo epi eseye ankò.",
+      "INVALID_OR_EXPIRED_CODE": "Kòd verifikasyon yo pa kòrèk oswa demann lan ekspire (30 minit). Mande nouvo kòd.",
+      "SMS_CHANNEL_UNAVAILABLE": "Chanjman telefòn pa SMS poko aktif nan pwodiksyon. Nou ap aktive li ak entegrasyon operatè yo."
     }
   },
   "payment": {
@@ -665,7 +713,7 @@
     "makePrimary": "Mete prensipal",
     "uploadError": "Nou pa t ka voye imaj la. Verifye fòma a (JPG, PNG, WEBP) ak gwosè a (maks 5 MB)."
   },
- "cookieBanner": {
+  "cookieBanner": {
     "title": "Preferans bonbon (cookies) sou HTEasy",
     "description": "Nou itilize bonbon esansyèl pou sesyon w ak panye w mache byen, epi bonbon opsyonèl pou analize pèfòmans platfòm nan.",
     "cookiePolicyLink": "Politik Bonbon",

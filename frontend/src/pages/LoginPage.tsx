@@ -9,7 +9,14 @@ import type { User } from '../types';
 
 export function LoginPage() {
   const { t } = useTranslation();
-  const { login, verifyMfa } = useAuth();
+  const {
+    user,
+    mfaRequired,
+    mfaFactorId: sessionMfaFactorId,
+    login,
+    verifyMfa,
+    logout,
+  } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -17,9 +24,11 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  // Etapa de desafio 2FA (quando o usuário já possui TOTP ativo)
-  const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
+  // Etapa de desafio 2FA (retoma automaticamente do AuthContext após F5/reabertura)
+  const [localMfaFactorId, setLocalMfaFactorId] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
+  const activeMfaFactorId =
+    localMfaFactorId || (mfaRequired ? sessionMfaFactorId : null);
 
   function redirectAfterLogin(loggedUser: User, setupRequired: boolean) {
     if (loggedUser.emailVerified === false) {
@@ -66,7 +75,7 @@ export function LoginPage() {
       const result = await login({ email: email.trim(), password });
 
       if (result.mfaRequired && result.mfaFactorId) {
-        setMfaFactorId(result.mfaFactorId);
+        setLocalMfaFactorId(result.mfaFactorId);
         return;
       }
 
@@ -89,42 +98,58 @@ export function LoginPage() {
 
   async function handleMfaSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!mfaFactorId) return;
+    if (!activeMfaFactorId) return;
     setError(null);
     setSubmitting(true);
 
     try {
-      const verifiedUser = await verifyMfa(mfaFactorId, mfaCode.trim());
+      const verifiedUser = await verifyMfa(activeMfaFactorId, mfaCode.trim());
+      setLocalMfaFactorId(null);
+      setMfaCode('');
       redirectAfterLogin(verifiedUser, false);
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const code = err.response?.data?.code as string | undefined;
         setError(
           code
-            ? t(`auth.errors.${code}`, t('auth.errors.GENERIC'))
-            : t('auth.errors.GENERIC')
+            ? t(
+                `auth.errors.${code}`,
+                t('profile.security.mfaResume.invalidCode')
+              )
+            : t('profile.security.mfaResume.invalidCode')
         );
       } else {
-        setError(t('auth.errors.GENERIC'));
+        setError(t('profile.security.mfaResume.invalidCode'));
       }
     } finally {
       setSubmitting(false);
     }
   }
 
+  async function handleCancelMfa() {
+    setError(null);
+    setLocalMfaFactorId(null);
+    setMfaCode('');
+    await logout();
+  }
+
   return (
     <div className="mx-auto max-w-md px-4 py-12">
       <div className="rounded-lg border border-gray-200 bg-white p-6 shadow-sm">
-        {mfaFactorId ? (
+        {activeMfaFactorId ? (
           <>
             <div className="flex items-center gap-2 text-brand-primary">
               <ShieldCheck size={22} />
               <h1 className="text-xl font-bold text-gray-800">
-                {t('profile.security.twoFactorTitle')}
+                {t('profile.security.mfaResume.title')}
               </h1>
             </div>
             <p className="mt-1 text-sm text-gray-500">
-              {t('profile.security.twoFactorDesc')}
+              {user?.email
+                ? t('profile.security.mfaResume.subtitle', {
+                    email: user.email,
+                  })
+                : t('profile.security.twoFactorDesc')}
             </p>
 
             {error && (
@@ -139,12 +164,13 @@ export function LoginPage() {
                   htmlFor="mfa-code"
                   className="block text-sm font-medium text-gray-700"
                 >
-                  Kòd 6 chif (Authenticator)
+                  {t('profile.security.mfaResume.codeLabel')}
                 </label>
                 <input
                   id="mfa-code"
                   type="text"
                   inputMode="numeric"
+                  autoComplete="one-time-code"
                   pattern="\d{6}"
                   maxLength={6}
                   required
@@ -158,13 +184,24 @@ export function LoginPage() {
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={submitting || mfaCode.length !== 6}
-                className="w-full cursor-pointer rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary disabled:opacity-60"
-              >
-                {submitting ? t('auth.submitting') : t('auth.loginSubmit')}
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleCancelMfa}
+                  className="cursor-pointer rounded-md border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                >
+                  {t('profile.security.mfaResume.signOut')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting || mfaCode.length !== 6}
+                  className="flex-1 cursor-pointer rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+                >
+                  {submitting
+                    ? t('profile.security.mfaResume.verifying')
+                    : t('profile.security.mfaResume.confirm')}
+                </button>
+              </div>
             </form>
           </>
         ) : (

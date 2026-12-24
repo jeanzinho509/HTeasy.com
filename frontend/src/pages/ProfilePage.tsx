@@ -35,6 +35,7 @@ import { ImageCropperModal } from '../components/common/ImageCropperModal';
 import { PasswordInput } from '../components/common/PasswordInput';
 import type { Address, AddressType, PaymentProvider, User } from '../types';
 import { MfaSettingsCard } from '../components/security/MfaSettingsCard';
+import { ContactChangeCard } from '../components/security/ContactChangeCard';
 
 type ProfileTab = 'info' | 'addresses' | 'payment' | 'security' | 'privacy';
 
@@ -249,8 +250,6 @@ export function ProfilePage() {
         name: name.trim(),
         preferredName: preferredName.trim() || null,
         username: username.trim() || null,
-        email: email.trim(),
-        phone: phone.trim() || null,
         avatarUrl: avatarUrl.trim() || null,
         taxAddress: taxAddress.trim() || null,
       });
@@ -767,9 +766,22 @@ export function ProfilePage() {
           </div>
 
           <div className="border-t border-gray-100 pt-6">
-            <h2 className="text-base font-bold text-gray-900">
-              {t('profile.info.accountSection')}
-            </h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-bold text-gray-900">
+                {t('profile.info.accountSection')}
+              </h2>
+              <button
+                type="button"
+                onClick={() => selectTab('security')}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-brand-primary px-3 py-1.5 text-xs font-bold text-brand-primary transition hover:bg-brand-primary/5"
+              >
+                <Shield size={14} />
+                {t('profile.info.changeInSecurityAction')}
+              </button>
+            </div>
+            <p className="mt-1 text-xs text-gray-500">
+              {t('profile.info.managedInSecurityHint')}
+            </p>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label className="block text-sm font-medium text-gray-700">
@@ -777,10 +789,9 @@ export function ProfilePage() {
                 </label>
                 <input
                   type="email"
-                  required
+                  readOnly
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
+                  className="mt-1 w-full cursor-not-allowed rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 outline-none"
                 />
               </div>
 
@@ -790,10 +801,9 @@ export function ProfilePage() {
                 </label>
                 <input
                   type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder={t('profile.info.phonePlaceholder')}
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
+                  readOnly
+                  value={phone || t('profile.security.contactChange.notSet')}
+                  className="mt-1 w-full cursor-not-allowed rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600 outline-none"
                 />
               </div>
 
@@ -1316,7 +1326,8 @@ export function ProfilePage() {
               </span>
             </div>
           </div>
-                <MfaSettingsCard/>  
+          <MfaSettingsCard />
+          <ContactChangeCard onUserUpdated={hydrateUserFields} />
           <form
             onSubmit={handleChangePassword}
             className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
