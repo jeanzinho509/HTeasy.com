@@ -3,7 +3,6 @@ import { sellerController } from '../controllers/seller.controller';
 import {
   requireAuth,
   requireMfaForPrivileged,
-  requireMfaForPrivileged as requirePrivilegedMfa,
   requireRole,
   requireVerifiedEmail,
 } from '../middlewares/auth';
@@ -18,6 +17,11 @@ sellerRoutes.use(
 );
 
 sellerRoutes.get('/stats', sellerController.stats);
+sellerRoutes.get('/wallet', sellerController.wallet);
+sellerRoutes.get('/escrow', sellerController.listEscrow);
+sellerRoutes.post('/payout-accounts', sellerController.createPayoutAccount);
+sellerRoutes.get('/withdrawals', sellerController.listWithdrawals);
+sellerRoutes.post('/withdrawals', sellerController.requestWithdrawal);
 sellerRoutes.get('/products', sellerController.listProducts);
 sellerRoutes.get('/orders', sellerController.listOrders);
 sellerRoutes.patch('/orders/:id/status', sellerController.updateOrderStatus);

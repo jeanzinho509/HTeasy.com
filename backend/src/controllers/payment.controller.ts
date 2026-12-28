@@ -29,6 +29,16 @@ export const paymentController = {
     return res.json(paymentService.getMethods());
   },
 
+  async status(req: Request, res: Response, next: NextFunction) {
+    try {
+      const orderId = String(req.params.orderId);
+      const result = await paymentService.getPaymentStatus(orderId, req.user!);
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
   async simulate(req: Request, res: Response, next: NextFunction) {
     try {
       const orderId = String(req.params.orderId);

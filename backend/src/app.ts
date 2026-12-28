@@ -16,6 +16,7 @@ import { uploadRoutes, uploadsDir } from './routes/upload.routes';
 import { notificationRoutes } from './routes/notification.routes';
 import { couponRoutes } from './routes/coupon.routes';
 import { sellerApplicationRoutes } from './routes/sellerApplication.routes';
+import { refundRoutes } from './routes/refund.routes';
 import { apiLimiter, authLimiter, checkoutLimiter } from './middlewares/rateLimiter';
 import { requireCsrf } from './middlewares/csrf';
 import { errorHandler } from './middlewares/errorHandler';
@@ -107,6 +108,9 @@ app.use('/api/profile/security/contact-change/request', authLimiter);
 app.use('/api/profile/security/contact-change/confirm', authLimiter);
 app.use('/api/orders', checkoutLimiter);
 app.use('/api/payments', checkoutLimiter);
+app.use('/api/refunds', checkoutLimiter);
+app.use('/api/seller/withdrawals', checkoutLimiter);
+app.use('/api/seller/payout-accounts', authLimiter);
 app.use('/api', requireCsrf);
 
 app.get('/api/health', async (_req, res) => {
@@ -127,6 +131,7 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/seller', sellerRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/refunds', refundRoutes);
 app.use('/api/profile', profileRoutes);
 app.use('/api/uploads', uploadRoutes);
 app.use('/api/notifications', notificationRoutes);

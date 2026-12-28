@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import { getPlatformFeePercent } from '../lib/pricing';
 import { notificationService } from './notification.service';
+import { escrowService } from './escrow.service';
 
 interface UpdateShipmentInput {
   carrier?: string;
@@ -23,12 +24,15 @@ function constantTimeCodeEquals(input: string, expected: string): boolean {
 
 export const sellerService = {
   async getStats(sellerId: string) {
+    await escrowService.reconcileMaturedEntriesForSeller(sellerId);
+
     const [
       totalProducts,
       activeProducts,
       lowStockProducts,
       totalOrders,
       paidOrderItems,
+      wallet,
     ] = await Promise.all([
       prisma.product.count({ where: { sellerId } }),
       prisma.product.count({ where: { sellerId, active: true } }),
@@ -48,6 +52,14 @@ export const sellerService = {
         select: {
           quantity: true,
           unitPriceCents: true,
+        },
+      }),
+      prisma.sellerWallet.findUnique({
+        where: { userId: sellerId },
+        select: {
+          heldCents: true,
+          availableCents: true,
+          totalWithdrawnCents: true,
         },
       }),
     ]);
@@ -75,6 +87,9 @@ export const sellerService = {
       revenueCents,
       platformFeeCents,
       netPayoutCents,
+      heldCents: wallet?.heldCents ?? 0,
+      availableCents: wallet?.availableCents ?? 0,
+      totalWithdrawnCents: wallet?.totalWithdrawnCents ?? 0,
     };
   },
 
@@ -301,7 +316,7 @@ export const sellerService = {
         });
       }
 
-      return tx.order.update({
+      const nextOrder = await tx.order.update({
         where: { id: orderId },
         data: { status },
         select: {
@@ -311,6 +326,22 @@ export const sellerService = {
           updatedAt: true,
         },
       });
+
+      if (status === 'SHIPPED') {
+        await escrowService.scheduleAutoReleaseOnShipment(
+          tx,
+          orderId,
+          new Date()
+        );
+      } else if (status === 'DELIVERED' && actor.role === 'ADMIN') {
+        await escrowService.releaseOrderEscrow(
+          tx,
+          orderId,
+          'ADMIN_MARKED_DELIVERED'
+        );
+      }
+
+      return nextOrder;
     });
 
     if (
@@ -448,6 +479,11 @@ export const sellerService = {
           where: { id: orderId },
           data: { status: 'DELIVERED' },
         });
+        await escrowService.releaseOrderEscrow(
+          tx,
+          orderId,
+          'ADMIN_MARKED_DELIVERED'
+        );
       } else if (
         input.status === 'IN_TRANSIT' ||
         input.status === 'OUT_FOR_DELIVERY'
@@ -456,6 +492,11 @@ export const sellerService = {
           where: { id: orderId },
           data: { status: 'SHIPPED' },
         });
+        await escrowService.scheduleAutoReleaseOnShipment(
+          tx,
+          orderId,
+          shippedAt ?? now
+        );
       }
 
       return updatedShipment;
@@ -581,6 +622,13 @@ export const sellerService = {
             },
           }),
         ]);
+
+        // Opção 1: validação do código de retirada HTE-XXXXXX libera o escrow imediatamente
+        await escrowService.releaseOrderEscrow(
+          tx,
+          orderId,
+          'PICKUP_CODE_VERIFIED'
+        );
 
         return { order: updatedOrder, shipment: updatedShipment };
       },

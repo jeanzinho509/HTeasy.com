@@ -12,11 +12,18 @@ import {
   resolvePaymentCharge,
 } from '../lib/payments';
 import { notificationService } from './notification.service';
+import { escrowService } from './escrow.service';
 
 export type PaymentEventType =
   | 'payment.succeeded'
   | 'payment.failed'
   | 'payment.refunded';
+
+export type InterruptedPaymentRecoveryState =
+  | 'CONFIRMED'
+  | 'CONFIRMING'
+  | 'NOT_CHARGED'
+  | 'REFUNDED';
 
 interface SimulateOptions {
   provider?: PaymentProvider;
@@ -43,6 +50,25 @@ function ensureSandboxEnabled() {
   }
 }
 
+export function isOrderAlreadyShippedOrDelivered(order: {
+  status: string;
+  pickedUpAt?: Date | null;
+  shipment?: { status: string } | null;
+}): boolean {
+  if (order.status === 'SHIPPED' || order.status === 'DELIVERED') {
+    return true;
+  }
+  if (order.pickedUpAt) {
+    return true;
+  }
+  const shipStatus = order.shipment?.status;
+  return (
+    shipStatus === 'IN_TRANSIT' ||
+    shipStatus === 'OUT_FOR_DELIVERY' ||
+    shipStatus === 'DELIVERED'
+  );
+}
+
 export const paymentService = {
   getMethods() {
     return {
@@ -50,6 +76,87 @@ export const paymentService = {
       baseCurrency: 'USD' as const,
       htgExchangeRate: getHtgExchangeRate(),
       methods: PAYMENT_METHODS_CATALOG,
+    };
+  },
+
+  /**
+   * Consulta o estado real do pagamento no servidor para recuperação de pagamento interrompido
+   * (queda de rede, troca de app ou fechamento inesperado). Nunca recobra automaticamente.
+   */
+  async getPaymentStatus(
+    orderId: string,
+    actor: { id: string; role: Role }
+  ) {
+    const order = await prisma.order.findUnique({
+      where: { id: orderId },
+      include: {
+        payment: true,
+        refundRequest: {
+          select: {
+            id: true,
+            status: true,
+            reason: true,
+            autoApproved: true,
+            createdAt: true,
+            reviewedAt: true,
+          },
+        },
+      },
+    });
+
+    if (!order || !order.payment) {
+      throw new AppError('PAYMENT_NOT_FOUND', 'Peman an pa jwenn.', 404);
+    }
+
+    if (order.buyerId !== actor.id && actor.role !== 'ADMIN') {
+      throw new AppError(
+        'FORBIDDEN',
+        'Ou pa gen pèmisyon pou wè peman sa a.',
+        403
+      );
+    }
+
+    let recoveryState: InterruptedPaymentRecoveryState;
+    if (order.payment.status === 'SUCCEEDED') {
+      recoveryState = 'CONFIRMED';
+    } else if (order.payment.status === 'REFUNDED') {
+      recoveryState = 'REFUNDED';
+    } else if (order.payment.status === 'FAILED' || order.status === 'CANCELLED') {
+      recoveryState = 'NOT_CHARGED';
+    } else {
+      // PENDING: verifica se já houve tentativa em processamento recente ou se ainda não foi cobrado
+      const processingKey = await prisma.idempotencyKey.findFirst({
+        where: {
+          userId: order.buyerId,
+          scope: `POST:/api/payments/${order.id}/simulate`,
+          status: 'PROCESSING',
+          expiresAt: { gt: new Date() },
+        },
+        select: { id: true },
+      });
+      recoveryState = processingKey ? 'CONFIRMING' : 'NOT_CHARGED';
+    }
+
+    return {
+      orderId: order.id,
+      orderStatus: order.status,
+      recoveryState,
+      payment: {
+        id: order.payment.id,
+        provider: order.payment.provider,
+        mode: order.payment.mode,
+        status: order.payment.status,
+        amountCents: order.payment.amountCents,
+        currency: order.payment.currency,
+        chargedAmountCents: order.payment.chargedAmountCents,
+        exchangeRate: order.payment.exchangeRate,
+        failureReason: order.payment.failureReason,
+        paidAt: order.payment.paidAt,
+        refundedAt: order.payment.refundedAt,
+        updatedAt: order.payment.updatedAt,
+      },
+      refundRequest: order.refundRequest,
+      checkedAt: new Date().toISOString(),
     };
   },
 
@@ -130,6 +237,9 @@ export const paymentService = {
             include: { payment: true },
           });
 
+          // Registra saldo retido em Escrow para cada vendedor do pedido
+          await escrowService.createEntriesForPaidOrder(tx, order.id);
+
           return {
             order: updatedOrder,
             payment: updatedOrder.payment!,
@@ -165,7 +275,7 @@ export const paymentService = {
           return { order, payment: updatedPayment, newlySucceeded: false };
         }
 
-        // payment.refunded — transição 100% atômica (nunca devolve estoque em dobro)
+        // payment.refunded — transição 100% atômica (nunca devolve estoque nem estorna escrow em dobro)
         const refundUpdate = await tx.payment.updateMany({
           where: {
             id: order.payment.id,
@@ -215,6 +325,8 @@ export const paymentService = {
           }
         }
 
+        await escrowService.reverseOrderEscrowForRefund(tx, order.id);
+
         const updatedOrder = await tx.order.findUniqueOrThrow({
           where: { id: order.id },
           include: { payment: true },
@@ -248,7 +360,7 @@ export const paymentService = {
 
     const order = await prisma.order.findUnique({
       where: { id: orderId },
-      include: { payment: true },
+      include: { payment: true, shipment: true },
     });
 
     if (!order || !order.payment) {
@@ -262,6 +374,19 @@ export const paymentService = {
       throw new AppError(
         'FORBIDDEN',
         'Ou pa gen pèmisyon pou aksyon sa a.',
+        403
+      );
+    }
+
+    // Regra de segurança (Etapa 3.2): comprador não pode se auto-reembolsar após envio/entrega
+    if (
+      event === 'payment.refunded' &&
+      !isAdmin &&
+      isOrderAlreadyShippedOrDelivered(order)
+    ) {
+      throw new AppError(
+        'REFUND_REQUIRES_ADMIN_APPROVAL',
+        'Apre kòmand la voye oswa livre, se sèlman yon administratè ki ka apwouve ranbousman an.',
         403
       );
     }
