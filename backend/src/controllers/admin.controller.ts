@@ -4,6 +4,7 @@ import type { RefundRequestStatus, WithdrawalStatus } from '@prisma/client';
 import { adminService } from '../services/admin.service';
 import { refundService } from '../services/refund.service';
 import { withdrawalService } from '../services/withdrawal.service';
+import { getEmailDailyUsageSummary } from '../lib/mailer';
 
 const updateRoleSchema = z.object({
   role: z.enum(['BUYER', 'SELLER', 'ADMIN']),
@@ -158,6 +159,15 @@ export const adminController = {
         parsed
       );
       return res.json({ withdrawal });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async emailUsage(_req: Request, res: Response, next: NextFunction) {
+    try {
+      const usage = await getEmailDailyUsageSummary();
+      return res.json({ usage });
     } catch (err) {
       return next(err);
     }

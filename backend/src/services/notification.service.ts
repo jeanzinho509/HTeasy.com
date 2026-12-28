@@ -1,7 +1,16 @@
 import type { NotificationType, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
-import { sendNotificationEmail } from '../lib/mailer';
+import {
+  sendNotificationEmail,
+  type EmailCategory,
+} from '../lib/mailer';
+import { redactForLog } from '../lib/logRedactor';
+import {
+  buildUnsubscribeUrlForUser,
+  consumeUnsubscribeToken,
+  verifyUnsubscribeToken,
+} from '../lib/unsubscribeToken';
 
 interface DispatchNotificationInput {
   userId: string;
@@ -11,6 +20,7 @@ interface DispatchNotificationInput {
   data?: Prisma.InputJsonValue;
   sendEmail?: boolean;
   emailSubject?: string;
+  emailCategory?: EmailCategory;
   ctaLabel?: string;
   ctaUrl?: string;
 }
@@ -31,6 +41,7 @@ async function sendExpoPushMessage(
   try {
     await fetch('https://exp.host/--/api/v2/push/send', {
       method: 'POST',
+      signal: AbortSignal.timeout(10_000),
       headers: {
         Accept: 'application/json',
         'Accept-encoding': 'gzip, deflate',
@@ -45,12 +56,22 @@ async function sendExpoPushMessage(
       }),
     });
   } catch (err) {
-    console.error('Erro ao enviar push Expo:', err);
+    console.error('[HTEasy Push] Error sending Expo push:', redactForLog(err));
   }
 }
 
 function formatUsd(cents: number): string {
   return `$${(cents / 100).toFixed(2)}`;
+}
+
+function resolveNotificationEmailCategory(
+  type: NotificationType,
+  explicit?: EmailCategory
+): EmailCategory {
+  if (explicit) return explicit;
+  if (type === 'PROMOTION') return 'MARKETING';
+  if (type === 'SYSTEM') return 'TRANSACTIONAL_CRITICAL';
+  return 'TRANSACTIONAL';
 }
 
 export const notificationService = {
@@ -62,6 +83,7 @@ export const notificationService = {
     data,
     sendEmail = false,
     emailSubject,
+    emailCategory,
     ctaLabel,
     ctaUrl,
   }: DispatchNotificationInput) {
@@ -82,6 +104,8 @@ export const notificationService = {
         email: true,
         expoPushToken: true,
         isActive: true,
+        emailVerified: true,
+        marketingEmailsEnabled: true,
       },
     });
 
@@ -93,8 +117,20 @@ export const notificationService = {
       await sendExpoPushMessage(user.expoPushToken, title, body, data);
     }
 
-    if (sendEmail) {
+    const category = resolveNotificationEmailCategory(type, emailCategory);
+    const isMarketing = type === 'PROMOTION' || category === 'MARKETING';
+    const canSendEmail =
+      sendEmail &&
+      user.emailVerified === true &&
+      (!isMarketing || user.marketingEmailsEnabled === true);
+
+
+    if (canSendEmail) {
       try {
+        const unsubscribeUrl = isMarketing
+          ? await buildUnsubscribeUrlForUser(userId)
+          : undefined;
+
         await sendNotificationEmail({
           to: user.email,
           userName: user.name,
@@ -103,13 +139,26 @@ export const notificationService = {
           body,
           ctaLabel,
           ctaUrl,
+          category,
+          unsubscribeUrl,
         });
       } catch (err) {
-        console.error('Erro ao enviar e-mail de notificação:', err);
+        console.error(
+          '[HTEasy Notification] Error sending notification email:',
+          redactForLog(err)
+        );
       }
     }
 
     return notification;
+  },
+
+  async verifyUnsubscribe(token: string) {
+    return verifyUnsubscribeToken(token);
+  },
+
+  async unsubscribe(token: string) {
+    return consumeUnsubscribeToken(token);
   },
 
   async listForUser(userId: string, limit = 30) {

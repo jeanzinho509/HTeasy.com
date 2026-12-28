@@ -7,10 +7,11 @@ import {
   requireRole,
   requireVerifiedEmail,
 } from '../middlewares/auth';
+import { catalogAntiScrapingLimiter } from '../middlewares/rateLimiter';
 
 export const productRoutes = Router();
 
-productRoutes.get('/', productController.list);
+productRoutes.get('/', catalogAntiScrapingLimiter, productController.list);
 productRoutes.get('/:productId/reviews', reviewController.list);
 productRoutes.post('/:productId/reviews', requireAuth, reviewController.upsert);
 productRoutes.delete(

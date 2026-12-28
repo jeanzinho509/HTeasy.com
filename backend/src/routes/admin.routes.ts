@@ -20,3 +20,4 @@ adminRoutes.get('/refunds', adminController.listRefunds);
 adminRoutes.patch('/refunds/:id/review', adminController.reviewRefund);
 adminRoutes.get('/withdrawals', adminController.listWithdrawals);
 adminRoutes.patch('/withdrawals/:id/review', adminController.reviewWithdrawal);
+adminRoutes.get('/email-usage', adminController.emailUsage);

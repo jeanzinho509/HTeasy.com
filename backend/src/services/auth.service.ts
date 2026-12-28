@@ -13,6 +13,7 @@ import {
   revokeSupabaseSession,
   supabaseMfaApi,
 } from '../lib/supabase';
+import { redactForLog } from '../lib/logRedactor';
 
 interface RegisterInput {
   name: string;
@@ -50,6 +51,7 @@ const publicUserSelect = {
   phoneVerified: true,
   cookieAnalytics: true,
   cookieMarketing: true,
+  marketingEmailsEnabled: true,
   createdAt: true,
 } as const;
 
@@ -216,7 +218,7 @@ export const authService = {
     } catch (mailError) {
       console.error(
         '[authService.register] Usuário criado, mas falhou o envio do código por e-mail:',
-        mailError
+        redactForLog(mailError)
       );
     }
 

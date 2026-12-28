@@ -17,6 +17,7 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/auth/verify-email',
   '/auth/resend-verification',
   '/payments/webhook/simulated',
+  '/notifications/unsubscribe',
 ]);
 
 function constantTimeEquals(a: string, b: string): boolean {

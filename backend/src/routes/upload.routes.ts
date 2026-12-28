@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { Router } from 'express';
 import multer from 'multer';
 import { requireAuth } from '../middlewares/auth';
+import { uploadLimiter } from '../middlewares/rateLimiter';
 import { AppError } from '../lib/appError';
 import {
   isCloudinaryConfigured,
@@ -56,6 +57,7 @@ export const uploadRoutes = Router();
 uploadRoutes.post(
   '/',
   requireAuth,
+  uploadLimiter,
   upload.fields([
     { name: 'image', maxCount: 1 },
     { name: 'file', maxCount: 1 },

@@ -37,6 +37,7 @@ const profileSelect = {
   phoneVerified: true,
   cookieAnalytics: true,
   cookieMarketing: true,
+  marketingEmailsEnabled: true,
   createdAt: true,
 };
 
@@ -75,6 +76,7 @@ interface UpdateSecurityInput {
 interface UpdatePrivacyInput {
   cookieAnalytics?: boolean;
   cookieMarketing?: boolean;
+  marketingEmailsEnabled?: boolean;
 }
 
 interface RequestContactChangeInput {
@@ -537,6 +539,7 @@ export const profileService = {
         subject: `HTEasy Sekirite | ${alertTitle}`,
         title: alertTitle,
         body: alertBody,
+        category: 'TRANSACTIONAL_CRITICAL',
       }).catch(() => {});
     }
 

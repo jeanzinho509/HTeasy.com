@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { couponController } from '../controllers/coupon.controller';
 import { requireAuth, requireRole } from '../middlewares/auth';
+import { accountActionLimiter } from '../middlewares/rateLimiter';
 
 export const couponRoutes = Router();
 
@@ -29,5 +30,6 @@ couponRoutes.post(
   '/admin/broadcast',
   requireAuth,
   requireRole('ADMIN'),
+  accountActionLimiter,
   couponController.broadcast
 );

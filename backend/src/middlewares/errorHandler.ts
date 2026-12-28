@@ -2,10 +2,11 @@ import type { NextFunction, Request, Response } from 'express';
 import multer from 'multer';
 import { ZodError } from 'zod';
 import { AppError } from '../lib/appError';
+import { formatSafeErrorLog } from '../lib/logRedactor';
 
 export function errorHandler(
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   _next: NextFunction
 ) {
@@ -40,7 +41,7 @@ export function errorHandler(
     });
   }
 
-  console.error('Erro inesperado:', err);
+  console.error('[HTEasy Error]', formatSafeErrorLog(err, req));
   return res.status(500).json({
     code: 'INTERNAL_ERROR',
     message: 'Gen yon erè ki fèt sou sèvè a.',

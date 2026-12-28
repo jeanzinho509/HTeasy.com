@@ -91,6 +91,7 @@ const privacySchema = z
   .object({
     cookieAnalytics: z.boolean().optional(),
     cookieMarketing: z.boolean().optional(),
+    marketingEmailsEnabled: z.boolean().optional(),
   })
   .strict();
 

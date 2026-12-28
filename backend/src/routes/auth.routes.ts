@@ -1,11 +1,16 @@
 import { Router } from 'express';
 import { authController } from '../controllers/auth.controller';
 import { requireAuth } from '../middlewares/auth';
+import { requireTurnstileCaptcha } from '../middlewares/captcha';
+import {
+  recipientMessageLimiter,
+  recipientTargetLimiter,
+} from '../middlewares/rateLimiter';
 
 export const authRoutes = Router();
 
 authRoutes.get('/csrf', authController.csrf);
-authRoutes.post('/register', authController.register);
+authRoutes.post('/register', requireTurnstileCaptcha, authController.register);
 authRoutes.post('/login', authController.login);
 authRoutes.post('/refresh', authController.refresh);
 authRoutes.post('/logout', requireAuth, authController.logout);
@@ -21,7 +26,24 @@ authRoutes.delete(
   authController.unenrollMfa
 );
 
-authRoutes.post('/forgot-password', authController.forgotPassword);
+authRoutes.post(
+  '/forgot-password',
+  requireTurnstileCaptcha,
+  recipientMessageLimiter,
+  recipientTargetLimiter,
+  authController.forgotPassword
+);
 authRoutes.post('/reset-password', authController.resetPassword);
-authRoutes.post('/verify-email', authController.verifyEmail);
-authRoutes.post('/resend-verification', authController.resendVerification);
+authRoutes.post(
+  '/verify-email',
+  recipientMessageLimiter,
+  recipientTargetLimiter,
+  authController.verifyEmail
+);
+authRoutes.post(
+  '/resend-verification',
+  requireTurnstileCaptcha,
+  recipientMessageLimiter,
+  recipientTargetLimiter,
+  authController.resendVerification
+);
