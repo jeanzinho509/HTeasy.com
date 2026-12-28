@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
@@ -18,6 +18,11 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatCurrency, formatPrice } from '../lib/formatPrice';
+import {
+  resolveIdempotencyKey,
+  shouldResetIdempotencyKeyOnError,
+  type IdempotencySlot,
+} from '../lib/idempotency';
 import { useAuth } from '../contexts/AuthContext';
 import { useCart } from '../contexts/CartContext';
 import { CouponBox } from '../components/cart/CouponBox';
@@ -118,6 +123,7 @@ export function CartPage() {
   const [appliedCoupon, setAppliedCoupon] = useState<AppliedCoupon | null>(
     null
   );
+  const orderIdempotencyRef = useRef<IdempotencySlot | null>(null);
 
   useEffect(() => {
     setAppliedCoupon(null);
@@ -254,10 +260,23 @@ export function CartPage() {
         payload.couponCode = appliedCoupon.code;
       }
 
-      const { data } = await api.post<{ order: Order }>('/orders', payload);
+      const slot = resolveIdempotencyKey(orderIdempotencyRef.current, {
+        ...payload,
+        cartSubtotalCents: cart.subtotalCents,
+        itemIds: cart.items.map((i) => `${i.productId}:${i.quantity}`),
+      });
+      orderIdempotencyRef.current = slot;
+
+      const { data } = await api.post<{ order: Order }>('/orders', payload, {
+        headers: { 'Idempotency-Key': slot.key },
+      });
+      orderIdempotencyRef.current = null;
       await refreshCart();
       navigate(`/payment/${data.order.id}`);
     } catch (err) {
+      if (shouldResetIdempotencyKeyOnError(err)) {
+        orderIdempotencyRef.current = null;
+      }
       setError(extractError(err));
     } finally {
       setSubmittingOrder(false);

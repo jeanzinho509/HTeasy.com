@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -29,6 +31,7 @@ import {
   Store,
   Trash2,
   Truck,
+  Wallet,
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
@@ -44,6 +47,10 @@ import type {
   SellerStats,
   ShipmentStatus,
 } from '../types';
+
+const SellerWalletTab = lazy(
+  () => import('../components/seller/SellerWalletTab')
+);
 
 const MAX_PRODUCT_IMAGES = 6;
 
@@ -271,7 +278,9 @@ export function SellerDashboardPage() {
   const { t } = useTranslation();
   const { user, isLoading: authLoading } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'wallet'>(
+    'products'
+  );
   const [stats, setStats] = useState<SellerStats | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<SellerOrder[]>([]);
@@ -905,6 +914,19 @@ export function SellerDashboardPage() {
         >
           {t('seller.tabs.orders', { count: orders.length })}
         </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('wallet')}
+          className={`inline-flex cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+            activeTab === 'wallet'
+              ? 'border-brand-primary text-brand-primary'
+              : 'border-transparent text-gray-500 hover:text-gray-800'
+          }`}
+        >
+          <Wallet size={15} />
+          {t('seller.tabs.wallet')}
+        </button>
       </div>
 
       {/* Conteúdo: Produtos */}
@@ -1165,6 +1187,19 @@ export function SellerDashboardPage() {
             ))
           )}
         </div>
+      )}
+
+      {/* Conteúdo: Carteira e Saques */}
+      {activeTab === 'wallet' && (
+        <Suspense
+          fallback={
+            <div className="mt-5 rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
+              {t('seller.wallet.loading')}
+            </div>
+          }
+        >
+          <SellerWalletTab />
+        </Suspense>
       )}
 
       {/* Modal de reenquadramento da foto do produto */}

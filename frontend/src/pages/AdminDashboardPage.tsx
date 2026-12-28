@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+} from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
@@ -8,10 +15,12 @@ import {
   MapPin,
   Package,
   Plus,
+  RotateCcw,
   Shield,
   ShoppingBag,
   Tag,
   Users,
+  Wallet,
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatPrice } from '../lib/formatPrice';
@@ -26,6 +35,13 @@ import type {
   Role,
 } from '../types';
 import { AdminSellerApplicationsTab } from '../components/admin/AdminSellerApplicationsTab';
+
+const AdminWithdrawalsTab = lazy(
+  () => import('../components/admin/AdminWithdrawalsTab')
+);
+const AdminRefundsTab = lazy(
+  () => import('../components/admin/AdminRefundsTab')
+);
 
 const ROLES: Role[] = ['BUYER', 'SELLER', 'ADMIN'];
 
@@ -49,9 +65,15 @@ export function AdminDashboardPage() {
   const { t } = useTranslation();
   const { user, isLoading: authLoading } = useAuth();
 
- const [activeTab, setActiveTab] = useState<
-  'users' | 'categories' | 'orders' | 'promotions' | 'applications'
->('users');
+  const [activeTab, setActiveTab] = useState<
+    | 'users'
+    | 'categories'
+    | 'orders'
+    | 'promotions'
+    | 'applications'
+    | 'withdrawals'
+    | 'refunds'
+  >('users');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -314,7 +336,7 @@ export function AdminDashboardPage() {
           {t('coupons.adminTab')}
         </button>
 
-                  <button
+          <button
             type="button"
             onClick={() => setActiveTab('applications')}
             className={`shrink-0 cursor-pointer border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
@@ -324,6 +346,32 @@ export function AdminDashboardPage() {
             }`}
           >
             Demann Vandè
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('withdrawals')}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+              activeTab === 'withdrawals'
+                ? 'border-brand-primary text-brand-primary'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            <Wallet size={15} />
+            {t('admin.tabs.withdrawals')}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('refunds')}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+              activeTab === 'refunds'
+                ? 'border-brand-primary text-brand-primary'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            <RotateCcw size={15} />
+            {t('admin.tabs.refunds')}
           </button>
       </div>
 
@@ -548,7 +596,33 @@ export function AdminDashboardPage() {
       {/* Aba Cupons e Promocoes */}
       {activeTab === 'promotions' && <AdminPromotionsTab />}
       {activeTab === 'applications' && (
-      <AdminSellerApplicationsTab onReviewed={loadData} />
+        <AdminSellerApplicationsTab onReviewed={loadData} />
+      )}
+      {activeTab === 'withdrawals' && (
+        <Suspense
+          fallback={
+            <div className="mt-5 rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
+              {t('admin.withdrawals.loading')}
+            </div>
+          }
+        >
+          <AdminWithdrawalsTab onDecisionComplete={loadData} />
+        </Suspense>
+      )}
+      {activeTab === 'refunds' && (
+        <Suspense
+          fallback={
+            <div className="mt-5 rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500">
+              {t('admin.refunds.loading')}
+            </div>
+          }
+        >
+          <AdminRefundsTab
+            orders={orders}
+            currentAdminId={user.id}
+            onDecisionComplete={loadData}
+          />
+        </Suspense>
       )}
     </div>
   );
