@@ -28,9 +28,9 @@ authRoutes.delete(
 
 authRoutes.post(
   '/forgot-password',
+  requireTurnstileCaptcha,
   recipientMessageLimiter,
   recipientTargetLimiter,
-  requireTurnstileCaptcha,
   authController.forgotPassword
 );
 authRoutes.post('/reset-password', authController.resetPassword);
@@ -42,8 +42,8 @@ authRoutes.post(
 );
 authRoutes.post(
   '/resend-verification',
+  requireTurnstileCaptcha,
   recipientMessageLimiter,
   recipientTargetLimiter,
-  requireTurnstileCaptcha,
   authController.resendVerification
 );

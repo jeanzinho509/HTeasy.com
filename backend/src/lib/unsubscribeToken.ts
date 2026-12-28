@@ -78,7 +78,7 @@ export async function getOrCreateUnsubscribeTokenForUser(
     if (!created) {
       throw new AppError(
         'INTERNAL_ERROR',
-        'Nou pa t ka jenere lyen dezinbskripsyon an.',
+        'Nou pa t ka jenere lyen dezenskripsyon an.',
         500
       );
     }
@@ -98,7 +98,7 @@ export async function buildUnsubscribeUrlForUser(
   if (!sanitized) {
     throw new AppError(
       'UNTRUSTED_EMAIL_URL',
-      'Lyen dezinbskripsyon an pa otorize.',
+      'Lyen dezenskripsyon an pa otorize.',
       400
     );
   }
@@ -110,7 +110,7 @@ async function resolveValidUnsubscribeRecord(rawToken: string) {
   if (!TOKEN_HEX_PATTERN.test(cleanToken)) {
     throw new AppError(
       'INVALID_UNSUBSCRIBE_TOKEN',
-      'Lyen dezinbskripsyon an pa valid oswa li ekspire.',
+      'Lyen dezenskripsyon an pa valid oswa li ekspire.',
       400
     );
   }
@@ -133,7 +133,7 @@ async function resolveValidUnsubscribeRecord(rawToken: string) {
   if (!record || !record.user || !record.user.isActive) {
     throw new AppError(
       'INVALID_UNSUBSCRIBE_TOKEN',
-      'Lyen dezinbskripsyon an pa valid oswa li ekspire.',
+      'Lyen dezenskripsyon an pa valid oswa li ekspire.',
       400
     );
   }
@@ -145,7 +145,7 @@ async function resolveValidUnsubscribeRecord(rawToken: string) {
   if (!hashMatches || !tokenMatches) {
     throw new AppError(
       'INVALID_UNSUBSCRIBE_TOKEN',
-      'Lyen dezinbskripsyon an pa valid oswa li ekspire.',
+      'Lyen dezenskripsyon an pa valid oswa li ekspire.',
       400
     );
   }

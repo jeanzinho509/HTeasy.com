@@ -117,20 +117,19 @@ export const notificationService = {
       await sendExpoPushMessage(user.expoPushToken, title, body, data);
     }
 
-    // Regra de segurança (Bloco 4): nunca enviar e-mail (exceto código de verificação)
-    // para conta com e-mail não verificado, nem e-mail promocional para quem descadastrou.
+    const category = resolveNotificationEmailCategory(type, emailCategory);
+    const isMarketing = type === 'PROMOTION' || category === 'MARKETING';
     const canSendEmail =
       sendEmail &&
       user.emailVerified === true &&
-      (type !== 'PROMOTION' || user.marketingEmailsEnabled === true);
+      (!isMarketing || user.marketingEmailsEnabled === true);
+
 
     if (canSendEmail) {
       try {
-        const category = resolveNotificationEmailCategory(type, emailCategory);
-        const unsubscribeUrl =
-          type === 'PROMOTION'
-            ? await buildUnsubscribeUrlForUser(userId)
-            : undefined;
+        const unsubscribeUrl = isMarketing
+          ? await buildUnsubscribeUrlForUser(userId)
+          : undefined;
 
         await sendNotificationEmail({
           to: user.email,

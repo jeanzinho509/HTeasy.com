@@ -241,6 +241,6 @@ export const unsubscribeLimiter = createLayeredRateLimiter({
   max: 30,
   testEnvMaxVar: 'RATE_LIMIT_UNSUBSCRIBE_MAX',
   code: 'RATE_LIMITED',
-  message: 'Twòp tantativ sou lyen dezinbskripsyon an. Tanpri tann kèk minit.',
+  message: 'Twòp tantativ sou lyen dezenskripsyon an. Tanpri tann kèk minit.',
   keyGenerator: (req) => `unsub:ip:${normalizeClientIp(req)}`,
 });
