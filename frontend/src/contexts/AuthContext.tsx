@@ -28,6 +28,7 @@ export interface RegisterInput {
   phone?: string;
   password: string;
   wantsToSell?: boolean;
+  captchaToken?: string;
 }
 
 export interface RegisterResult {

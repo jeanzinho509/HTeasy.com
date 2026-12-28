@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Alert,
+  Animated,
   Pressable,
   StyleSheet,
   Text,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react-native';
 import { api } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useInputShake } from '../hooks/useInputShake';
 import { colors } from '../theme/colors';
 import type { User } from '../types';
 
@@ -53,6 +55,10 @@ function formatDateTime(iso: string, locale: string): string {
 export function ContactChangeCard() {
   const { t, i18n } = useTranslation();
   const { user, updateUser } = useAuth();
+  const { shakeStyle: step1ShakeStyle, triggerShake: triggerStep1Shake } =
+    useInputShake();
+  const { shakeStyle: step2ShakeStyle, triggerShake: triggerStep2Shake } =
+    useInputShake();
 
   const [changeType, setChangeType] = useState<ContactChangeType>('EMAIL');
   const [newValue, setNewValue] = useState('');
@@ -106,6 +112,7 @@ export function ContactChangeCard() {
     const trimmed = newValue.trim();
     if (!trimmed || !currentPassword) {
       setError(t('profile.errors.VALIDATION_ERROR'));
+      triggerStep1Shake();
       return;
     }
 
@@ -127,6 +134,7 @@ export function ContactChangeCard() {
       setNewCode('');
     } catch (err) {
       setError(extractError(err));
+      triggerStep1Shake();
     } finally {
       setBusy(false);
     }
@@ -135,6 +143,7 @@ export function ContactChangeCard() {
   async function handleConfirmChange() {
     if (!pendingRequest || oldCode.length !== 6 || newCode.length !== 6) {
       setError(t('profile.errors.VALIDATION_ERROR'));
+      triggerStep2Shake();
       return;
     }
 
@@ -165,6 +174,7 @@ export function ContactChangeCard() {
       Alert.alert('HTEasy', successMsg);
     } catch (err) {
       setError(extractError(err));
+      triggerStep2Shake();
     } finally {
       setBusy(false);
     }
@@ -299,7 +309,7 @@ export function ContactChangeCard() {
       </View>
 
       {!pendingRequest ? (
-        <View style={styles.formGap}>
+        <Animated.View style={[styles.formGap, step1ShakeStyle]}>
           {changeType === 'PHONE' && (
             <View style={styles.infoBox}>
               <Text style={styles.infoText}>
@@ -315,7 +325,10 @@ export function ContactChangeCard() {
           </Text>
           <TextInput
             value={newValue}
-            onChangeText={setNewValue}
+            onChangeText={(v) => {
+              setNewValue(v);
+              if (error) setError(null);
+            }}
             autoCapitalize="none"
             keyboardType={
               changeType === 'EMAIL' ? 'email-address' : 'phone-pad'
@@ -332,10 +345,18 @@ export function ContactChangeCard() {
           <Text style={styles.fieldLabel}>
             {t('profile.security.contactChange.currentPasswordLabel')}
           </Text>
-          <View style={styles.pwdWrap}>
+          <View
+            style={[
+              styles.pwdWrap,
+              error ? { borderColor: colors.danger } : null,
+            ]}
+          >
             <TextInput
               value={currentPassword}
-              onChangeText={setCurrentPassword}
+              onChangeText={(v) => {
+                setCurrentPassword(v);
+                if (error) setError(null);
+              }}
               secureTextEntry={!showPassword}
               placeholder={t('profile.security.currentPassword')}
               placeholderTextColor={colors.textMuted}
@@ -356,7 +377,12 @@ export function ContactChangeCard() {
           <Pressable
             disabled={busy}
             onPress={handleRequestChange}
-            style={[styles.primaryBtn, busy && { opacity: 0.6 }]}
+            style={({ pressed }) => [
+              styles.primaryBtn,
+              pressed &&
+                !busy && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+              busy && { opacity: 0.6 },
+            ]}
           >
             <Text style={styles.primaryBtnText}>
               {busy
@@ -364,9 +390,9 @@ export function ContactChangeCard() {
                 : t('profile.security.contactChange.requestButton')}
             </Text>
           </Pressable>
-        </View>
+        </Animated.View>
       ) : (
-        <View style={styles.formGap}>
+        <Animated.View style={[styles.formGap, step2ShakeStyle]}>
           <Text style={styles.mutedText}>
             {t('profile.security.contactChange.codesSentHint')}
           </Text>
@@ -398,14 +424,20 @@ export function ContactChangeCard() {
           </Text>
           <TextInput
             value={oldCode}
-            onChangeText={(txt) =>
-              setOldCode(txt.replace(/\D/g, '').slice(0, 6))
-            }
+            onChangeText={(txt) => {
+              setOldCode(txt.replace(/\D/g, '').slice(0, 6));
+              if (error) setError(null);
+            }}
             keyboardType="number-pad"
+            textContentType="oneTimeCode"
             maxLength={6}
             placeholder="000000"
             placeholderTextColor={colors.textMuted}
-            style={[styles.input, styles.codeInput]}
+            style={[
+              styles.input,
+              styles.codeInput,
+              error ? { borderColor: colors.danger } : null,
+            ]}
           />
 
           <Text style={styles.fieldLabel}>
@@ -415,21 +447,30 @@ export function ContactChangeCard() {
           </Text>
           <TextInput
             value={newCode}
-            onChangeText={(txt) =>
-              setNewCode(txt.replace(/\D/g, '').slice(0, 6))
-            }
+            onChangeText={(txt) => {
+              setNewCode(txt.replace(/\D/g, '').slice(0, 6));
+              if (error) setError(null);
+            }}
             keyboardType="number-pad"
+            textContentType="oneTimeCode"
             maxLength={6}
             placeholder="000000"
             placeholderTextColor={colors.textMuted}
-            style={[styles.input, styles.codeInput]}
+            style={[
+              styles.input,
+              styles.codeInput,
+              error ? { borderColor: colors.danger } : null,
+            ]}
           />
 
           <View style={styles.confirmActions}>
             <Pressable
               disabled={busy}
               onPress={handleCancelPending}
-              style={styles.outlineBtn}
+              style={({ pressed }) => [
+                styles.outlineBtn,
+                pressed && !busy && { opacity: 0.85 },
+              ]}
             >
               <Text style={styles.outlineBtnText}>
                 {t('profile.security.contactChange.cancelButton')}
@@ -439,9 +480,14 @@ export function ContactChangeCard() {
             <Pressable
               disabled={busy || oldCode.length !== 6 || newCode.length !== 6}
               onPress={handleConfirmChange}
-              style={[
+              style={({ pressed }) => [
                 styles.primaryBtn,
                 { flex: 1 },
+                pressed &&
+                  !(busy || oldCode.length !== 6 || newCode.length !== 6) && {
+                    opacity: 0.88,
+                    transform: [{ scale: 0.98 }],
+                  },
                 (busy || oldCode.length !== 6 || newCode.length !== 6) && {
                   opacity: 0.6,
                 },
@@ -454,7 +500,7 @@ export function ContactChangeCard() {
               </Text>
             </Pressable>
           </View>
-        </View>
+        </Animated.View>
       )}
     </View>
   );

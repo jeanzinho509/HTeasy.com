@@ -2,14 +2,16 @@ import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { CheckCircle2, KeyRound } from 'lucide-react';
+import { CheckCircle2, KeyRound, Loader2 } from 'lucide-react';
 import { api } from '../lib/api';
+import { useInputShake } from '../hooks/useInputShake';
 import { PasswordInput } from '../components/common/PasswordInput';
 
 export function ResetPasswordPage() {
   const { t } = useTranslation();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token') || '';
+  const { shaking, triggerShake } = useInputShake();
 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -19,6 +21,7 @@ export function ResetPasswordPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
 
     if (!token) {
@@ -28,6 +31,7 @@ export function ResetPasswordPage() {
 
     if (newPassword !== confirmPassword) {
       setError(t('auth.passwordMismatch'));
+      triggerShake();
       return;
     }
 
@@ -46,6 +50,7 @@ export function ResetPasswordPage() {
       } else {
         setError(t('auth.errors.GENERIC'));
       }
+      triggerShake();
     } finally {
       setSubmitting(false);
     }
@@ -63,7 +68,10 @@ export function ResetPasswordPage() {
         <p className="mt-1 text-sm text-gray-500">{t('auth.resetSubtitle')}</p>
 
         {error && (
-          <div className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
             {error}
           </div>
         )}
@@ -82,7 +90,7 @@ export function ResetPasswordPage() {
 
             <Link
               to="/login"
-              className="block w-full rounded-md bg-brand-primary px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-brand-secondary"
+              className="block w-full rounded-md bg-brand-primary px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-brand-secondary active:scale-[0.98]"
             >
               {t('auth.loginSubmit')}
             </Link>
@@ -94,58 +102,72 @@ export function ResetPasswordPage() {
             </div>
             <Link
               to="/forgot-password"
-              className="block w-full rounded-md bg-brand-primary px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-brand-secondary"
+              className="block w-full rounded-md bg-brand-primary px-4 py-2.5 text-center text-sm font-semibold text-white transition hover:bg-brand-secondary active:scale-[0.98]"
             >
               {t('auth.forgotTitle')}
             </Link>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
-              <label
-                htmlFor="new-password"
-                className="block text-sm font-medium text-gray-700"
-              >
-                {t('auth.newPasswordLabel')}
-              </label>
-              <div className="mt-1">
-                <PasswordInput
-                  id="new-password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder={t('auth.passwordHint')}
-                />
+            <div className={`space-y-4 ${shaking ? 'animate-input-shake' : ''}`}>
+              <div>
+                <label
+                  htmlFor="new-password"
+                  className="block text-sm font-medium text-gray-700"
+                >
+                  {t('auth.newPasswordLabel')}
+                </label>
+                <div className="mt-1">
+                  <PasswordInput
+                    id="new-password"
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={newPassword}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder={t('auth.passwordHint')}
+                    className={error ? 'border-red-400' : ''}
+                  />
+                </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  {t('auth.passwordRulesHint')}
+                </p>
               </div>
-            </div>
 
-            <div>
-              <label
-                htmlFor="confirm-password"
-                className="block text-sm font-medium text-gray-700"
-              >
-                {t('auth.confirmPasswordLabel')}
-              </label>
-              <div className="mt-1">
-                <PasswordInput
-                  id="confirm-password"
-                  required
-                  minLength={8}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder={t('auth.confirmPasswordPlaceholder')}
-                />
+              <div>
+                <label
+                  htmlFor="confirm-password"
+                  className="block text-sm font-medium text-gray-700"
+                >
+                  {t('auth.confirmPasswordLabel')}
+                </label>
+                <div className="mt-1">
+                  <PasswordInput
+                    id="confirm-password"
+                    required
+                    minLength={8}
+                    autoComplete="new-password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    placeholder={t('auth.confirmPasswordPlaceholder')}
+                    className={error ? 'border-red-400' : ''}
+                  />
+                </div>
               </div>
             </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full cursor-pointer rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
+              {submitting && <Loader2 size={16} className="animate-spin" />}
               {submitting ? t('auth.submitting') : t('auth.resetSubmit')}
             </button>
           </form>

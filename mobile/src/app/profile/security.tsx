@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Alert,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,9 +16,17 @@ import {
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Download, Eye, EyeOff, ShieldCheck, Trash2 } from 'lucide-react-native';
+import {
+  Download,
+  Eye,
+  EyeOff,
+  Mail,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useInputShake } from '../../hooks/useInputShake';
 import { ContactChangeCard } from '../../components/ContactChangeCard';
 import { colors } from '../../theme/colors';
 import type { User } from '../../types';
@@ -26,6 +35,8 @@ export default function SecurityPrivacyScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { user, updateUser, logout } = useAuth();
+  const { shakeStyle: pwdShakeStyle, triggerShake: triggerPwdShake } =
+    useInputShake();
 
   const [locationPermission, setLocationPermission] = useState(
     Boolean(user?.locationPermission)
@@ -36,11 +47,16 @@ export default function SecurityPrivacyScreen() {
   const [cookieMarketing, setCookieMarketing] = useState(
     user?.cookieMarketing ?? false
   );
+  const [marketingEmailsEnabled, setMarketingEmailsEnabled] = useState(
+    user?.marketingEmailsEnabled ?? true
+  );
+  const [savingPrivacy, setSavingPrivacy] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [showPasswords, setShowPasswords] = useState(false);
   const [changingPwd, setChangingPwd] = useState(false);
+  const [pwdError, setPwdError] = useState<string | null>(null);
 
   useEffect(() => {
     api
@@ -50,6 +66,9 @@ export default function SecurityPrivacyScreen() {
         setLocationPermission(Boolean(res.data.user.locationPermission));
         setCookieAnalytics(res.data.user.cookieAnalytics ?? true);
         setCookieMarketing(res.data.user.cookieMarketing ?? false);
+        setMarketingEmailsEnabled(
+          res.data.user.marketingEmailsEnabled ?? true
+        );
       })
       .catch(() => {});
   }, [updateUser]);
@@ -74,8 +93,10 @@ export default function SecurityPrivacyScreen() {
   }
 
   async function handleChangePassword() {
+    setPwdError(null);
     if (!currentPassword || newPassword.length < 8) {
-      Alert.alert('HTEasy', t('profile.errors.VALIDATION_ERROR'));
+      setPwdError(t('profile.errors.VALIDATION_ERROR'));
+      triggerPwdShake();
       return;
     }
 
@@ -92,27 +113,37 @@ export default function SecurityPrivacyScreen() {
       const code = axios.isAxiosError(err)
         ? (err.response?.data?.code as string | undefined)
         : undefined;
-      Alert.alert(
-        'HTEasy',
-        code
-          ? t(`profile.errors.${code}`, t('profile.errors.GENERIC'))
-          : t('profile.errors.GENERIC')
-      );
+      const msg = code
+        ? t(`profile.errors.${code}`, t('profile.errors.GENERIC'))
+        : t('profile.errors.GENERIC');
+      setPwdError(msg);
+      triggerPwdShake();
+      Alert.alert('HTEasy', msg);
     } finally {
       setChangingPwd(false);
     }
   }
 
-  async function handleSaveCookies() {
+  async function handleSavePrivacy() {
+    if (savingPrivacy) return;
+    setSavingPrivacy(true);
     try {
       const { data } = await api.patch<{ user: User }>('/profile/privacy', {
         cookieAnalytics,
         cookieMarketing,
+        marketingEmailsEnabled,
       });
       updateUser(data.user);
+      setCookieAnalytics(data.user.cookieAnalytics ?? cookieAnalytics);
+      setCookieMarketing(data.user.cookieMarketing ?? cookieMarketing);
+      setMarketingEmailsEnabled(
+        data.user.marketingEmailsEnabled ?? marketingEmailsEnabled
+      );
       Alert.alert('HTEasy', t('profile.savedNotice'));
     } catch {
       Alert.alert('HTEasy', t('profile.errors.GENERIC'));
+    } finally {
+      setSavingPrivacy(false);
     }
   }
 
@@ -233,7 +264,14 @@ export default function SecurityPrivacyScreen() {
               <Text style={styles.sectionTitle}>
                 {t('profile.security.passwordTitle')}
               </Text>
-              <Pressable onPress={() => setShowPasswords((p) => !p)}>
+              <Pressable
+                onPress={() => setShowPasswords((p) => !p)}
+                accessibilityLabel={
+                  showPasswords
+                    ? t('auth.hidePassword')
+                    : t('auth.showPassword')
+                }
+              >
                 {showPasswords ? (
                   <EyeOff size={18} color={colors.textMuted} />
                 ) : (
@@ -242,36 +280,125 @@ export default function SecurityPrivacyScreen() {
               </Pressable>
             </View>
 
-            <TextInput
-              value={currentPassword}
-              onChangeText={setCurrentPassword}
-              secureTextEntry={!showPasswords}
-              placeholder={t('profile.security.currentPassword')}
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
+            {pwdError ? (
+              <View style={styles.inlineErrorBox}>
+                <Text style={styles.inlineErrorText}>{pwdError}</Text>
+              </View>
+            ) : null}
 
-            <TextInput
-              value={newPassword}
-              onChangeText={setNewPassword}
-              secureTextEntry={!showPasswords}
-              placeholder={t('profile.security.newPassword')}
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
+            <Animated.View style={[{ gap: 10 }, pwdShakeStyle]}>
+              <View style={styles.field}>
+                <Text style={styles.label}>
+                  {t('profile.security.currentPassword')}
+                </Text>
+                <TextInput
+                  value={currentPassword}
+                  onChangeText={(v) => {
+                    setCurrentPassword(v);
+                    if (pwdError) setPwdError(null);
+                  }}
+                  secureTextEntry={!showPasswords}
+                  placeholder={t('profile.security.currentPassword')}
+                  placeholderTextColor={colors.textMuted}
+                  style={[styles.input, pwdError ? styles.inputError : null]}
+                />
+              </View>
+
+              <View style={styles.field}>
+                <Text style={styles.label}>
+                  {t('profile.security.newPassword')}
+                </Text>
+                <TextInput
+                  value={newPassword}
+                  onChangeText={(v) => {
+                    setNewPassword(v);
+                    if (pwdError) setPwdError(null);
+                  }}
+                  secureTextEntry={!showPasswords}
+                  placeholder={t('profile.security.newPassword')}
+                  placeholderTextColor={colors.textMuted}
+                  style={[styles.input, pwdError ? styles.inputError : null]}
+                />
+                <Text style={styles.mutedText}>
+                  {t('auth.passwordRulesHint')}
+                </Text>
+              </View>
+            </Animated.View>
 
             <Pressable
               disabled={changingPwd}
               onPress={handleChangePassword}
-              style={[styles.primaryBtn, changingPwd && { opacity: 0.6 }]}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                pressed && !changingPwd && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+                changingPwd && { opacity: 0.6 },
+              ]}
             >
               <Text style={styles.primaryBtnText}>
-                {t('profile.security.changePasswordButton')}
+                {changingPwd
+                  ? t('profile.info.saving')
+                  : t('profile.security.changePasswordButton')}
               </Text>
             </Pressable>
           </View>
 
-          {/* Privacidade e Exportação */}
+          {/* Preferências de E-mails Promocionais (separado de Cookies) */}
+          <View style={styles.card}>
+            <View style={styles.titleIconRow}>
+              <Mail size={16} color={colors.brandPrimary} />
+              <Text style={styles.sectionTitle}>
+                {t('profile.privacy.emailsSectionTitle')}
+              </Text>
+            </View>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={styles.rowTitle}>
+                  {t('profile.privacy.marketingEmailsTitle')}
+                </Text>
+                <Text style={styles.mutedText}>
+                  {t('profile.privacy.marketingEmailsDesc')}
+                </Text>
+                <Text style={styles.statusValueText}>
+                  {marketingEmailsEnabled
+                    ? t('profile.privacy.statusEnabled')
+                    : t('profile.privacy.statusDisabled')}
+                </Text>
+              </View>
+              <Switch
+                value={marketingEmailsEnabled}
+                onValueChange={setMarketingEmailsEnabled}
+                trackColor={{ false: '#d1d5db', true: colors.brandLight }}
+                thumbColor={
+                  marketingEmailsEnabled ? colors.brandPrimary : '#f3f4f6'
+                }
+              />
+            </View>
+
+            <View style={styles.infoNoteBox}>
+              <Text style={styles.infoNoteText}>
+                {t('profile.privacy.marketingEmailsCriticalNote')}
+              </Text>
+            </View>
+
+            <Pressable
+              disabled={savingPrivacy}
+              onPress={handleSavePrivacy}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                pressed && !savingPrivacy && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+                savingPrivacy && { opacity: 0.6 },
+              ]}
+            >
+              <Text style={styles.primaryBtnText}>
+                {savingPrivacy
+                  ? t('profile.info.saving')
+                  : t('profile.privacy.savePreferences')}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Cookies e Exportação */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>
               {t('profile.privacy.cookiesTitle')}
@@ -311,9 +438,19 @@ export default function SecurityPrivacyScreen() {
               />
             </View>
 
-            <Pressable onPress={handleSaveCookies} style={styles.outlineBtn}>
+            <Pressable
+              disabled={savingPrivacy}
+              onPress={handleSavePrivacy}
+              style={({ pressed }) => [
+                styles.outlineBtn,
+                pressed && !savingPrivacy && { opacity: 0.85 },
+                savingPrivacy && { opacity: 0.6 },
+              ]}
+            >
               <Text style={styles.outlineBtnText}>
-                {t('profile.privacy.saveCookies')}
+                {savingPrivacy
+                  ? t('profile.info.saving')
+                  : t('profile.privacy.saveCookies')}
               </Text>
             </Pressable>
 
@@ -348,19 +485,28 @@ export default function SecurityPrivacyScreen() {
               {t('profile.privacy.dangerDesc')}
             </Text>
 
-            <TextInput
-              value={deactivatePassword}
-              onChangeText={setDeactivatePassword}
-              secureTextEntry
-              placeholder={t('profile.privacy.confirmPasswordLabel')}
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
+            <View style={styles.field}>
+              <Text style={styles.label}>
+                {t('profile.privacy.confirmPasswordLabel')}
+              </Text>
+              <TextInput
+                value={deactivatePassword}
+                onChangeText={setDeactivatePassword}
+                secureTextEntry
+                placeholder={t('profile.privacy.confirmPasswordLabel')}
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+              />
+            </View>
 
             <Pressable
               disabled={deactivating}
               onPress={handleDeactivateAccount}
-              style={[styles.dangerBtn, deactivating && { opacity: 0.6 }]}
+              style={({ pressed }) => [
+                styles.dangerBtn,
+                pressed && !deactivating && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+                deactivating && { opacity: 0.6 },
+              ]}
             >
               <Trash2 size={15} color="#ffffff" />
               <Text style={styles.dangerBtnText}>
@@ -395,6 +541,7 @@ const styles = StyleSheet.create({
     padding: 15,
     gap: 10,
   },
+  titleIconRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   sectionTitle: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
   dangerTitle: { fontSize: 15, fontWeight: '800', color: colors.danger },
   rowHeader: {
@@ -410,6 +557,36 @@ const styles = StyleSheet.create({
   },
   rowTitle: { fontSize: 13, fontWeight: '700', color: colors.textPrimary },
   mutedText: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
+  statusValueText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: colors.brandPrimary,
+    marginTop: 2,
+  },
+  infoNoteBox: {
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+    borderRadius: 6,
+    padding: 10,
+  },
+  infoNoteText: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    lineHeight: 16,
+  },
+  inlineErrorBox: {
+    backgroundColor: colors.dangerBg,
+    borderRadius: 6,
+    padding: 10,
+  },
+  inlineErrorText: {
+    color: colors.danger,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  field: { gap: 5 },
+  label: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
   statusBadge: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -432,6 +609,9 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 14,
     color: colors.textPrimary,
+  },
+  inputError: {
+    borderColor: colors.danger,
   },
   primaryBtn: {
     backgroundColor: colors.brandPrimary,

@@ -55,6 +55,7 @@ export interface User {
   withdrawalLockedUntil?: string | null;
   cookieAnalytics?: boolean;
   cookieMarketing?: boolean;
+  marketingEmailsEnabled?: boolean;
   createdAt: string;
 }
 

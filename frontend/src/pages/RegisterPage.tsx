@@ -2,20 +2,35 @@ import { useRef, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Store } from 'lucide-react';
+import { Loader2, Store } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useInputShake } from '../hooks/useInputShake';
 import { PasswordInput } from '../components/common/PasswordInput';
+import {
+  getConfiguredTurnstileSiteKey,
+  TurnstileWidget,
+} from '../components/security/TurnstileWidget';
 
-export function RegisterPage() {
+interface RegisterPageProps {
+  turnstileSiteKey?: string;
+}
+
+export function RegisterPage({ turnstileSiteKey }: RegisterPageProps = {}) {
   const { t } = useTranslation();
   const { register } = useAuth();
   const navigate = useNavigate();
+  const { shaking, triggerShake } = useInputShake();
+
+  const effectiveSiteKey = getConfiguredTurnstileSiteKey(turnstileSiteKey);
+  const turnstileActive = effectiveSiteKey.length > 0;
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [wantsToSell, setWantsToSell] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const submitLockRef = useRef(false);
@@ -23,6 +38,12 @@ export function RegisterPage() {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (submitLockRef.current) return;
+
+    if (turnstileActive && !captchaToken) {
+      setError(t('auth.captchaRequiredHint'));
+      return;
+    }
+
     submitLockRef.current = true;
     setError(null);
     setSubmitting(true);
@@ -34,6 +55,7 @@ export function RegisterPage() {
         phone: phone.trim() || undefined,
         password,
         wantsToSell,
+        ...(captchaToken ? { captchaToken } : {}),
       });
 
       navigate(
@@ -58,6 +80,10 @@ export function RegisterPage() {
       } else {
         setError(t('auth.errors.GENERIC'));
       }
+      triggerShake();
+      if (turnstileActive) {
+        setCaptchaResetSignal((prev) => prev + 1);
+      }
     } finally {
       submitLockRef.current = false;
       setSubmitting(false);
@@ -75,7 +101,10 @@ export function RegisterPage() {
         </p>
 
         {error && (
-          <div className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
             {error}
           </div>
         )}
@@ -125,7 +154,10 @@ export function RegisterPage() {
               htmlFor="phone"
               className="block text-sm font-medium text-gray-700"
             >
-              {t('auth.phoneLabel')}
+              {t('auth.phoneLabel')}{' '}
+              <span className="font-normal text-gray-400">
+                ({t('auth.optionalTag')})
+              </span>
             </label>
             <input
               id="phone"
@@ -138,7 +170,7 @@ export function RegisterPage() {
             />
           </div>
 
-          <div>
+          <div className={shaking ? 'animate-input-shake' : ''}>
             <label
               htmlFor="password"
               className="block text-sm font-medium text-gray-700"
@@ -152,11 +184,15 @@ export function RegisterPage() {
                 minLength={8}
                 autoComplete="new-password"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  if (error) setError(null);
+                }}
+                className={error ? 'border-red-400' : ''}
               />
             </div>
             <p className="mt-1 text-xs text-gray-500">
-              {t('auth.passwordHint')}
+              {t('auth.passwordRulesHint')}
             </p>
           </div>
 
@@ -173,17 +209,30 @@ export function RegisterPage() {
                 {t('auth.roleSeller')}
               </span>
               <p className="mt-0.5 text-xs text-gray-500">
-                Apre ou kreye kont ou an, n ap gide ou pou konplete dosye vandè
-                ou a ak 2FA pou apwobasyon.
+                {t('auth.sellerOnboardingNote')}
               </p>
             </div>
           </label>
 
+          <TurnstileWidget
+            siteKey={turnstileSiteKey}
+            resetSignal={captchaResetSignal}
+            onToken={(token) => {
+              setCaptchaToken(token);
+              if (token && error === t('auth.captchaRequiredHint')) {
+                setError(null);
+              }
+            }}
+            onExpire={() => setCaptchaToken('')}
+            onError={() => setCaptchaToken('')}
+          />
+
           <button
             type="submit"
-            disabled={submitting}
-            className="w-full cursor-pointer rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+            disabled={submitting || (turnstileActive && !captchaToken)}
+            className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
+            {submitting && <Loader2 size={16} className="animate-spin" />}
             {submitting ? t('auth.submitting') : t('auth.registerSubmit')}
           </button>
         </form>

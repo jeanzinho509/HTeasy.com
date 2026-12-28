@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { ShieldCheck } from 'lucide-react';
+import { Loader2, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { useInputShake } from '../hooks/useInputShake';
 import { PasswordInput } from '../components/common/PasswordInput';
 import type { User } from '../types';
 
@@ -18,6 +19,8 @@ export function LoginPage() {
     logout,
   } = useAuth();
   const navigate = useNavigate();
+  const { shaking: shakingPwd, triggerShake: triggerPwdShake } = useInputShake();
+  const { shaking: shakingMfa, triggerShake: triggerMfaShake } = useInputShake();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -68,6 +71,7 @@ export function LoginPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     setSubmitting(true);
 
@@ -91,6 +95,7 @@ export function LoginPage() {
       } else {
         setError(t('auth.errors.GENERIC'));
       }
+      triggerPwdShake();
     } finally {
       setSubmitting(false);
     }
@@ -98,7 +103,7 @@ export function LoginPage() {
 
   async function handleMfaSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!activeMfaFactorId) return;
+    if (!activeMfaFactorId || submitting) return;
     setError(null);
     setSubmitting(true);
 
@@ -121,6 +126,7 @@ export function LoginPage() {
       } else {
         setError(t('profile.security.mfaResume.invalidCode'));
       }
+      triggerMfaShake();
     } finally {
       setSubmitting(false);
     }
@@ -153,13 +159,16 @@ export function LoginPage() {
             </p>
 
             {error && (
-              <div className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">
+              <div
+                role="alert"
+                className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
                 {error}
               </div>
             )}
 
             <form onSubmit={handleMfaSubmit} className="mt-6 space-y-4">
-              <div>
+              <div className={shakingMfa ? 'animate-input-shake' : ''}>
                 <label
                   htmlFor="mfa-code"
                   className="block text-sm font-medium text-gray-700"
@@ -176,11 +185,14 @@ export function LoginPage() {
                   required
                   autoFocus
                   value={mfaCode}
-                  onChange={(e) =>
-                    setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-                  }
+                  onChange={(e) => {
+                    setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (error) setError(null);
+                  }}
                   placeholder="000000"
-                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2.5 text-center font-mono text-lg tracking-widest outline-none focus:border-brand-primary"
+                  className={`mt-1 w-full rounded-md border px-3 py-2.5 text-center font-mono text-lg tracking-widest outline-none focus:border-brand-primary ${
+                    error ? 'border-red-400' : 'border-gray-300'
+                  }`}
                 />
               </div>
 
@@ -188,15 +200,16 @@ export function LoginPage() {
                 <button
                   type="button"
                   onClick={handleCancelMfa}
-                  className="cursor-pointer rounded-md border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
+                  className="cursor-pointer rounded-md border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 active:scale-[0.98]"
                 >
                   {t('profile.security.mfaResume.signOut')}
                 </button>
                 <button
                   type="submit"
                   disabled={submitting || mfaCode.length !== 6}
-                  className="flex-1 cursor-pointer rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+                  className="inline-flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
                 >
+                  {submitting && <Loader2 size={15} className="animate-spin" />}
                   {submitting
                     ? t('profile.security.mfaResume.verifying')
                     : t('profile.security.mfaResume.confirm')}
@@ -214,7 +227,10 @@ export function LoginPage() {
             </p>
 
             {error && (
-              <div className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">
+              <div
+                role="alert"
+                className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+              >
                 {error}
               </div>
             )}
@@ -239,7 +255,7 @@ export function LoginPage() {
                 />
               </div>
 
-              <div>
+              <div className={shakingPwd ? 'animate-input-shake' : ''}>
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="password"
@@ -260,7 +276,11 @@ export function LoginPage() {
                     required
                     autoComplete="current-password"
                     value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError(null);
+                    }}
+                    className={error ? 'border-red-400' : ''}
                   />
                 </div>
               </div>
@@ -268,8 +288,9 @@ export function LoginPage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full cursor-pointer rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+                className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
+                {submitting && <Loader2 size={16} className="animate-spin" />}
                 {submitting ? t('auth.submitting') : t('auth.loginSubmit')}
               </button>
             </form>

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   Alert,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react-native';
 import { useAuth } from '../../contexts/AuthContext';
+import { useInputShake } from '../../hooks/useInputShake';
 import { colors } from '../../theme/colors';
 import type { User } from '../../types';
 
@@ -29,10 +31,15 @@ export default function LoginScreen() {
     verifyMfa,
     logout,
   } = useAuth();
+  const { shakeStyle: pwdShakeStyle, triggerShake: triggerPwdShake } =
+    useInputShake();
+  const { shakeStyle: mfaShakeStyle, triggerShake: triggerMfaShake } =
+    useInputShake();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [localMfaFactorId, setLocalMfaFactorId] = useState<string | null>(null);
@@ -50,10 +57,7 @@ export default function LoginScreen() {
     }
 
     if (setupRequired) {
-      Alert.alert(
-        'HTEasy',
-        t('profile.security.twoFactorDesc')
-      );
+      Alert.alert('HTEasy', t('profile.security.twoFactorDesc'));
       router.replace('/profile/security');
       return;
     }
@@ -71,8 +75,13 @@ export default function LoginScreen() {
   }
 
   async function handleLogin() {
+    if (submitting) return;
+    setError(null);
+
     if (!email.trim() || !password) {
-      Alert.alert('HTEasy', t('auth.errors.VALIDATION_ERROR'));
+      const msg = t('auth.errors.VALIDATION_ERROR');
+      setError(msg);
+      triggerPwdShake();
       return;
     }
 
@@ -90,19 +99,19 @@ export default function LoginScreen() {
       const code = axios.isAxiosError(err)
         ? (err.response?.data?.code as string | undefined)
         : undefined;
-      Alert.alert(
-        'HTEasy',
-        code
-          ? t(`auth.errors.${code}`, t('auth.errors.GENERIC'))
-          : t('auth.errors.GENERIC')
-      );
+      const msg = code
+        ? t(`auth.errors.${code}`, t('auth.errors.GENERIC'))
+        : t('auth.errors.GENERIC');
+      setError(msg);
+      triggerPwdShake();
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleVerifyMfa() {
-    if (!activeMfaFactorId || mfaCode.length !== 6) return;
+    if (!activeMfaFactorId || mfaCode.length !== 6 || submitting) return;
+    setError(null);
     setSubmitting(true);
     try {
       const verifiedUser = await verifyMfa(activeMfaFactorId, mfaCode);
@@ -110,17 +119,23 @@ export default function LoginScreen() {
       setMfaCode('');
       finishNavigation(verifiedUser, false);
     } catch (err) {
-      const msg = axios.isAxiosError(err)
-        ? err.response?.data?.message ||
-          t('profile.security.mfaResume.invalidCode')
-        : t('profile.security.mfaResume.invalidCode');
-      Alert.alert('HTEasy', msg);
+      const code = axios.isAxiosError(err)
+        ? (err.response?.data?.code as string | undefined)
+        : undefined;
+      const msg = code
+        ? t(`auth.errors.${code}`, t('profile.security.mfaResume.invalidCode'))
+        : axios.isAxiosError(err) && typeof err.response?.data?.message === 'string'
+          ? err.response.data.message
+          : t('profile.security.mfaResume.invalidCode');
+      setError(msg);
+      triggerMfaShake();
     } finally {
       setSubmitting(false);
     }
   }
 
   async function handleCancelMfa() {
+    setError(null);
     setLocalMfaFactorId(null);
     setMfaCode('');
     await logout();
@@ -151,23 +166,45 @@ export default function LoginScreen() {
                     : t('profile.security.twoFactorDesc')}
                 </Text>
 
-                <TextInput
-                  value={mfaCode}
-                  onChangeText={(txt) =>
-                    setMfaCode(txt.replace(/\D/g, '').slice(0, 6))
-                  }
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  placeholder="000000"
-                  placeholderTextColor={colors.textMuted}
-                  style={[styles.input, styles.codeInput]}
-                />
+                {error ? (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorText}>{error}</Text>
+                  </View>
+                ) : null}
+
+                <Animated.View style={[styles.field, mfaShakeStyle]}>
+                  <Text style={styles.label}>
+                    {t('profile.security.mfaResume.codeLabel')}
+                  </Text>
+                  <TextInput
+                    value={mfaCode}
+                    onChangeText={(txt) => {
+                      setMfaCode(txt.replace(/\D/g, '').slice(0, 6));
+                      if (error) setError(null);
+                    }}
+                    keyboardType="number-pad"
+                    textContentType="oneTimeCode"
+                    maxLength={6}
+                    placeholder="000000"
+                    placeholderTextColor={colors.textMuted}
+                    style={[
+                      styles.input,
+                      styles.codeInput,
+                      error ? styles.inputError : null,
+                    ]}
+                  />
+                </Animated.View>
 
                 <Pressable
                   disabled={submitting || mfaCode.length !== 6}
                   onPress={handleVerifyMfa}
-                  style={[
+                  style={({ pressed }) => [
                     styles.submitBtn,
+                    pressed &&
+                      !(submitting || mfaCode.length !== 6) && {
+                        opacity: 0.88,
+                        transform: [{ scale: 0.98 }],
+                      },
                     (submitting || mfaCode.length !== 6) && { opacity: 0.6 },
                   ]}
                 >
@@ -192,11 +229,20 @@ export default function LoginScreen() {
                 <Text style={styles.title}>{t('auth.loginTitle')}</Text>
                 <Text style={styles.subtitle}>{t('auth.loginSubtitle')}</Text>
 
+                {error ? (
+                  <View style={styles.errorBox}>
+                    <Text style={styles.errorText}>{error}</Text>
+                  </View>
+                ) : null}
+
                 <View style={styles.field}>
                   <Text style={styles.label}>{t('auth.emailLabel')}</Text>
                   <TextInput
                     value={email}
-                    onChangeText={setEmail}
+                    onChangeText={(v) => {
+                      setEmail(v);
+                      if (error) setError(null);
+                    }}
                     autoCapitalize="none"
                     keyboardType="email-address"
                     placeholder={t('auth.emailPlaceholder')}
@@ -205,18 +251,31 @@ export default function LoginScreen() {
                   />
                 </View>
 
-                <View style={styles.field}>
+                <Animated.View style={[styles.field, pwdShakeStyle]}>
                   <Text style={styles.label}>{t('auth.passwordLabel')}</Text>
-                  <View style={styles.pwdWrap}>
+                  <View
+                    style={[
+                      styles.pwdWrap,
+                      error ? styles.inputError : null,
+                    ]}
+                  >
                     <TextInput
                       value={password}
-                      onChangeText={setPassword}
+                      onChangeText={(v) => {
+                        setPassword(v);
+                        if (error) setError(null);
+                      }}
                       secureTextEntry={!showPassword}
                       style={styles.pwdInput}
                     />
                     <Pressable
                       onPress={() => setShowPassword((prev) => !prev)}
                       style={styles.eyeBtn}
+                      accessibilityLabel={
+                        showPassword
+                          ? t('auth.hidePassword')
+                          : t('auth.showPassword')
+                      }
                     >
                       {showPassword ? (
                         <EyeOff size={18} color={colors.textMuted} />
@@ -225,7 +284,7 @@ export default function LoginScreen() {
                       )}
                     </Pressable>
                   </View>
-                </View>
+                </Animated.View>
 
                 <Pressable
                   onPress={() => router.push('/auth/forgot-password')}
@@ -239,7 +298,15 @@ export default function LoginScreen() {
                 <Pressable
                   disabled={submitting}
                   onPress={handleLogin}
-                  style={[styles.submitBtn, submitting && { opacity: 0.6 }]}
+                  style={({ pressed }) => [
+                    styles.submitBtn,
+                    pressed &&
+                      !submitting && {
+                        opacity: 0.88,
+                        transform: [{ scale: 0.98 }],
+                      },
+                    submitting && { opacity: 0.6 },
+                  ]}
                 >
                   <Text style={styles.submitBtnText}>
                     {submitting ? t('auth.submitting') : t('auth.loginSubmit')}
@@ -277,6 +344,12 @@ const styles = StyleSheet.create({
   mfaHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
   subtitle: { fontSize: 13, color: colors.textMuted },
+  errorBox: {
+    backgroundColor: colors.dangerBg,
+    borderRadius: 6,
+    padding: 10,
+  },
+  errorText: { color: colors.danger, fontSize: 12, fontWeight: '600' },
   field: { gap: 5 },
   label: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
   input: {
@@ -287,6 +360,9 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     fontSize: 14,
     color: colors.textPrimary,
+  },
+  inputError: {
+    borderColor: colors.danger,
   },
   codeInput: {
     textAlign: 'center',
