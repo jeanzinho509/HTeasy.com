@@ -75,11 +75,17 @@ interface AxiosLikeError {
   response?: {
     status?: number;
     data?: {
+      code?: string;
       error?: {
         code?: string;
       };
     };
   };
+}
+
+export function extractApiErrorCode(err: unknown): string | undefined {
+  const error = err as AxiosLikeError | undefined;
+  return error?.response?.data?.code ?? error?.response?.data?.error?.code;
 }
 
 export function shouldResetIdempotencyKeyOnError(err: unknown): boolean {
@@ -89,7 +95,7 @@ export function shouldResetIdempotencyKeyOnError(err: unknown): boolean {
     return false;
   }
   const status = response.status ?? 0;
-  const code = response.data?.error?.code;
+  const code = extractApiErrorCode(err);
 
   if (status >= 500 || code === 'IDEMPOTENCY_IN_PROGRESS') {
     return false;
@@ -98,9 +104,4 @@ export function shouldResetIdempotencyKeyOnError(err: unknown): boolean {
     return true;
   }
   return status >= 400 && status < 500;
-}
-
-export function extractApiErrorCode(err: unknown): string | undefined {
-  const error = err as AxiosLikeError | undefined;
-  return error?.response?.data?.error?.code;
 }
