@@ -6,6 +6,10 @@ const pushTokenSchema = z.object({
   expoPushToken: z.string().trim().min(10).max(255).nullable(),
 });
 
+const unsubscribeTokenSchema = z.object({
+  token: z.string().trim().min(10).max(256),
+});
+
 export const notificationController = {
   async list(req: Request, res: Response, next: NextFunction) {
     try {
@@ -49,6 +53,32 @@ export const notificationController = {
         req.user!.id,
         expoPushToken
       );
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async verifyUnsubscribe(req: Request, res: Response, next: NextFunction) {
+    try {
+      const rawToken = typeof req.query.token === 'string' ? req.query.token : '';
+      const result = await notificationService.verifyUnsubscribe(rawToken);
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async unsubscribe(req: Request, res: Response, next: NextFunction) {
+    try {
+      const candidate =
+        typeof (req.body as { token?: unknown } | undefined)?.token === 'string'
+          ? (req.body as { token: string }).token
+          : typeof req.query.token === 'string'
+            ? req.query.token
+            : '';
+      const { token } = unsubscribeTokenSchema.parse({ token: candidate });
+      const result = await notificationService.unsubscribe(token);
       return res.status(200).json(result);
     } catch (err) {
       return next(err);

@@ -2,6 +2,7 @@ import type { DiscountType, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import { notificationService } from './notification.service';
+import { redactForLog } from '../lib/logRedactor';
 
 type DbClient = Prisma.TransactionClient | typeof prisma;
 
@@ -242,12 +243,19 @@ export const couponService = {
     const couponCode = input.couponCode
       ? normalizeCouponCode(input.couponCode)
       : undefined;
-    const route = input.route?.trim() || '/catalog';
+    const rawRoute = input.route?.trim() || '/catalog';
+    const route =
+      rawRoute.startsWith('/') && !rawRoute.startsWith('//')
+        ? rawRoute
+        : '/catalog';
 
+    // Regra de segurança (Bloco 4): promoções só atingem contas ativas, com e-mail verificado
+    // e preferência de e-mails promocionais habilitada.
     const recipients = await prisma.user.findMany({
       where: {
         isActive: true,
-        ...(onlyMarketingOptIn ? { cookieMarketing: true } : {}),
+        emailVerified: true,
+        marketingEmailsEnabled: true,
       },
       select: { id: true },
     });
@@ -255,7 +263,7 @@ export const couponService = {
     const frontendBase = (
       process.env.FRONTEND_URL || 'http://localhost:5173'
     ).replace(/\/+$/, '');
-    const ctaUrl = `${frontendBase}${route.startsWith('/') ? route : `/${route}`}`;
+    const ctaUrl = `${frontendBase}${route}`;
 
     const fullBody = couponCode
       ? `${input.body.trim()} (Kòd koupon: ${couponCode})`
@@ -274,6 +282,7 @@ export const couponService = {
             ...(couponCode ? { couponCode } : {}),
           },
           sendEmail,
+          emailCategory: 'MARKETING',
           emailSubject: `HTEasy | ${input.title.trim()}`,
           ctaLabel: 'Wè òf la sou HTEasy',
           ctaUrl,
@@ -281,8 +290,8 @@ export const couponService = {
         sentCount += 1;
       } catch (err) {
         console.error(
-          `Erro ao enviar campanha promocional para ${recipient.id}:`,
-          err
+          `[HTEasy Coupon] Error sending promotion to user ${recipient.id}:`,
+          redactForLog(err)
         );
       }
     }

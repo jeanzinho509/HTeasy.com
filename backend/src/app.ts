@@ -21,6 +21,7 @@ import { apiLimiter, authLimiter, checkoutLimiter } from './middlewares/rateLimi
 import { requireCsrf } from './middlewares/csrf';
 import { errorHandler } from './middlewares/errorHandler';
 import { AppError } from './lib/appError';
+import { redactForLog } from './lib/logRedactor';
 
 export const app = express();
 
@@ -65,7 +66,7 @@ app.use(
         return;
       }
       callback(
-     new AppError('CORS_NOT_ALLOWED', 'Orijin sa a pa otorize.', 403)
+        new AppError('CORS_NOT_ALLOWED', 'Orijin sa a pa otorize.', 403)
       );
     },
     credentials: true,
@@ -74,6 +75,7 @@ app.use(
       'Authorization',
       'X-CSRF-Token',
       'Idempotency-Key',
+      'X-Captcha-Token',
     ],
   })
 );
@@ -118,7 +120,7 @@ app.get('/api/health', async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
     res.json({ status: 'ok', database: 'connected' });
   } catch (error) {
-    console.error('Erro na conexão com o banco:', error);
+    console.error('[HTEasy Health] Database connection error:', redactForLog(error));
     res.status(500).json({ status: 'error', database: 'disconnected' });
   }
 });
