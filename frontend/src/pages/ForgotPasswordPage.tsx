@@ -2,12 +2,27 @@ import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { ArrowLeft, CheckCircle2, Mail } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Loader2, Mail } from 'lucide-react';
 import { api } from '../lib/api';
+import {
+  getConfiguredTurnstileSiteKey,
+  TurnstileWidget,
+} from '../components/security/TurnstileWidget';
 
-export function ForgotPasswordPage() {
+interface ForgotPasswordPageProps {
+  turnstileSiteKey?: string;
+}
+
+export function ForgotPasswordPage({
+  turnstileSiteKey,
+}: ForgotPasswordPageProps = {}) {
   const { t } = useTranslation();
+  const effectiveSiteKey = getConfiguredTurnstileSiteKey(turnstileSiteKey);
+  const turnstileActive = effectiveSiteKey.length > 0;
+
   const [email, setEmail] = useState('');
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
   const [devResetUrl, setDevResetUrl] = useState<string | null>(null);
@@ -15,13 +30,23 @@ export function ForgotPasswordPage() {
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (submitting) return;
+
+    if (turnstileActive && !captchaToken) {
+      setError(t('auth.captchaRequiredHint'));
+      return;
+    }
+
     setError(null);
     setSubmitting(true);
 
     try {
       const { data } = await api.post<{ sent: boolean; devResetUrl?: string }>(
         '/auth/forgot-password',
-        { email: email.trim() }
+        {
+          email: email.trim(),
+          ...(captchaToken ? { captchaToken } : {}),
+        }
       );
       setSent(true);
       setDevResetUrl(data.devResetUrl || null);
@@ -35,6 +60,9 @@ export function ForgotPasswordPage() {
         );
       } else {
         setError(t('auth.errors.GENERIC'));
+      }
+      if (turnstileActive) {
+        setCaptchaResetSignal((prev) => prev + 1);
       }
     } finally {
       setSubmitting(false);
@@ -53,7 +81,10 @@ export function ForgotPasswordPage() {
         <p className="mt-1 text-sm text-gray-500">{t('auth.forgotSubtitle')}</p>
 
         {error && (
-          <div className="mt-4 rounded-md bg-red-50 p-3 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mt-4 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
             {error}
           </div>
         )}
@@ -102,11 +133,25 @@ export function ForgotPasswordPage() {
               />
             </div>
 
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              resetSignal={captchaResetSignal}
+              onToken={(token) => {
+                setCaptchaToken(token);
+                if (token && error === t('auth.captchaRequiredHint')) {
+                  setError(null);
+                }
+              }}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => setCaptchaToken('')}
+            />
+
             <button
               type="submit"
-              disabled={submitting}
-              className="w-full cursor-pointer rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+              disabled={submitting || (turnstileActive && !captchaToken)}
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
+              {submitting && <Loader2 size={16} className="animate-spin" />}
               {submitting ? t('auth.submitting') : t('auth.forgotSubmit')}
             </button>
           </form>

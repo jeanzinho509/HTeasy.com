@@ -19,6 +19,7 @@ import {
   Download,
   Home,
   Lock,
+  Mail,
   MapPin,
   Pencil,
   Plus,
@@ -31,6 +32,7 @@ import {
 import { api } from '../lib/api';
 import { uploadImageBlob } from '../lib/uploadImage';
 import { useAuth } from '../contexts/AuthContext';
+import { useInputShake } from '../hooks/useInputShake';
 import { ImageCropperModal } from '../components/common/ImageCropperModal';
 import { PasswordInput } from '../components/common/PasswordInput';
 import type { Address, AddressType, PaymentProvider, User } from '../types';
@@ -116,10 +118,14 @@ export function ProfilePage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [savingPassword, setSavingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const { shaking: shakingPassword, triggerShake: triggerPasswordShake } =
+    useInputShake();
 
   // Aba 5: Privacidade
   const [cookieAnalytics, setCookieAnalytics] = useState(true);
   const [cookieMarketing, setCookieMarketing] = useState(false);
+  const [marketingEmailsEnabled, setMarketingEmailsEnabled] = useState(true);
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [deactivatePassword, setDeactivatePassword] = useState('');
@@ -153,6 +159,7 @@ export function ProfilePage() {
     setPhoneVerified(Boolean(u.phoneVerified));
     setCookieAnalytics(u.cookieAnalytics ?? true);
     setCookieMarketing(Boolean(u.cookieMarketing));
+    setMarketingEmailsEnabled(u.marketingEmailsEnabled ?? true);
   }, []);
 
   const userId = user?.id;
@@ -430,6 +437,7 @@ export function ProfilePage() {
     e.preventDefault();
     setNotice(null);
     setError(null);
+    setPasswordError(null);
     setSavingPassword(true);
 
     try {
@@ -441,7 +449,10 @@ export function ProfilePage() {
       setNewPassword('');
       setNotice(t('profile.security.passwordUpdated'));
     } catch (err) {
-      setError(extractError(err));
+      const msg = extractError(err);
+      setError(msg);
+      setPasswordError(msg);
+      triggerPasswordShake();
     } finally {
       setSavingPassword(false);
     }
@@ -457,6 +468,7 @@ export function ProfilePage() {
       const { data } = await api.patch<{ user: User }>('/profile/privacy', {
         cookieAnalytics,
         cookieMarketing,
+        marketingEmailsEnabled,
       });
       hydrateUserFields(data.user);
       updateUser(data.user);
@@ -1337,32 +1349,63 @@ export function ProfilePage() {
               {t('profile.security.passwordTitle')}
             </h2>
 
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {passwordError && (
+              <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700">
+                {passwordError}
+              </div>
+            )}
+
+            <div
+              className={`mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+                shakingPassword ? 'animate-input-shake' : ''
+              }`}
+            >
               <div>
-                <label className="block text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="profile-current-password"
+                  className="block text-sm font-medium text-gray-700"
+                >
                   {t('profile.security.currentPassword')}
                 </label>
                 <div className="mt-1">
                   <PasswordInput
+                    id="profile-current-password"
                     required
+                    autoComplete="current-password"
                     value={currentPassword}
-                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    onChange={(e) => {
+                      setCurrentPassword(e.target.value);
+                      if (passwordError) setPasswordError(null);
+                    }}
+                    className={passwordError ? 'border-red-400' : ''}
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700">
+                <label
+                  htmlFor="profile-new-password"
+                  className="block text-sm font-medium text-gray-700"
+                >
                   {t('profile.security.newPassword')}
                 </label>
                 <div className="mt-1">
                   <PasswordInput
+                    id="profile-new-password"
                     required
                     minLength={8}
+                    autoComplete="new-password"
                     value={newPassword}
-                    onChange={(e) => setNewPassword(e.target.value)}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value);
+                      if (passwordError) setPasswordError(null);
+                    }}
+                    className={passwordError ? 'border-red-400' : ''}
                   />
                 </div>
+                <p className="mt-1 text-xs text-gray-500">
+                  {t('auth.passwordRulesHint')}
+                </p>
               </div>
             </div>
 
@@ -1370,7 +1413,7 @@ export function ProfilePage() {
               <button
                 type="submit"
                 disabled={savingPassword}
-                className="cursor-pointer rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+                className="cursor-pointer rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:opacity-60"
               >
                 {savingPassword
                   ? t('profile.info.saving')
@@ -1384,6 +1427,69 @@ export function ProfilePage() {
       {/* ABA 5: Privacidade */}
       {activeTab === 'privacy' && (
         <div className="mt-6 space-y-6">
+          {/* Seção dedicada de E-mails Promocionais (separada dos Cookies) */}
+          <form
+            onSubmit={handleSavePrivacy}
+            className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
+          >
+            <div className="flex items-center gap-2">
+              <Mail size={18} className="text-brand-primary" />
+              <h2 className="text-lg font-bold text-gray-900">
+                {t('profile.privacy.emailsSectionTitle')}
+              </h2>
+            </div>
+
+            <div className="flex items-start justify-between gap-4">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <label
+                    htmlFor="privacy-marketing-emails"
+                    className="cursor-pointer font-semibold text-gray-900"
+                  >
+                    {t('profile.privacy.marketingEmailsTitle')}
+                  </label>
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-bold ${
+                      marketingEmailsEnabled
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {marketingEmailsEnabled
+                      ? t('profile.privacy.statusEnabled')
+                      : t('profile.privacy.statusDisabled')}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500">
+                  {t('profile.privacy.marketingEmailsDesc')}
+                </p>
+                <p className="text-xs font-medium text-brand-secondary">
+                  {t('profile.privacy.marketingEmailsCriticalNote')}
+                </p>
+              </div>
+              <input
+                id="privacy-marketing-emails"
+                type="checkbox"
+                checked={marketingEmailsEnabled}
+                onChange={(e) => setMarketingEmailsEnabled(e.target.checked)}
+                className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-brand-primary"
+              />
+            </div>
+
+            <div className="flex justify-end pt-1">
+              <button
+                type="submit"
+                disabled={savingPrivacy}
+                className="cursor-pointer rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:opacity-60"
+              >
+                {savingPrivacy
+                  ? t('profile.info.saving')
+                  : t('profile.privacy.savePreferences')}
+              </button>
+            </div>
+          </form>
+
+          {/* Seção dedicada de Cookies */}
           <form
             onSubmit={handleSavePrivacy}
             className="space-y-4 rounded-xl border border-gray-200 bg-white p-6 shadow-sm"
@@ -1447,7 +1553,7 @@ export function ProfilePage() {
               <button
                 type="submit"
                 disabled={savingPrivacy}
-                className="cursor-pointer rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+                className="cursor-pointer rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:opacity-60"
               >
                 {savingPrivacy
                   ? t('profile.info.saving')

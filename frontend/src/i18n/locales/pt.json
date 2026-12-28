@@ -181,10 +181,18 @@
       "GENERIC": "Ocorreu um erro. Tente novamente.",
       "INVALID_OR_EXPIRED_CODE": "O código de verificação é inválido ou expirou.",
       "VERIFICATION_COOLDOWN": "Aguarde 1 minuto antes de solicitar um novo código.",
-      "INVALID_OR_EXPIRED_TOKEN": "O link de redefinição é inválido ou expirou."
+      "INVALID_OR_EXPIRED_TOKEN": "O link de redefinição é inválido ou expirou.",
+      "CAPTCHA_FAILED": "A verificação anti-robô falhou. Confirme e tente novamente.",
+      "RATE_LIMITED": "Muitas tentativas em sequência. Aguarde alguns minutos antes de tentar novamente."
     },
     "phoneLabel": "Número de telefone (WhatsApp)",
-    "phonePlaceholder": "+509 3712-3456"
+    "phonePlaceholder": "+509 3712-3456",
+    "passwordRulesHint": "Mínimo de 8 caracteres. Você pode colar a senha do seu gerenciador.",
+    "optionalTag": "opcional",
+    "captchaLabel": "Verificação de segurança",
+    "captchaRequiredHint": "Confirme a verificação anti-robô antes de enviar o formulário.",
+    "captchaLoadError": "Não foi possível carregar a verificação de segurança. Tente novamente.",
+    "sellerOnboardingNote": "Após criar sua conta, vamos guiar você no cadastro de vendedor e na ativação do 2FA para aprovação."
   },
   "catalog": {
     "title": "Catálogo de Produtos",
@@ -434,7 +442,14 @@
       "dangerDesc": "Esta ação desativará sua conta, pausará seus anúncios de vendedor e encerrará sua sessão.",
       "confirmPasswordLabel": "Digite sua senha para confirmar o cancelamento",
       "deactivateButton": "Desativar minha conta permanentemente",
-      "deactivating": "Desativando conta..."
+      "deactivating": "Desativando conta...",
+      "emailsSectionTitle": "Preferências de e-mails promocionais",
+      "marketingEmailsTitle": "E-mails promocionais e cupons",
+      "marketingEmailsDesc": "Receber ofertas especiais, descontos e novos cupons do HTEasy por e-mail.",
+      "marketingEmailsCriticalNote": "E-mails críticos de pedidos, entrega e segurança da conta continuam sempre ativos.",
+      "statusEnabled": "Ativado",
+      "statusDisabled": "Desativado",
+      "savePreferences": "Salvar preferências"
     },
     "errors": {
       "EMAIL_ALREADY_EXISTS": "Outra conta já utiliza este e-mail.",
@@ -446,7 +461,8 @@
       "SAME_VALUE": "O novo valor deve ser diferente do atual.",
       "CONTACT_UNAVAILABLE": "Não foi possível usar este contato. Verifique os dados e tente novamente.",
       "INVALID_OR_EXPIRED_CODE": "Os códigos são inválidos ou expiraram (30 min). Solicite novos códigos.",
-      "SMS_CHANNEL_UNAVAILABLE": "A troca de telefone por SMS ainda não está ativa em produção. Será liberada na etapa de integrações reais."
+      "SMS_CHANNEL_UNAVAILABLE": "A troca de telefone por SMS ainda não está ativa em produção. Será liberada na etapa de integrações reais.",
+      "RATE_LIMITED": "Muitas tentativas em sequência. Aguarde alguns minutos antes de tentar novamente."
     }
   },
   "payment": {
@@ -900,6 +916,26 @@
       "processing": "Processando...",
       "updatedSuccess": "Decisão de reembolso registrada.",
       "selfApprovalBlocked": "Você não pode aprovar sua própria solicitação de reembolso (regra dos 4 olhos)."
+    },
+    "emailUsage": {
+      "title": "Cota diária de e-mails (UTC)",
+      "subtitle": "Monitoramento do teto diário para proteger envios críticos e acionamento do Plano B.",
+      "sentToday": "{{sent}} / {{limit}} enviados",
+      "usagePercent": "{{percent}}% usado",
+      "critical": "Críticos",
+      "transactional": "Transacionais",
+      "marketing": "Marketing",
+      "marketingBlocked": "Marketing pausado",
+      "fallbackUsed": "Plano B (SMTP)",
+      "primaryProvider": "Provedor principal",
+      "providerNone": "Sem provedor",
+      "fallbackReady": "Plano B SMTP pronto",
+      "fallbackMissing": "Plano B SMTP não configurado",
+      "warnBanner": "Atenção: a cota diária ultrapassou {{percent}}%. Acompanhe os envios promocionais.",
+      "marketingPausedBanner": "Envios de marketing pausados automaticamente (cota >= {{percent}}%) para reservar cota aos e-mails críticos.",
+      "refreshButton": "Atualizar",
+      "loading": "Carregando cota de e-mail...",
+      "loadError": "Não foi possível carregar os dados da cota diária de e-mails."
     }
   },
   "upload": {
@@ -1069,5 +1105,34 @@
     "FORBIDDEN": "Você não tem permissão para realizar esta ação.",
     "NETWORK_ERROR": "Conexão interrompida. Verifique o status antes de tentar novamente.",
     "GENERIC": "Ocorreu um erro durante a operação. Tente novamente."
+  },
+  "unsubscribe": {
+    "title": "Descadastro de e-mails promocionais",
+    "subtitle": "Gerencie sua preferência de e-mails promocionais no HTEasy sem precisar fazer login.",
+    "loadingLabel": "Verificando link de descadastro...",
+    "missingTokenTitle": "Link de descadastro incompleto",
+    "missingTokenDesc": "Este link não contém o código de verificação necessário. Confira o e-mail recebido ou ajuste no seu perfil.",
+    "invalidTokenTitle": "Link inválido ou expirado",
+    "invalidTokenDesc": "Não foi possível validar este link. Tente novamente ou gerencie suas preferências nas configurações do perfil.",
+    "emailLabel": "E-mail da conta",
+    "criticalNotice": "Ao se descadastrar, você deixa de receber ofertas e cupons, mas continua recebendo e-mails críticos de pedidos, pagamentos e segurança.",
+    "confirmButton": "Confirmar descadastro",
+    "confirming": "Salvando sua preferência...",
+    "alreadyUnsubscribedTitle": "Você já está descadastrado dos e-mails promocionais",
+    "alreadyUnsubscribedDesc": "Esta conta não recebe mais e-mails promocionais nem cupons. Você pode reativar quando quiser no seu perfil.",
+    "successTitle": "Descadastro confirmado",
+    "successDesc": "Você não receberá mais e-mails promocionais do HTEasy. Os avisos de pedidos e segurança continuam ativos.",
+    "retryButton": "Tentar novamente",
+    "backHomeButton": "Voltar para o início",
+    "backCatalogButton": "Ir para o catálogo",
+    "managePreferencesButton": "Gerenciar no meu perfil",
+    "networkError": "Erro de conexão ao verificar o link. Tente novamente."
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Esta página não existe",
+    "subtitle": "O link que você tentou abrir pode ter sido movido, removido ou digitado incorretamente.",
+    "catalogButton": "Ir para o catálogo",
+    "homeButton": "Voltar para o início"
   }
 }

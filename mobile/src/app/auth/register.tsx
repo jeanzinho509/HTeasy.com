@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Alert,
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -16,12 +16,14 @@ import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import { Eye, EyeOff, Store } from 'lucide-react-native';
 import { useAuth } from '../../contexts/AuthContext';
+import { useInputShake } from '../../hooks/useInputShake';
 import { colors } from '../../theme/colors';
 
 export default function RegisterScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { register } = useAuth();
+  const { shakeStyle, triggerShake } = useInputShake();
 
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -29,15 +31,20 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [wantsToSell, setWantsToSell] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleRegister() {
+    if (submitting) return;
+    setError(null);
+
     if (
       name.trim().length < 2 ||
       !email.trim().includes('@') ||
       password.length < 8
     ) {
-      Alert.alert('HTEasy', t('auth.errors.VALIDATION_ERROR'));
+      setError(t('auth.errors.VALIDATION_ERROR'));
+      triggerShake();
       return;
     }
 
@@ -65,12 +72,12 @@ export default function RegisterScreen() {
       const code = axios.isAxiosError(err)
         ? (err.response?.data?.code as string | undefined)
         : undefined;
-      Alert.alert(
-        'HTEasy',
+      setError(
         code
           ? t(`auth.errors.${code}`, t('auth.errors.GENERIC'))
           : t('auth.errors.GENERIC')
       );
+      triggerShake();
     } finally {
       setSubmitting(false);
     }
@@ -87,6 +94,12 @@ export default function RegisterScreen() {
           <View style={styles.card}>
             <Text style={styles.title}>{t('auth.registerTitle')}</Text>
             <Text style={styles.subtitle}>{t('auth.registerSubtitle')}</Text>
+
+            {error ? (
+              <View style={styles.errorBox}>
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
 
             <View style={styles.field}>
               <Text style={styles.label}>{t('auth.nameLabel')}</Text>
@@ -113,7 +126,12 @@ export default function RegisterScreen() {
             </View>
 
             <View style={styles.field}>
-              <Text style={styles.label}>{t('auth.phoneLabel')}</Text>
+              <Text style={styles.label}>
+                {t('auth.phoneLabel')}{' '}
+                <Text style={styles.optionalTag}>
+                  ({t('auth.optionalTag')})
+                </Text>
+              </Text>
               <TextInput
                 value={phone}
                 onChangeText={setPhone}
@@ -124,18 +142,28 @@ export default function RegisterScreen() {
               />
             </View>
 
-            <View style={styles.field}>
+            <Animated.View style={[styles.field, shakeStyle]}>
               <Text style={styles.label}>{t('auth.passwordLabel')}</Text>
-              <View style={styles.pwdWrap}>
+              <View
+                style={[styles.pwdWrap, error ? styles.inputError : null]}
+              >
                 <TextInput
                   value={password}
-                  onChangeText={setPassword}
+                  onChangeText={(v) => {
+                    setPassword(v);
+                    if (error) setError(null);
+                  }}
                   secureTextEntry={!showPassword}
                   style={styles.pwdInput}
                 />
                 <Pressable
                   onPress={() => setShowPassword((prev) => !prev)}
                   style={styles.eyeBtn}
+                  accessibilityLabel={
+                    showPassword
+                      ? t('auth.hidePassword')
+                      : t('auth.showPassword')
+                  }
                 >
                   {showPassword ? (
                     <EyeOff size={18} color={colors.textMuted} />
@@ -144,8 +172,8 @@ export default function RegisterScreen() {
                   )}
                 </Pressable>
               </View>
-              <Text style={styles.hint}>{t('auth.passwordHint')}</Text>
-            </View>
+              <Text style={styles.hint}>{t('auth.passwordRulesHint')}</Text>
+            </Animated.View>
 
             <View style={styles.sellerOptBox}>
               <View style={{ flex: 1, gap: 3 }}>
@@ -156,8 +184,7 @@ export default function RegisterScreen() {
                   </Text>
                 </View>
                 <Text style={styles.hint}>
-                  Apre enskripsyon an, w ap konplete dosye vandè ou a ak 2FA pou
-                  apwobasyon.
+                  {t('auth.sellerOnboardingNote')}
                 </Text>
               </View>
               <Switch
@@ -171,7 +198,15 @@ export default function RegisterScreen() {
             <Pressable
               disabled={submitting}
               onPress={handleRegister}
-              style={[styles.submitBtn, submitting && { opacity: 0.6 }]}
+              style={({ pressed }) => [
+                styles.submitBtn,
+                pressed &&
+                  !submitting && {
+                    opacity: 0.88,
+                    transform: [{ scale: 0.98 }],
+                  },
+                submitting && { opacity: 0.6 },
+              ]}
             >
               <Text style={styles.submitBtnText}>
                 {submitting ? t('auth.submitting') : t('auth.registerSubmit')}
@@ -204,8 +239,15 @@ const styles = StyleSheet.create({
   },
   title: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
   subtitle: { fontSize: 13, color: colors.textMuted },
+  errorBox: {
+    backgroundColor: colors.dangerBg,
+    borderRadius: 6,
+    padding: 10,
+  },
+  errorText: { color: colors.danger, fontSize: 12, fontWeight: '600' },
   field: { gap: 5 },
   label: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
+  optionalTag: { fontWeight: '400', color: colors.textMuted },
   hint: { fontSize: 11, color: colors.textMuted, lineHeight: 16 },
   input: {
     borderWidth: 1,
@@ -215,6 +257,9 @@ const styles = StyleSheet.create({
     paddingVertical: 11,
     fontSize: 14,
     color: colors.textPrimary,
+  },
+  inputError: {
+    borderColor: colors.danger,
   },
   pwdWrap: {
     flexDirection: 'row',

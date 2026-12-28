@@ -7,9 +7,20 @@ import {
 } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { MailCheck, RefreshCw, CheckCircle2, AlertCircle } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  Loader2,
+  MailCheck,
+  RefreshCw,
+} from 'lucide-react';
 import { api } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
+import { useInputShake } from '../hooks/useInputShake';
+import {
+  getConfiguredTurnstileSiteKey,
+  TurnstileWidget,
+} from '../components/security/TurnstileWidget';
 import type { User } from '../types';
 
 interface VerifyLocationState {
@@ -17,6 +28,10 @@ interface VerifyLocationState {
   devVerificationCode?: string;
   autoSend?: boolean;
   sellerOnboardingRequired?: boolean;
+}
+
+interface VerifyEmailPageProps {
+  turnstileSiteKey?: string;
 }
 
 function resolvePostVerifyPath(
@@ -38,12 +53,16 @@ function resolvePostVerifyPath(
   return '/';
 }
 
-export function VerifyEmailPage() {
+export function VerifyEmailPage({ turnstileSiteKey }: VerifyEmailPageProps = {}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const { user, setAuthSession } = useAuth();
+  const { shaking, triggerShake } = useInputShake();
+
+  const effectiveSiteKey = getConfiguredTurnstileSiteKey(turnstileSiteKey);
+  const turnstileActive = effectiveSiteKey.length > 0;
 
   const state = (location.state as VerifyLocationState | null) || null;
   const email = state?.email || searchParams.get('email') || user?.email || '';
@@ -52,6 +71,8 @@ export function VerifyEmailPage() {
   const [devCode, setDevCode] = useState<string | undefined>(
     state?.devVerificationCode
   );
+  const [captchaToken, setCaptchaToken] = useState('');
+  const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
   const [cooldown, setCooldown] = useState(state?.devVerificationCode ? 60 : 0);
@@ -79,7 +100,9 @@ export function VerifyEmailPage() {
   }, [cooldown]);
 
   useEffect(() => {
-    if (!state?.autoSend || !email || autoSentRef.current) return;
+    if (!state?.autoSend || !email || autoSentRef.current || turnstileActive) {
+      return;
+    }
     autoSentRef.current = true;
 
     api
@@ -96,7 +119,7 @@ export function VerifyEmailPage() {
       .catch(() => {
         // Ignora caso ja exista envio recente dentro da janela de 1 minuto
       });
-  }, [state?.autoSend, email]);
+  }, [state?.autoSend, email, turnstileActive]);
 
   const extractApiError = (err: unknown): string => {
     if (axios.isAxiosError(err)) {
@@ -114,7 +137,7 @@ export function VerifyEmailPage() {
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!email || code.length !== 6) return;
+    if (!email || code.length !== 6 || submitting) return;
 
     setSubmitting(true);
     setErrorMessage(null);
@@ -145,6 +168,7 @@ export function VerifyEmailPage() {
       }, 1200);
     } catch (err) {
       setErrorMessage(extractApiError(err));
+      triggerShake();
     } finally {
       setSubmitting(false);
     }
@@ -152,6 +176,11 @@ export function VerifyEmailPage() {
 
   const handleResend = async () => {
     if (!email || cooldown > 0 || resending) return;
+
+    if (turnstileActive && !captchaToken) {
+      setErrorMessage(t('auth.captchaRequiredHint'));
+      return;
+    }
 
     setResending(true);
     setErrorMessage(null);
@@ -161,15 +190,24 @@ export function VerifyEmailPage() {
       const { data } = await api.post<{
         sent: boolean;
         devVerificationCode?: string;
-      }>('/auth/resend-verification', { email });
+      }>('/auth/resend-verification', {
+        email,
+        ...(captchaToken ? { captchaToken } : {}),
+      });
 
       if (data.devVerificationCode) {
         setDevCode(data.devVerificationCode);
       }
       setCooldown(60);
       setInfoMessage(t('auth.resendCodeSuccess'));
+      if (turnstileActive) {
+        setCaptchaResetSignal((prev) => prev + 1);
+      }
     } catch (err) {
       setErrorMessage(extractApiError(err));
+      if (turnstileActive) {
+        setCaptchaResetSignal((prev) => prev + 1);
+      }
     } finally {
       setResending(false);
     }
@@ -188,7 +226,7 @@ export function VerifyEmailPage() {
           </p>
           <Link
             to="/login"
-            className="mt-6 inline-block rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary"
+            className="mt-6 inline-block rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary active:scale-[0.98]"
           >
             {t('auth.backToLogin')}
           </Link>
@@ -218,7 +256,10 @@ export function VerifyEmailPage() {
         )}
 
         {errorMessage && (
-          <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700">
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-700"
+          >
             {errorMessage}
           </div>
         )}
@@ -241,7 +282,7 @@ export function VerifyEmailPage() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-            <div>
+            <div className={shaking ? 'animate-input-shake' : ''}>
               <label
                 htmlFor="verification-code"
                 className="block text-sm font-medium text-gray-700"
@@ -256,19 +297,23 @@ export function VerifyEmailPage() {
                 maxLength={6}
                 required
                 value={code}
-                onChange={(e) =>
-                  setCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-                }
+                onChange={(e) => {
+                  setCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (errorMessage) setErrorMessage(null);
+                }}
                 placeholder={t('auth.verifyCodePlaceholder')}
-                className="mt-1.5 w-full rounded-lg border border-gray-300 px-4 py-3 text-center text-2xl font-extrabold tracking-[0.35em] text-gray-900 focus:border-brand-primary focus:outline-none"
+                className={`mt-1.5 w-full rounded-lg border px-4 py-3 text-center text-2xl font-extrabold tracking-[0.35em] text-gray-900 focus:border-brand-primary focus:outline-none ${
+                  errorMessage ? 'border-red-400' : 'border-gray-300'
+                }`}
               />
             </div>
 
             <button
               type="submit"
               disabled={submitting || code.length !== 6}
-              className="w-full cursor-pointer rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
+              {submitting && <Loader2 size={16} className="animate-spin" />}
               {submitting ? t('auth.verifying') : t('auth.verifySubmit')}
             </button>
           </form>
@@ -276,13 +321,28 @@ export function VerifyEmailPage() {
 
         {!verifiedSuccess && (
           <div className="mt-5 flex flex-col items-center gap-3 border-t border-gray-100 pt-4 text-sm">
+            <TurnstileWidget
+              siteKey={turnstileSiteKey}
+              resetSignal={captchaResetSignal}
+              onToken={(token) => {
+                setCaptchaToken(token);
+                if (token && errorMessage === t('auth.captchaRequiredHint')) {
+                  setErrorMessage(null);
+                }
+              }}
+              onExpire={() => setCaptchaToken('')}
+              onError={() => setCaptchaToken('')}
+            />
+
             <button
               type="button"
               onClick={handleResend}
-              disabled={cooldown > 0 || resending}
-              className="inline-flex cursor-pointer items-center gap-1.5 font-semibold text-brand-primary transition hover:text-brand-secondary disabled:cursor-not-allowed disabled:text-gray-400"
+              disabled={
+                cooldown > 0 || resending || (turnstileActive && !captchaToken)
+              }
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1.5 font-semibold text-brand-primary transition hover:text-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:text-gray-400"
             >
-              <RefreshCw size={15} />
+              <RefreshCw size={15} className={resending ? 'animate-spin' : ''} />
               {cooldown > 0
                 ? t('auth.resendCodeCountdown', { seconds: cooldown })
                 : t('auth.resendCodeButton')}

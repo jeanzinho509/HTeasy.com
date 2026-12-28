@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -15,6 +16,7 @@ import axios from 'axios';
 import { CheckCircle2, MailCheck, RefreshCw } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useInputShake } from '../../hooks/useInputShake';
 import { colors } from '../../theme/colors';
 import type { User } from '../../types';
 
@@ -22,6 +24,7 @@ export default function VerifyEmailScreen() {
   const { t } = useTranslation();
   const router = useRouter();
   const { user, setAuthSession } = useAuth();
+  const { shakeStyle, triggerShake } = useInputShake();
   const params = useLocalSearchParams<{
     email?: string;
     devCode?: string;
@@ -119,6 +122,7 @@ export default function VerifyEmailScreen() {
       }, 1000);
     } catch (err) {
       setErrorMessage(extractError(err));
+      triggerShake();
     } finally {
       setSubmitting(false);
     }
@@ -197,27 +201,36 @@ export default function VerifyEmailScreen() {
             </View>
           ) : (
             <>
-              <View style={styles.field}>
+              <Animated.View style={[styles.field, shakeStyle]}>
                 <Text style={styles.label}>{t('auth.verifyCodeLabel')}</Text>
                 <TextInput
                   value={code}
-                  onChangeText={(text) =>
-                    setCode(text.replace(/\D/g, '').slice(0, 6))
-                  }
+                  onChangeText={(text) => {
+                    setCode(text.replace(/\D/g, '').slice(0, 6));
+                    if (errorMessage) setErrorMessage(null);
+                  }}
                   keyboardType="number-pad"
                   maxLength={6}
                   textContentType="oneTimeCode"
                   placeholder={t('auth.verifyCodePlaceholder')}
                   placeholderTextColor={colors.textMuted}
-                  style={styles.codeInput}
+                  style={[
+                    styles.codeInput,
+                    errorMessage ? styles.inputError : null,
+                  ]}
                 />
-              </View>
+              </Animated.View>
 
               <Pressable
                 onPress={handleConfirm}
                 disabled={submitting || code.length !== 6}
-                style={[
+                style={({ pressed }) => [
                   styles.submitBtn,
+                  pressed &&
+                    !(submitting || code.length !== 6) && {
+                      opacity: 0.88,
+                      transform: [{ scale: 0.98 }],
+                    },
                   (submitting || code.length !== 6) && { opacity: 0.55 },
                 ]}
               >
@@ -348,6 +361,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     color: colors.textPrimary,
     backgroundColor: colors.surface,
+  },
+  inputError: {
+    borderColor: colors.danger,
   },
   submitBtn: {
     backgroundColor: colors.brandPrimary,

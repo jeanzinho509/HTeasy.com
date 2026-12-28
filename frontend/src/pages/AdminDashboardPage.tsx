@@ -35,6 +35,7 @@ import type {
   Role,
 } from '../types';
 import { AdminSellerApplicationsTab } from '../components/admin/AdminSellerApplicationsTab';
+import { AdminEmailUsageCard } from '../components/admin/AdminEmailUsageCard';
 
 const AdminWithdrawalsTab = lazy(
   () => import('../components/admin/AdminWithdrawalsTab')
@@ -272,6 +273,8 @@ export function AdminDashboardPage() {
           </div>
         </div>
       )}
+
+      <AdminEmailUsageCard />
 
       {notice && (
         <div className="mt-5 flex items-center gap-2 rounded-lg bg-green-50 p-4 text-sm font-medium text-green-800">

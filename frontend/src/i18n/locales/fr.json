@@ -183,8 +183,16 @@
       "GENERIC": "Une erreur s'est produite. Veuillez réessayer.",
       "INVALID_OR_EXPIRED_CODE": "Le code de vérification est invalide ou a expiré.",
       "VERIFICATION_COOLDOWN": "Veuillez patienter 1 minute avant de demander un nouveau code.",
-      "INVALID_OR_EXPIRED_TOKEN": "Le lien de réinitialisation est invalide ou expiré."
-    }
+      "INVALID_OR_EXPIRED_TOKEN": "Le lien de réinitialisation est invalide ou expiré.",
+      "CAPTCHA_FAILED": "La vérification anti-robot a échoué. Confirmez et réessayez.",
+      "RATE_LIMITED": "Trop de tentatives. Veuillez patienter quelques minutes avant de réessayer."
+    },
+    "passwordRulesHint": "Minimum 8 caractères. Le collage depuis un gestionnaire de mots de passe est autorisé.",
+    "optionalTag": "facultatif",
+    "captchaLabel": "Vérification de sécurité",
+    "captchaRequiredHint": "Validez la vérification anti-robot avant d envoyer le formulaire.",
+    "captchaLoadError": "Impossible de charger la vérification de sécurité. Veuillez réessayer.",
+    "sellerOnboardingNote": "Après la création du compte, nous vous guiderons pour compléter votre dossier vendeur et la 2FA."
   },
   "catalog": {
     "title": "Catalogue de Produits",
@@ -434,7 +442,14 @@
       "dangerDesc": "Cette action désactivera votre compte, mettra vos annonces en pause et fermera votre session.",
       "confirmPasswordLabel": "Entrez votre mot de passe pour confirmer",
       "deactivateButton": "Désactiver mon compte définitivement",
-      "deactivating": "Désactivation en cours..."
+      "deactivating": "Désactivation en cours...",
+      "emailsSectionTitle": "Préférences d e-mails promotionnels",
+      "marketingEmailsTitle": "E-mails promotionnels et coupons",
+      "marketingEmailsDesc": "Recevoir les offres spéciales, réductions et nouveaux coupons HTEasy par e-mail.",
+      "marketingEmailsCriticalNote": "Les e-mails critiques de commandes, livraison et sécurité du compte restent toujours actifs.",
+      "statusEnabled": "Activé",
+      "statusDisabled": "Désactivé",
+      "savePreferences": "Enregistrer les préférences"
     },
     "errors": {
       "EMAIL_ALREADY_EXISTS": "Un autre compte utilise déjà cet e-mail.",
@@ -446,7 +461,8 @@
       "SAME_VALUE": "La nouvelle valeur doit être différente de celle déjà enregistrée.",
       "CONTACT_UNAVAILABLE": "Impossible d'utiliser ces coordonnées. Vérifiez vos informations et réessayez.",
       "INVALID_OR_EXPIRED_CODE": "Les codes sont incorrects ou la demande a expiré (30 min). Demandez de nouveaux codes.",
-      "SMS_CHANNEL_UNAVAILABLE": "La modification du téléphone par SMS n'est pas encore active en production. Elle sera activée lors des intégrations opérateurs."
+      "SMS_CHANNEL_UNAVAILABLE": "La modification du téléphone par SMS n'est pas encore active en production. Elle sera activée lors des intégrations opérateurs.",
+      "RATE_LIMITED": "Trop de tentatives. Veuillez patienter quelques minutes avant de réessayer."
     }
   },
   "payment": {
@@ -900,6 +916,26 @@
       "processing": "Traitement...",
       "updatedSuccess": "Décision de remboursement enregistrée.",
       "selfApprovalBlocked": "Vous ne pouvez pas approuver votre propre demande (règle des 4 yeux)."
+    },
+    "emailUsage": {
+      "title": "Quota d e-mails du jour (UTC)",
+      "subtitle": "Suivi quotidien pour protéger les e-mails critiques avec bascule Plan B.",
+      "sentToday": "{{sent}} / {{limit}} envoyés",
+      "usagePercent": "{{percent}}% utilisés",
+      "critical": "Critiques",
+      "transactional": "Transactionnels",
+      "marketing": "Marketing",
+      "marketingBlocked": "Marketing mis en pause",
+      "fallbackUsed": "Plan B (SMTP)",
+      "primaryProvider": "Fournisseur principal",
+      "providerNone": "Aucun fournisseur",
+      "fallbackReady": "Plan B SMTP prêt",
+      "fallbackMissing": "Plan B SMTP non configuré",
+      "warnBanner": "Alerte : le quota quotidien dépasse {{percent}}%. Surveillez les campagnes promotionnelles.",
+      "marketingPausedBanner": "Envois marketing en pause automatique (quota >= {{percent}}%) pour réserver le quota critique.",
+      "refreshButton": "Actualiser",
+      "loading": "Chargement du quota e-mail...",
+      "loadError": "Impossible de charger le quota quotidien d e-mails."
     }
   },
   "upload": {
@@ -1069,5 +1105,34 @@
     "FORBIDDEN": "Vous n’avez pas l’autorisation pour cette action.",
     "NETWORK_ERROR": "Connexion interrompue. Vérifiez le statut avant de réessayer.",
     "GENERIC": "Une erreur est survenue. Veuillez réessayer."
+  },
+  "unsubscribe": {
+    "title": "Désinscription des e-mails promotionnels",
+    "subtitle": "Gérez vos préférences de communication HTEasy sans avoir à vous connecter.",
+    "loadingLabel": "Vérification du lien de désinscription...",
+    "missingTokenTitle": "Lien de désinscription incomplet",
+    "missingTokenDesc": "Ce lien ne contient pas le jeton requis. Vérifiez votre e-mail ou accédez aux paramètres du profil.",
+    "invalidTokenTitle": "Lien invalide ou expiré",
+    "invalidTokenDesc": "Nous n avons pas pu valider ce lien. Vous pouvez réessayer ou gérer vos préférences dans votre profil.",
+    "emailLabel": "Adresse e-mail concernée",
+    "criticalNotice": "Même après désinscription, vous continuerez à recevoir les e-mails importants liés à vos commandes, paiements et sécurité.",
+    "confirmButton": "Confirmer la désinscription",
+    "confirming": "Enregistrement de votre choix...",
+    "alreadyUnsubscribedTitle": "Vous êtes déjà désinscrit des e-mails promotionnels",
+    "alreadyUnsubscribedDesc": "Ce compte ne reçoit plus d e-mails promotionnels ni de coupons. Vous pouvez les réactiver à tout moment dans votre profil.",
+    "successTitle": "Désinscription confirmée",
+    "successDesc": "Vous ne recevrez plus d e-mails promotionnels HTEasy. Les e-mails de commande et de sécurité restent actifs.",
+    "retryButton": "Réessayer",
+    "backHomeButton": "Retour à l accueil",
+    "backCatalogButton": "Voir le catalogue",
+    "managePreferencesButton": "Gérer dans mon profil",
+    "networkError": "Erreur de connexion lors de la vérification. Veuillez réessayer."
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Cette page n existe pas",
+    "subtitle": "Le lien que vous essayez d ouvrir a peut-être été déplacé, supprimé ou est incorrect.",
+    "catalogButton": "Aller au catalogue",
+    "homeButton": "Retour à l accueil"
   }
 }

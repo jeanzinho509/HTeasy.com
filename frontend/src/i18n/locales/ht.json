@@ -183,8 +183,16 @@
       "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò.",
       "INVALID_OR_EXPIRED_TOKEN": "Lyen reyinisyalizasyon an pa valid oswa li ekspire.",
       "INVALID_OR_EXPIRED_CODE": "Kòd verifikasyon an pa kòrèk oswa li ekspire.",
-      "VERIFICATION_COOLDOWN": "Tanpri tann 1 minit anvan ou mande yon nouvo kòd."
-    }
+      "VERIFICATION_COOLDOWN": "Tanpri tann 1 minit anvan ou mande yon nouvo kòd.",
+      "CAPTCHA_FAILED": "Verifikasyon sekirite anti-wobo a echwe. Konfime epi eseye ankò.",
+      "RATE_LIMITED": "Ou voye twòp demann. Tanpri tann kèk minit anvan ou eseye ankò."
+    },
+    "passwordRulesHint": "Omwen 8 karaktè. Ou ka kole yon modpas depi nan jestyonè ou.",
+    "optionalTag": "opsyonèl",
+    "captchaLabel": "Verifikasyon sekirite",
+    "captchaRequiredHint": "Konfime verifikasyon anti-wobo a anvan ou voye fòm nan.",
+    "captchaLoadError": "Nou pa t ka chaje verifikasyon sekirite a. Re-eseye.",
+    "sellerOnboardingNote": "Apre ou kreye kont ou an, n ap gide ou pou konplete dosye vandè ou a ak 2FA pou apwobasyon."
   },
   "catalog": {
     "title": "Katalòg Pwodwi yo",
@@ -434,7 +442,14 @@
       "dangerDesc": "Aksyon sa a ap dezaktive kont ou, mete tout anons vandè ou yo an poz epi dekonekte sesyon ou.",
       "confirmPasswordLabel": "Antre modpas ou pou konfime anilasyon an",
       "deactivateButton": "Anile kont mwen pou tout tan",
-      "deactivating": "Ap anile kont la..."
+      "deactivating": "Ap anile kont la...",
+      "emailsSectionTitle": "Preferans imèl pwomosyonèl",
+      "marketingEmailsTitle": "Imèl pwomosyon ak koupon",
+      "marketingEmailsDesc": "Resevwa òf espesyal, rabè ak nouvo koupon HTEasy pa imèl.",
+      "marketingEmailsCriticalNote": "Imèl enpòtan sou kòmand, livrezon ak sekirite kont ou toujou rete aktif.",
+      "statusEnabled": "Aktive",
+      "statusDisabled": "Dezaktive",
+      "savePreferences": "Anrejistre preferans yo"
     },
     "errors": {
       "EMAIL_ALREADY_EXISTS": "Gen yon lòt kont ki deja itilize imèl sa a.",
@@ -446,7 +461,8 @@
       "SAME_VALUE": "Nouvo valè a dwe diferan ak sa ki deja anrejistre a.",
       "CONTACT_UNAVAILABLE": "Nou pa t ka itilize kontak sa a. Verifye done ou yo epi eseye ankò.",
       "INVALID_OR_EXPIRED_CODE": "Kòd verifikasyon yo pa kòrèk oswa demann lan ekspire (30 minit). Mande nouvo kòd.",
-      "SMS_CHANNEL_UNAVAILABLE": "Chanjman telefòn pa SMS poko aktif nan pwodiksyon. Nou ap aktive li ak entegrasyon operatè yo."
+      "SMS_CHANNEL_UNAVAILABLE": "Chanjman telefòn pa SMS poko aktif nan pwodiksyon. Nou ap aktive li ak entegrasyon operatè yo.",
+      "RATE_LIMITED": "Ou voye twòp demann. Tanpri tann kèk minit anvan ou eseye ankò."
     }
   },
   "payment": {
@@ -900,6 +916,26 @@
       "processing": "Ap trete...",
       "updatedSuccess": "Desizyon ranbousman an anrejistre.",
       "selfApprovalBlocked": "Ou pa ka revize pwòp demann ranbousman ou (règ 4 je)."
+    },
+    "emailUsage": {
+      "title": "Konsomasyon imèl jodi a (UTC)",
+      "subtitle": "Swivi kota chak jou pou pwoteje imèl kritik ak Plan B otomatik.",
+      "sentToday": "{{sent}} / {{limit}} voye",
+      "usagePercent": "{{percent}}% itilize",
+      "critical": "Kritik",
+      "transactional": "Tranzaksyonèl",
+      "marketing": "Pwomosyon",
+      "marketingBlocked": "Pwomosyon bloke",
+      "fallbackUsed": "Plan B (SMTP)",
+      "primaryProvider": "Founisè prensipal",
+      "providerNone": "Okenn founisè",
+      "fallbackReady": "Plan B SMTP pare",
+      "fallbackMissing": "Plan B SMTP pa konfigire",
+      "warnBanner": "Avètisman: kota chak jou a depase {{percent}}%. Siveye kanpay pwomosyon yo.",
+      "marketingPausedBanner": "Pwomosyon yo an poz otomatik (kota >= {{percent}}%) pou rezève plas pou imèl kritik.",
+      "refreshButton": "Aktyalize",
+      "loading": "N ap chaje kota imèl la...",
+      "loadError": "Nou pa t ka chaje estatistik kota imèl la."
     }
   },
   "upload": {
@@ -1069,5 +1105,34 @@
     "FORBIDDEN": "Ou pa gen pèmisyon pou fè aksyon sa a.",
     "NETWORK_ERROR": "Koneksyon an koupe. Verifye estati a anvan ou eseye ankò.",
     "GENERIC": "Yon erè rive pandan operasyon an. Eseye ankò."
+  },
+  "unsubscribe": {
+    "title": "Dezinbskripsyon imèl pwomosyonèl",
+    "subtitle": "Jere preferans kominikasyon ou yo sou HTEasy san ou pa bezwen konekte.",
+    "loadingLabel": "N ap verifye lyen dezinbskripsyon an...",
+    "missingTokenTitle": "Lyen dezinbskripsyon an pa konplè",
+    "missingTokenDesc": "Lyen sa a pa gen kòd verifikasyon ki nesesè a. Tcheke imèl ou oswa ale nan paramèt pwofil ou.",
+    "invalidTokenTitle": "Lyen sa a pa valid oswa li ekspire",
+    "invalidTokenDesc": "Nou pa t ka valide lyen dezinbskripsyon an. Ou ka eseye ankò oswa jere preferans ou yo nan pwofil ou.",
+    "emailLabel": "Adrès imèl ki konsène a",
+    "criticalNotice": "Lè ou dezaktive imèl pwomosyonèl yo, w ap toujou resevwa imèl enpòtan sou kòmand ou yo, peman ak sekirite kont ou.",
+    "confirmButton": "Konfime dezinbskripsyon an",
+    "confirming": "N ap anrejistre chwa ou a...",
+    "alreadyUnsubscribedTitle": "Ou deja dezinbskri nan imèl pwomosyonèl yo",
+    "alreadyUnsubscribedDesc": "Kont sa a pa resevwa imèl pwomosyon ni koupon ankò. Ou ka reaktive yo nenpòt lè nan pwofil ou.",
+    "successTitle": "Dezinbskripsyon konfime",
+    "successDesc": "Ou p ap resevwa imèl pwomosyonèl HTEasy ankò. Imèl sekirite ak kòmand yo ap rete aktif.",
+    "retryButton": "Eseye ankò",
+    "backHomeButton": "Retounen nan akèy la",
+    "backCatalogButton": "Wè katalòg la",
+    "managePreferencesButton": "Jere nan pwofil mwen",
+    "networkError": "Pwoblèm koneksyon pandan verifikasyon an. Tanpri eseye ankò."
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Paj sa a pa egziste",
+    "subtitle": "Lyen ou eseye ouvri a ka deplase, efase oswa li pa kòrèk.",
+    "catalogButton": "Ale nan katalòg la",
+    "homeButton": "Retounen nan akèy la"
   }
 }

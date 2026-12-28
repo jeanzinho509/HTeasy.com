@@ -183,8 +183,16 @@
       "GENERIC": "Something went wrong. Please try again.",
       "INVALID_OR_EXPIRED_CODE": "The verification code is invalid or has expired.",
       "VERIFICATION_COOLDOWN": "Please wait 1 minute before requesting a new code.",
-      "INVALID_OR_EXPIRED_TOKEN": "The reset link is invalid or has expired."
-    }
+      "INVALID_OR_EXPIRED_TOKEN": "The reset link is invalid or has expired.",
+      "CAPTCHA_FAILED": "Anti-bot verification failed. Please confirm and try again.",
+      "RATE_LIMITED": "Too many requests. Please wait a few minutes before trying again."
+    },
+    "passwordRulesHint": "Minimum 8 characters. Pasting from a password manager is allowed.",
+    "optionalTag": "optional",
+    "captchaLabel": "Security check",
+    "captchaRequiredHint": "Complete the anti-bot verification before submitting.",
+    "captchaLoadError": "Unable to load security verification. Please try again.",
+    "sellerOnboardingNote": "After creating your account, we will guide you through seller verification and 2FA approval."
   },
   "catalog": {
     "title": "Product Catalog",
@@ -434,7 +442,14 @@
       "dangerDesc": "This action will deactivate your account, pause all your seller listings, and sign you out.",
       "confirmPasswordLabel": "Enter your password to confirm cancellation",
       "deactivateButton": "Permanently deactivate my account",
-      "deactivating": "Deactivating account..."
+      "deactivating": "Deactivating account...",
+      "emailsSectionTitle": "Promotional email preferences",
+      "marketingEmailsTitle": "Promotional emails and coupons",
+      "marketingEmailsDesc": "Receive special offers, discounts, and new HTEasy coupons by email.",
+      "marketingEmailsCriticalNote": "Critical order, shipping, and account security emails always remain active.",
+      "statusEnabled": "Enabled",
+      "statusDisabled": "Disabled",
+      "savePreferences": "Save preferences"
     },
     "errors": {
       "EMAIL_ALREADY_EXISTS": "Another account already uses this email.",
@@ -446,7 +461,8 @@
       "SAME_VALUE": "The new value must be different from your current one.",
       "CONTACT_UNAVAILABLE": "This contact cannot be used. Check your details and try again.",
       "INVALID_OR_EXPIRED_CODE": "The verification codes are invalid or expired (30 min). Request new codes.",
-      "SMS_CHANNEL_UNAVAILABLE": "SMS phone changes are not yet active in production. They will be enabled during carrier integrations."
+      "SMS_CHANNEL_UNAVAILABLE": "SMS phone changes are not yet active in production. They will be enabled during carrier integrations.",
+      "RATE_LIMITED": "Too many requests. Please wait a few minutes before trying again."
     }
   },
   "payment": {
@@ -900,6 +916,26 @@
       "processing": "Processing...",
       "updatedSuccess": "Refund decision saved.",
       "selfApprovalBlocked": "You cannot approve your own refund request (4-eyes rule)."
+    },
+    "emailUsage": {
+      "title": "Daily email quota (UTC)",
+      "subtitle": "Daily cap monitoring to protect critical emails with automatic Plan B failover.",
+      "sentToday": "{{sent}} / {{limit}} sent",
+      "usagePercent": "{{percent}}% used",
+      "critical": "Critical",
+      "transactional": "Transactional",
+      "marketing": "Marketing",
+      "marketingBlocked": "Marketing paused",
+      "fallbackUsed": "Plan B (SMTP)",
+      "primaryProvider": "Primary provider",
+      "providerNone": "No provider",
+      "fallbackReady": "SMTP Plan B ready",
+      "fallbackMissing": "SMTP Plan B not configured",
+      "warnBanner": "Warning: daily email quota exceeded {{percent}}%. Monitor promotional broadcasts.",
+      "marketingPausedBanner": "Marketing emails paused automatically (quota >= {{percent}}%) to reserve space for critical emails.",
+      "refreshButton": "Refresh",
+      "loading": "Loading email quota...",
+      "loadError": "Could not load daily email quota metrics."
     }
   },
   "upload": {
@@ -1069,5 +1105,34 @@
     "FORBIDDEN": "You do not have permission to perform this action.",
     "NETWORK_ERROR": "Connection interrupted. Check status before retrying.",
     "GENERIC": "Something went wrong. Please try again."
+  },
+  "unsubscribe": {
+    "title": "Unsubscribe from promotional emails",
+    "subtitle": "Manage your HTEasy marketing email preference without signing in.",
+    "loadingLabel": "Verifying unsubscribe link...",
+    "missingTokenTitle": "Incomplete unsubscribe link",
+    "missingTokenDesc": "This link is missing the required verification token. Check your email or update settings in your profile.",
+    "invalidTokenTitle": "Invalid or expired link",
+    "invalidTokenDesc": "We could not validate this unsubscribe link. Try again or manage your preferences in your profile.",
+    "emailLabel": "Account email",
+    "criticalNotice": "Unsubscribing stops promotional campaigns only. Critical order, payment, and account security emails remain active.",
+    "confirmButton": "Confirm unsubscribe",
+    "confirming": "Saving your preference...",
+    "alreadyUnsubscribedTitle": "You are already unsubscribed from promotional emails",
+    "alreadyUnsubscribedDesc": "This account no longer receives promotional or coupon emails. You can re-enable them anytime in your profile.",
+    "successTitle": "Unsubscribed successfully",
+    "successDesc": "You will no longer receive promotional emails from HTEasy. Security and order emails remain active.",
+    "retryButton": "Try again",
+    "backHomeButton": "Back to home",
+    "backCatalogButton": "Browse catalog",
+    "managePreferencesButton": "Manage in my profile",
+    "networkError": "Connection error while verifying the link. Please try again."
+  },
+  "notFound": {
+    "code": "404",
+    "title": "Page not found",
+    "subtitle": "The link you tried to open may have been moved, removed, or entered incorrectly.",
+    "catalogButton": "Go to catalog",
+    "homeButton": "Back to home"
   }
 }

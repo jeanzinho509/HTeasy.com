@@ -4,6 +4,7 @@ import axios from 'axios';
 import {
   CheckCircle2,
   Clock,
+  Loader2,
   Lock,
   Mail,
   Phone,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { useAuth } from '../../contexts/AuthContext';
+import { useInputShake } from '../../hooks/useInputShake';
 import { PasswordInput } from '../common/PasswordInput';
 import type { User } from '../../types';
 
@@ -47,6 +49,10 @@ function formatDateTime(iso: string, locale: string): string {
 export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
   const { t, i18n } = useTranslation();
   const { user, updateUser } = useAuth();
+  const { shaking: shakingStep1, triggerShake: triggerStep1Shake } =
+    useInputShake();
+  const { shaking: shakingStep2, triggerShake: triggerStep2Shake } =
+    useInputShake();
 
   const [changeType, setChangeType] = useState<ContactChangeType>('EMAIL');
   const [newValue, setNewValue] = useState('');
@@ -100,6 +106,7 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
     const trimmed = newValue.trim();
     if (!trimmed || !currentPassword) {
       setError(t('profile.errors.VALIDATION_ERROR'));
+      triggerStep1Shake();
       return;
     }
 
@@ -121,6 +128,7 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
       setNewCode('');
     } catch (err) {
       setError(extractError(err));
+      triggerStep1Shake();
     } finally {
       setBusy(false);
     }
@@ -130,6 +138,7 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
     e.preventDefault();
     if (!pendingRequest || oldCode.length !== 6 || newCode.length !== 6) {
       setError(t('profile.errors.VALIDATION_ERROR'));
+      triggerStep2Shake();
       return;
     }
 
@@ -160,6 +169,7 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
       );
     } catch (err) {
       setError(extractError(err));
+      triggerStep2Shake();
     } finally {
       setBusy(false);
     }
@@ -285,7 +295,11 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div
+            className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+              shakingStep1 ? 'animate-input-shake' : ''
+            }`}
+          >
             <div>
               <label
                 htmlFor="contact-change-new-value"
@@ -300,7 +314,10 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
                 type={changeType === 'EMAIL' ? 'email' : 'tel'}
                 required
                 value={newValue}
-                onChange={(e) => setNewValue(e.target.value)}
+                onChange={(e) => {
+                  setNewValue(e.target.value);
+                  if (error) setError(null);
+                }}
                 placeholder={
                   changeType === 'EMAIL'
                     ? t('profile.security.contactChange.newEmailPlaceholder')
@@ -322,7 +339,11 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
                   id="contact-change-password"
                   required
                   value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  onChange={(e) => {
+                    setCurrentPassword(e.target.value);
+                    if (error) setError(null);
+                  }}
+                  className={error ? 'border-red-400' : ''}
                 />
               </div>
             </div>
@@ -332,8 +353,9 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
             <button
               type="submit"
               disabled={busy}
-              className="cursor-pointer rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:opacity-60"
             >
+              {busy && <Loader2 size={15} className="animate-spin" />}
               {busy
                 ? t('profile.security.contactChange.requesting')
                 : t('profile.security.contactChange.requestButton')}
@@ -371,7 +393,11 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div
+            className={`grid grid-cols-1 gap-4 sm:grid-cols-2 ${
+              shakingStep2 ? 'animate-input-shake' : ''
+            }`}
+          >
             <div>
               <label
                 htmlFor="contact-change-old-code"
@@ -387,11 +413,14 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
                 maxLength={6}
                 required
                 value={oldCode}
-                onChange={(e) =>
-                  setOldCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-                }
+                onChange={(e) => {
+                  setOldCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (error) setError(null);
+                }}
                 placeholder="000000"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-center font-mono text-base tracking-[0.3em] outline-none focus:border-brand-primary"
+                className={`mt-1 w-full rounded-md border px-3 py-2 text-center font-mono text-base tracking-[0.3em] outline-none focus:border-brand-primary ${
+                  error ? 'border-red-400' : 'border-gray-300'
+                }`}
               />
             </div>
 
@@ -412,11 +441,14 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
                 maxLength={6}
                 required
                 value={newCode}
-                onChange={(e) =>
-                  setNewCode(e.target.value.replace(/\D/g, '').slice(0, 6))
-                }
+                onChange={(e) => {
+                  setNewCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                  if (error) setError(null);
+                }}
                 placeholder="000000"
-                className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-center font-mono text-base tracking-[0.3em] outline-none focus:border-brand-primary"
+                className={`mt-1 w-full rounded-md border px-3 py-2 text-center font-mono text-base tracking-[0.3em] outline-none focus:border-brand-primary ${
+                  error ? 'border-red-400' : 'border-gray-300'
+                }`}
               />
             </div>
           </div>
@@ -426,15 +458,16 @@ export function ContactChangeCard({ onUserUpdated }: ContactChangeCardProps) {
               type="button"
               disabled={busy}
               onClick={handleCancelPending}
-              className="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+              className="cursor-pointer rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-50 active:scale-[0.98] disabled:opacity-60"
             >
               {t('profile.security.contactChange.cancelButton')}
             </button>
             <button
               type="submit"
               disabled={busy || oldCode.length !== 6 || newCode.length !== 6}
-              className="cursor-pointer rounded-lg bg-brand-primary px-5 py-2 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+              className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg bg-brand-primary px-5 py-2 text-sm font-bold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:opacity-60"
             >
+              {busy && <Loader2 size={15} className="animate-spin" />}
               {busy
                 ? t('profile.security.contactChange.confirming')
                 : t('profile.security.contactChange.confirmButton')}

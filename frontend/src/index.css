@@ -13,3 +13,32 @@ body {
   color: #333333;
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
+
+@keyframes hteasy-input-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-6px);
+  }
+  40% {
+    transform: translateX(5px);
+  }
+  60% {
+    transform: translateX(-4px);
+  }
+  80% {
+    transform: translateX(2px);
+  }
+}
+
+.animate-input-shake {
+  animation: hteasy-input-shake 320ms cubic-bezier(0.36, 0.07, 0.19, 0.97) 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-input-shake {
+    animation: none;
+  }
+}

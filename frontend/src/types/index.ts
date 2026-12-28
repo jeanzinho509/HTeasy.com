@@ -95,6 +95,7 @@ export interface User {
   phoneVerified?: boolean;
   cookieAnalytics?: boolean;
   cookieMarketing?: boolean;
+  marketingEmailsEnabled?: boolean;
   createdAt: string;
   wantsToSell?: boolean;
   sellerStatus?: SellerApplicationStatus;
@@ -620,4 +621,27 @@ export interface AppliedCoupon {
   discountType: DiscountType;
   discountValue: number;
   discountCents: number;
+}
+
+export interface EmailDailyUsageSnapshot {
+  dateKey: string;
+  dailyLimit: number;
+  warnPercent: number;
+  marketingReservePercent: number;
+  totalSent: number;
+  criticalSent: number;
+  transactionalSent: number;
+  marketingSent: number;
+  marketingBlocked: number;
+  fallbackUsed: number;
+  usagePercent: number;
+  marketingPaused: boolean;
+  primaryProvider: 'brevo' | 'smtp' | 'none';
+  fallbackConfigured: boolean;
+}
+
+export interface UnsubscribeVerifyResponse {
+  valid: boolean;
+  maskedEmail: string;
+  marketingEmailsEnabled: boolean;
 }

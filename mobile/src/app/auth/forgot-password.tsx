@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import axios from 'axios';
 import { CheckCircle2 } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { colors } from '../../theme/colors';
@@ -23,13 +24,21 @@ export default function ForgotPasswordScreen() {
   const [error, setError] = useState<string | null>(null);
 
   async function handleSubmit() {
+    if (submitting) return;
     setError(null);
     setSubmitting(true);
     try {
       await api.post('/auth/forgot-password', { email: email.trim() });
       setSent(true);
-    } catch {
-      setError(t('auth.errors.GENERIC'));
+    } catch (err) {
+      const code = axios.isAxiosError(err)
+        ? (err.response?.data?.code as string | undefined)
+        : undefined;
+      setError(
+        code
+          ? t(`auth.errors.${code}`, t('auth.errors.GENERIC'))
+          : t('auth.errors.GENERIC')
+      );
     } finally {
       setSubmitting(false);
     }
@@ -48,7 +57,10 @@ export default function ForgotPasswordScreen() {
             <Text style={styles.subtitle}>{t('auth.forgotSuccessDesc')}</Text>
             <Pressable
               onPress={() => router.replace('/auth/login')}
-              style={styles.submitBtn}
+              style={({ pressed }) => [
+                styles.submitBtn,
+                pressed && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+              ]}
             >
               <Text style={styles.submitText}>{t('auth.backToLogin')}</Text>
             </Pressable>
@@ -64,20 +76,34 @@ export default function ForgotPasswordScreen() {
               </View>
             )}
 
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              placeholder={t('auth.emailPlaceholder')}
-              placeholderTextColor={colors.textMuted}
-              style={styles.input}
-            />
+            <View style={styles.field}>
+              <Text style={styles.label}>{t('auth.emailLabel')}</Text>
+              <TextInput
+                value={email}
+                onChangeText={(v) => {
+                  setEmail(v);
+                  if (error) setError(null);
+                }}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                placeholder={t('auth.emailPlaceholder')}
+                placeholderTextColor={colors.textMuted}
+                style={styles.input}
+              />
+            </View>
 
             <Pressable
               onPress={handleSubmit}
               disabled={submitting}
-              style={[styles.submitBtn, submitting && { opacity: 0.6 }]}
+              style={({ pressed }) => [
+                styles.submitBtn,
+                pressed &&
+                  !submitting && {
+                    opacity: 0.88,
+                    transform: [{ scale: 0.98 }],
+                  },
+                submitting && { opacity: 0.6 },
+              ]}
             >
               <Text style={styles.submitText}>
                 {submitting ? t('auth.submitting') : t('auth.forgotSubmit')}
@@ -106,6 +132,8 @@ const styles = StyleSheet.create({
   subtitle: { fontSize: 13, color: colors.textMuted, lineHeight: 19 },
   errorBox: { backgroundColor: colors.dangerBg, borderRadius: 6, padding: 10 },
   errorText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
+  field: { gap: 5 },
+  label: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
   input: {
     borderWidth: 1,
     borderColor: colors.border,

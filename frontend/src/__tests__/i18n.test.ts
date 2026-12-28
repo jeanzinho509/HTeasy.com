@@ -55,6 +55,8 @@ describe('Localization files (ht, fr, en, pt)', () => {
       'legal',
       'footer',
       'financialErrors',
+      'unsubscribe',
+      'notFound',
     ];
 
     for (const locale of Object.values(ALL_LOCALES)) {
@@ -69,6 +71,11 @@ describe('Localization files (ht, fr, en, pt)', () => {
       expect(locale.admin.tabs).toHaveProperty('refunds');
       expect(locale.admin).toHaveProperty('withdrawals');
       expect(locale.admin).toHaveProperty('refunds');
+      expect(locale.admin).toHaveProperty('emailUsage');
+      expect(locale.auth).toHaveProperty('passwordRulesHint');
+      expect(locale.auth.errors).toHaveProperty('CAPTCHA_FAILED');
+      expect(locale.auth.errors).toHaveProperty('RATE_LIMITED');
+      expect(locale.profile.privacy).toHaveProperty('marketingEmailsTitle');
     }
   });
 
