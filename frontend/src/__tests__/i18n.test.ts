@@ -3,11 +3,40 @@ import ht from '../i18n/locales/ht.json';
 import fr from '../i18n/locales/fr.json';
 import en from '../i18n/locales/en.json';
 import pt from '../i18n/locales/pt.json';
+import mobileHt from '../../../mobile/src/i18n/locales/ht.json';
+import mobileFr from '../../../mobile/src/i18n/locales/fr.json';
+import mobileEn from '../../../mobile/src/i18n/locales/en.json';
+import mobilePt from '../../../mobile/src/i18n/locales/pt.json';
 
 const ALL_LOCALES = { ht, fr, en, pt };
+const MOBILE_LOCALES = {
+  ht: mobileHt,
+  fr: mobileFr,
+  en: mobileEn,
+  pt: mobilePt,
+};
+
+function flattenLocale(
+  obj: Record<string, unknown>,
+  prefix = ''
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(obj)) {
+    const nextKey = prefix ? `${prefix}.${key}` : key;
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      Object.assign(
+        out,
+        flattenLocale(value as Record<string, unknown>, nextKey)
+      );
+    } else {
+      out[nextKey] = value;
+    }
+  }
+  return out;
+}
 
 describe('Localization files (ht, fr, en, pt)', () => {
-  it('contain all required marketplace and legal namespaces', () => {
+  it('contain all required marketplace, legal, and Stage 3.2 namespaces', () => {
     const requiredSections = [
       'header',
       'home',
@@ -25,18 +54,65 @@ describe('Localization files (ht, fr, en, pt)', () => {
       'cookieBanner',
       'legal',
       'footer',
+      'financialErrors',
     ];
 
     for (const locale of Object.values(ALL_LOCALES)) {
       for (const section of requiredSections) {
         expect(locale).toHaveProperty(section);
       }
+      expect(locale.seller.tabs).toHaveProperty('wallet');
+      expect(locale.seller).toHaveProperty('wallet');
+      expect(locale.orders).toHaveProperty('refund');
+      expect(locale.payment).toHaveProperty('recovery');
+      expect(locale.admin.tabs).toHaveProperty('withdrawals');
+      expect(locale.admin.tabs).toHaveProperty('refunds');
+      expect(locale.admin).toHaveProperty('withdrawals');
+      expect(locale.admin).toHaveProperty('refunds');
+    }
+  });
+
+  it('maintain 100% recursive leaf-key parity with non-empty values across ht, fr, en, and pt', () => {
+    const flatByLang = Object.fromEntries(
+      Object.entries(ALL_LOCALES).map(([code, data]) => [
+        code,
+        flattenLocale(data as Record<string, unknown>),
+      ])
+    );
+
+    const htKeys = Object.keys(flatByLang.ht).sort();
+
+    for (const [code, flat] of Object.entries(flatByLang)) {
+      const langKeys = Object.keys(flat).sort();
+      expect(langKeys, `Key mismatch in ${code}.json`).toEqual(htKeys);
+
+      for (const key of langKeys) {
+        const val = flat[key];
+        expect(
+          typeof val === 'string' && val.trim().length > 0,
+          `Empty or non-string value for ${code}.${key}`
+        ).toBe(true);
+      }
+    }
+  });
+
+  it('keep web and mobile locale JSON files in sync', () => {
+    for (const [code, webLocale] of Object.entries(ALL_LOCALES) as Array<
+      [keyof typeof MOBILE_LOCALES, unknown]
+    >) {
+      expect(
+        MOBILE_LOCALES[code],
+        `Mobile locale out of sync: ${code}.json`
+      ).toEqual(webLocale);
     }
   });
 
   it('do not contain em dashes in any translation string', () => {
     for (const [code, locale] of Object.entries(ALL_LOCALES)) {
-      expect(JSON.stringify(locale), `Em dash found in ${code}.json`).not.toContain('—');
+      expect(
+        JSON.stringify(locale),
+        `Em dash found in ${code}.json`
+      ).not.toContain('—');
     }
   });
 });

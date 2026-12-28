@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -31,6 +31,11 @@ import {
 } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { formatCurrency, formatPrice } from '../../lib/formatPrice';
+import {
+  resolveIdempotencyKey,
+  shouldResetIdempotencyKeyOnError,
+  type IdempotencySlot,
+} from '../../lib/idempotency';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
@@ -86,6 +91,7 @@ export default function CartTabScreen() {
   const [busyItemId, setBusyItemId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const orderIdempotencyRef = useRef<IdempotencySlot | null>(null);
 
   useFocusEffect(
     useCallback(() => {
@@ -290,7 +296,17 @@ export default function CartTabScreen() {
         payload.couponCode = appliedCoupon.code;
       }
 
-      const { data } = await api.post<{ order: Order }>('/orders', payload);
+      const slot = resolveIdempotencyKey(orderIdempotencyRef.current, {
+        ...payload,
+        cartSubtotalCents: cart.subtotalCents,
+        itemIds: cart.items.map((i) => `${i.product.id}:${i.quantity}`),
+      });
+      orderIdempotencyRef.current = slot;
+
+      const { data } = await api.post<{ order: Order }>('/orders', payload, {
+        headers: { 'Idempotency-Key': slot.key },
+      });
+      orderIdempotencyRef.current = null;
       setAppliedCoupon(null);
       await refreshCart();
 
@@ -299,11 +315,20 @@ export default function CartTabScreen() {
         params: { orderId: data.order.id },
       });
     } catch (err) {
+      if (shouldResetIdempotencyKeyOnError(err)) {
+        orderIdempotencyRef.current = null;
+      }
       if (axios.isAxiosError(err)) {
-        const code = err.response?.data?.code as string | undefined;
+        const code =
+          (err.response?.data?.error?.code as string | undefined) ||
+          (err.response?.data?.code as string | undefined);
         setError(
           code
-            ? t(`cart.errors.${code}`, t('cart.errors.GENERIC'))
+            ? t(`cart.errors.${code}`, {
+                defaultValue: t(`financialErrors.${code}`, {
+                  defaultValue: t('cart.errors.GENERIC'),
+                }),
+              })
             : t('cart.errors.GENERIC')
         );
       } else {

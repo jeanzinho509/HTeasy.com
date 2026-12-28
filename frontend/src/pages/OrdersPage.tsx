@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
+  AlertTriangle,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   CreditCard,
   Gift,
@@ -15,12 +17,23 @@ import {
   Share2,
   Store,
   Truck,
+  X,
+  XCircle,
 } from 'lucide-react';
 import { api } from '../lib/api';
+import {
+  extractApiErrorCode,
+  resolveIdempotencyKey,
+  shouldResetIdempotencyKeyOnError,
+  type IdempotencySlot,
+} from '../lib/idempotency';
 import type {
   Order,
+  OrderRefundSummary,
   OrderStatus,
   PaymentStatus,
+  RefundRequest,
+  RefundRequestStatus,
   ShipmentStatus,
 } from '../types';
 import { formatCurrency, formatPrice } from '../lib/formatPrice';
@@ -41,12 +54,34 @@ const PAYMENT_STYLES: Record<PaymentStatus, string> = {
   REFUNDED: 'bg-gray-100 text-gray-700 border-gray-200',
 };
 
+const REFUND_STYLES: Record<RefundRequestStatus, string> = {
+  PENDING_ADMIN: 'border-amber-200 bg-amber-50 text-amber-900',
+  AUTO_APPROVED: 'border-green-200 bg-green-50 text-green-900',
+  APPROVED: 'border-green-200 bg-green-50 text-green-900',
+  REJECTED: 'border-red-200 bg-red-50 text-red-900',
+};
+
 const SHIPMENT_STEPS: ShipmentStatus[] = [
   'PREPARING',
   'IN_TRANSIT',
   'OUT_FOR_DELIVERY',
   'DELIVERED',
 ];
+
+function isOrderAlreadyShippedOrDelivered(order: Order): boolean {
+  if (order.status === 'SHIPPED' || order.status === 'DELIVERED') {
+    return true;
+  }
+  if (order.pickedUpAt) {
+    return true;
+  }
+  const shipStatus = order.shipment?.status;
+  return (
+    shipStatus === 'IN_TRANSIT' ||
+    shipStatus === 'OUT_FOR_DELIVERY' ||
+    shipStatus === 'DELIVERED'
+  );
+}
 
 export function OrdersPage() {
   const { t } = useTranslation();
@@ -56,45 +91,209 @@ export function OrdersPage() {
   const justPaid = searchParams.get('paid') === '1';
 
   const [orders, setOrders] = useState<Order[]>([]);
+  const [refundsByOrderId, setRefundsByOrderId] = useState<
+    Record<string, OrderRefundSummary | RefundRequest>
+  >({});
   const [loading, setLoading] = useState(true);
-  const [refundingId, setRefundingId] = useState<string | null>(null);
-  const [refundNotice, setRefundNotice] = useState(false);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const [copiedOrderId, setCopiedOrderId] = useState<string | null>(null);
 
-  const loadOrders = useCallback(async () => {
+  // Refund modal state
+  const [refundOrder, setRefundOrder] = useState<Order | null>(null);
+  const [refundReason, setRefundReason] = useState('');
+  const [submittingRefund, setSubmittingRefund] = useState(false);
+  const [refundModalError, setRefundModalError] = useState<string | null>(null);
+  const refundIdempotencyRef = useRef<IdempotencySlot | null>(null);
+
+  const mapError = useCallback(
+    (err: unknown): string => {
+      const code = extractApiErrorCode(err);
+      if (code) {
+        return t(`financialErrors.${code}`, {
+          defaultValue: t('financialErrors.GENERIC'),
+        });
+      }
+      const hasResponse = Boolean(
+        (err as { response?: unknown } | undefined)?.response
+      );
+      return hasResponse
+        ? t('financialErrors.GENERIC')
+        : t('financialErrors.NETWORK_ERROR');
+    },
+    [t]
+  );
+
+  const fetchOrdersAndRefunds = useCallback(async () => {
+    const [ordersResult, refundsResult] = await Promise.allSettled([
+      api.get<{ orders: Order[] }>('/orders'),
+      api.get<{ refunds: RefundRequest[] }>('/refunds/mine?page=1&limit=50'),
+    ]);
+
+    const nextOrders =
+      ordersResult.status === 'fulfilled'
+        ? ordersResult.value.data.orders || []
+        : [];
+    const nextMap: Record<string, OrderRefundSummary | RefundRequest> = {};
+
+    for (const order of nextOrders) {
+      if (order.refundRequest) {
+        nextMap[order.id] = order.refundRequest;
+      }
+    }
+
+    if (refundsResult.status === 'fulfilled') {
+      for (const req of refundsResult.value.data.refunds || []) {
+        nextMap[req.orderId] = req;
+      }
+    }
+
+    return { nextOrders, nextMap };
+  }, []);
+
+  const refreshOrders = useCallback(async () => {
     if (!user) {
+      setOrders([]);
+      setRefundsByOrderId({});
       setLoading(false);
       return;
     }
 
     setLoading(true);
     try {
-      const res = await api.get<{ orders: Order[] }>('/orders');
-      setOrders(res.data.orders);
+      const { nextOrders, nextMap } = await fetchOrdersAndRefunds();
+      setOrders(nextOrders);
+      setRefundsByOrderId(nextMap);
     } catch {
       setOrders([]);
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, fetchOrdersAndRefunds]);
 
   useEffect(() => {
     if (authLoading) return;
-    loadOrders();
-  }, [authLoading, loadOrders]);
+    let cancelled = false;
 
-  async function handleSimulateRefund(orderId: string) {
-    if (!window.confirm(t('orders.confirmRefund'))) return;
-    setRefundingId(orderId);
-    setRefundNotice(false);
-    try {
-      await api.post(`/payments/${orderId}/simulate`, {
-        event: 'payment.refunded',
+    if (!user) {
+      Promise.resolve().then(() => {
+        if (!cancelled) {
+          setOrders([]);
+          setRefundsByOrderId({});
+          setLoading(false);
+        }
       });
-      setRefundNotice(true);
-      await loadOrders();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    fetchOrdersAndRefunds()
+      .then(({ nextOrders, nextMap }) => {
+        if (!cancelled) {
+          setOrders(nextOrders);
+          setRefundsByOrderId(nextMap);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setOrders([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, user, fetchOrdersAndRefunds]);
+
+  async function handleConfirmReceipt(order: Order) {
+    if (!window.confirm(t('orders.confirmReceiptPrompt'))) return;
+    setConfirmingId(order.id);
+    setError(null);
+    setNotice(null);
+    try {
+      await api.post(`/orders/${order.id}/confirm-receipt`);
+      setNotice(t('orders.receiptConfirmed'));
+      await refreshOrders();
+    } catch (err) {
+      setError(mapError(err));
     } finally {
-      setRefundingId(null);
+      setConfirmingId(null);
+    }
+  }
+
+  function openRefundModal(order: Order) {
+    setRefundOrder(order);
+    setRefundReason('');
+    setRefundModalError(null);
+    refundIdempotencyRef.current = null;
+  }
+
+  function closeRefundModal() {
+    if (submittingRefund) return;
+    setRefundOrder(null);
+    setRefundReason('');
+    setRefundModalError(null);
+  }
+
+  async function handleSubmitRefund(e: FormEvent) {
+    e.preventDefault();
+    if (!refundOrder) return;
+
+    const cleanReason = refundReason.trim();
+    if (cleanReason.length < 5) {
+      setRefundModalError(t('orders.refund.minCharsHint'));
+      return;
+    }
+
+    setSubmittingRefund(true);
+    setRefundModalError(null);
+    setNotice(null);
+    setError(null);
+
+    const payload = {
+      orderId: refundOrder.id,
+      reason: cleanReason,
+    };
+    const slot = resolveIdempotencyKey(refundIdempotencyRef.current, payload);
+    refundIdempotencyRef.current = slot;
+
+    try {
+      const { data } = await api.post<{
+        refundRequest: RefundRequest;
+        autoRefunded: boolean;
+      }>('/refunds', payload, {
+        headers: {
+          'Idempotency-Key': slot.key,
+        },
+      });
+
+      refundIdempotencyRef.current = null;
+      setRefundsByOrderId((prev) => ({
+        ...prev,
+        [data.refundRequest.orderId]: data.refundRequest,
+      }));
+      setNotice(
+        data.autoRefunded
+          ? t('orders.refund.autoApprovedSuccess')
+          : t('orders.refund.pendingAdminSuccess')
+      );
+      setRefundOrder(null);
+      setRefundReason('');
+      await refreshOrders();
+    } catch (err) {
+      if (shouldResetIdempotencyKeyOnError(err)) {
+        refundIdempotencyRef.current = null;
+      }
+      setRefundModalError(mapError(err));
+    } finally {
+      setSubmittingRefund(false);
     }
   }
 
@@ -168,10 +367,23 @@ export function OrdersPage() {
         </div>
       )}
 
-      {refundNotice && (
-        <div className="mt-4 flex items-center gap-2 rounded-lg bg-blue-50 p-4 text-sm font-medium text-blue-800">
-          <RotateCcw size={18} className="shrink-0" />
-          <span>{t('orders.orderRefunded')}</span>
+      {notice && (
+        <div
+          role="status"
+          className="mt-4 flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm font-medium text-blue-900"
+        >
+          <CheckCircle2 size={18} className="shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="mt-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
+        >
+          <AlertTriangle size={18} className="shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
@@ -194,16 +406,25 @@ export function OrdersPage() {
           {orders.map((order) => {
             const payment = order.payment;
             const shipment = order.shipment;
+            const refund = refundsByOrderId[order.id] ?? order.refundRequest;
             const isPickup = order.fulfillmentType === 'PICKUP';
+            const isPaid =
+              payment?.status === 'SUCCEEDED' ||
+              order.status === 'PAID' ||
+              order.status === 'SHIPPED' ||
+              order.status === 'DELIVERED';
             const canPay =
               payment &&
               (payment.status === 'PENDING' || payment.status === 'FAILED') &&
               order.status !== 'CANCELLED';
-            const canRefund =
-              payment &&
-              payment.mode === 'sandbox' &&
-              payment.status === 'SUCCEEDED' &&
-              order.status !== 'DELIVERED';
+            const canConfirmReceipt =
+              isPaid &&
+              order.status !== 'DELIVERED' &&
+              order.status !== 'CANCELLED';
+            const canRequestRefund =
+              payment?.status === 'SUCCEEDED' &&
+              order.status !== 'CANCELLED' &&
+              !refund;
             const stepIndex = shipment
               ? SHIPMENT_STEPS.indexOf(shipment.status)
               : 0;
@@ -299,7 +520,7 @@ export function OrdersPage() {
                           </p>
                         </div>
 
-                        <p className="font-bold text-gray-900">
+                        <p className="text-right font-mono font-bold tabular-nums text-gray-900">
                           {formatPrice(item.unitPriceCents * item.quantity)}
                         </p>
                       </div>
@@ -307,7 +528,47 @@ export function OrdersPage() {
                   })}
                 </div>
 
-                {/* Bloco de Retirada com o Vendedor (Código + WhatsApp) */}
+                {/* Refund request status card */}
+                {refund && (
+                  <div
+                    data-testid={`refund-status-${order.id}`}
+                    className={`mx-5 mb-4 rounded-lg border p-3.5 text-xs ${REFUND_STYLES[refund.status]}`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 font-bold">
+                        {refund.status === 'PENDING_ADMIN' ? (
+                          <Clock size={14} />
+                        ) : refund.status === 'REJECTED' ? (
+                          <XCircle size={14} />
+                        ) : (
+                          <CheckCircle2 size={14} />
+                        )}
+                        {t('orders.refund.statusTitle')}:{' '}
+                        {t(`orders.refund.statuses.${refund.status}`)}
+                      </span>
+                      <span className="opacity-80">
+                        {t('orders.refund.requestedAtLabel')}:{' '}
+                        {new Date(refund.createdAt).toLocaleString()}
+                      </span>
+                    </div>
+                    <p className="mt-1.5">
+                      <span className="font-semibold">
+                        {t('orders.refund.reasonSummaryLabel')}:
+                      </span>{' '}
+                      {refund.reason}
+                    </p>
+                    {refund.reviewNote && (
+                      <p className="mt-1 rounded-md bg-white/70 px-2.5 py-1.5">
+                        <span className="font-semibold">
+                          {t('orders.refund.adminNoteLabel')}:
+                        </span>{' '}
+                        {refund.reviewNote}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Pickup code block */}
                 {isPickup && order.status !== 'CANCELLED' && (
                   <div className="border-t border-gray-100 bg-green-50/60 px-5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -372,7 +633,7 @@ export function OrdersPage() {
                   </div>
                 )}
 
-                {/* Barra de rastreamento (somente DELIVERY) */}
+                {/* Shipment tracking bar */}
                 {!isPickup && shipment && order.status !== 'CANCELLED' && (
                   <div className="border-t border-gray-100 bg-blue-50/40 px-5 py-4">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -472,7 +733,21 @@ export function OrdersPage() {
                     )}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {canConfirmReceipt && (
+                      <button
+                        type="button"
+                        disabled={confirmingId === order.id}
+                        onClick={() => handleConfirmReceipt(order)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-green-600 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <CheckCircle2 size={14} />
+                        {confirmingId === order.id
+                          ? t('orders.confirmingReceipt')
+                          : t('orders.confirmReceiptButton')}
+                      </button>
+                    )}
+
                     {canPay && (
                       <Link
                         to={`/payment/${order.id}`}
@@ -482,14 +757,14 @@ export function OrdersPage() {
                       </Link>
                     )}
 
-                    {canRefund && (
+                    {canRequestRefund && (
                       <button
                         type="button"
-                        disabled={refundingId === order.id}
-                        onClick={() => handleSimulateRefund(order.id)}
-                        className="cursor-pointer rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                        onClick={() => openRefundModal(order)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-50"
                       >
-                        {t('orders.simulateRefund')}
+                        <RotateCcw size={14} />
+                        {t('orders.refund.requestButton')}
                       </button>
                     )}
 
@@ -497,11 +772,16 @@ export function OrdersPage() {
                       {order.shippingCents > 0 && (
                         <p className="text-xs text-gray-500">
                           {t('orders.shipping')}:{' '}
-                          {formatPrice(order.shippingCents)}
+                          <span className="font-mono tabular-nums">
+                            {formatPrice(order.shippingCents)}
+                          </span>
                         </p>
                       )}
                       <p className="text-base font-extrabold text-gray-900">
-                        {t('orders.total')}: {formatPrice(order.totalCents)}
+                        {t('orders.total')}:{' '}
+                        <span className="font-mono tabular-nums">
+                          {formatPrice(order.totalCents)}
+                        </span>
                       </p>
                       {payment &&
                         payment.currency === 'HTG' &&
@@ -521,6 +801,107 @@ export function OrdersPage() {
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Refund Request Modal */}
+      {refundOrder && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="refund-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+        >
+          <div className="w-full max-w-lg rounded-xl border border-gray-200 bg-white p-6 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <h2
+                id="refund-modal-title"
+                className="text-lg font-bold text-gray-900"
+              >
+                {t('orders.refund.modalTitle', {
+                  id: refundOrder.id.slice(0, 8).toUpperCase(),
+                })}
+              </h2>
+              <button
+                type="button"
+                onClick={closeRefundModal}
+                disabled={submittingRefund}
+                aria-label={t('orders.refund.cancelButton')}
+                className="cursor-pointer rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div
+              className={`mt-4 flex items-start gap-2.5 rounded-lg border p-3.5 text-xs leading-relaxed ${
+                isOrderAlreadyShippedOrDelivered(refundOrder)
+                  ? 'border-amber-300 bg-amber-50 text-amber-900'
+                  : 'border-blue-200 bg-blue-50 text-blue-900'
+              }`}
+            >
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+              <p>
+                {isOrderAlreadyShippedOrDelivered(refundOrder)
+                  ? t('orders.refund.postShipmentAdminNotice')
+                  : t('orders.refund.preShipmentAutoNotice')}
+              </p>
+            </div>
+
+            {refundModalError && (
+              <div
+                role="alert"
+                className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-medium text-red-700"
+              >
+                {refundModalError}
+              </div>
+            )}
+
+            <form onSubmit={handleSubmitRefund} className="mt-4 space-y-4">
+              <div>
+                <label
+                  htmlFor="refund-reason-input"
+                  className="block text-xs font-semibold text-gray-700"
+                >
+                  {t('orders.refund.reasonLabel')}
+                </label>
+                <textarea
+                  id="refund-reason-input"
+                  rows={4}
+                  required
+                  minLength={5}
+                  maxLength={500}
+                  value={refundReason}
+                  onChange={(e) => setRefundReason(e.target.value)}
+                  placeholder={t('orders.refund.reasonPlaceholder')}
+                  className="mt-1 w-full rounded-md border border-gray-300 px-3 py-2 text-sm outline-none focus:border-brand-primary"
+                />
+                <p className="mt-1 text-[11px] text-gray-500">
+                  {t('orders.refund.minCharsHint')}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2.5 border-t border-gray-100 pt-4">
+                <button
+                  type="button"
+                  disabled={submittingRefund}
+                  onClick={closeRefundModal}
+                  className="cursor-pointer rounded-lg border border-gray-300 bg-white px-4 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 disabled:opacity-50"
+                >
+                  {t('orders.refund.cancelButton')}
+                </button>
+                <button
+                  type="submit"
+                  disabled={submittingRefund}
+                  className="cursor-pointer rounded-lg bg-red-600 px-4 py-2 text-xs font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {submittingRefund
+                    ? t('orders.refund.submitting')
+                    : t('orders.refund.submitButton')}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
     </div>

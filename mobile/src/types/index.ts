@@ -181,6 +181,203 @@ export interface OrderItem {
   };
 }
 
+export type EscrowStatus = 'HELD' | 'DISPUTED' | 'RELEASED' | 'REFUNDED';
+
+export type EscrowReleaseReason =
+  | 'BUYER_CONFIRMED_RECEIPT'
+  | 'PICKUP_CODE_VERIFIED'
+  | 'ADMIN_MARKED_DELIVERED'
+  | 'AUTO_RELEASE_8_DAYS'
+  | 'DISPUTE_REJECTED_MATURED';
+
+export type PayoutChannel = 'MONCASH' | 'NATCASH' | 'BANK_ACCOUNT';
+
+export type WithdrawalStatus =
+  | 'PENDING'
+  | 'PROCESSING'
+  | 'COMPLETED'
+  | 'REJECTED'
+  | 'CANCELLED';
+
+export type RefundRequestStatus =
+  | 'PENDING_ADMIN'
+  | 'AUTO_APPROVED'
+  | 'APPROVED'
+  | 'REJECTED';
+
+export type InterruptedPaymentRecoveryState =
+  | 'CONFIRMED'
+  | 'CONFIRMING'
+  | 'NOT_CHARGED'
+  | 'REFUNDED';
+
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PayoutAccount {
+  id: string;
+  channel: PayoutChannel;
+  accountLabel: string;
+  accountHolderName: string;
+  accountLast4: string;
+  isDefault: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SellerWalletSummary {
+  wallet: {
+    currency: Currency;
+    heldCents: number;
+    availableCents: number;
+    totalWithdrawnCents: number;
+  };
+  limits: {
+    minWithdrawalCents: number;
+    maxDailyWithdrawalCents: number;
+    dailyUsedCents: number;
+    dailyRemainingCents: number;
+  };
+  security: {
+    kycApproved: boolean;
+    twoFactorEnabled: boolean;
+    withdrawalLockedUntil?: string | null;
+    isWithdrawalLocked: boolean;
+  };
+  payoutAccounts: PayoutAccount[];
+}
+
+export interface EscrowEntry {
+  id: string;
+  orderId: string;
+  grossCents: number;
+  platformFeeCents: number;
+  netCents: number;
+  status: EscrowStatus;
+  releaseAt?: string | null;
+  releasedAt?: string | null;
+  releaseReason?: EscrowReleaseReason | null;
+  refundedAt?: string | null;
+  createdAt: string;
+  order?: {
+    id: string;
+    status: OrderStatus;
+    fulfillmentType: FulfillmentType;
+    createdAt: string;
+  };
+}
+
+export interface WithdrawalRequest {
+  id: string;
+  sellerId: string;
+  payoutAccountId: string;
+  channel: PayoutChannel;
+  amountCents: number;
+  currency: Currency;
+  status: WithdrawalStatus;
+  rejectionReason?: string | null;
+  reviewedById?: string | null;
+  reviewedAt?: string | null;
+  processedAt?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  payoutAccount: PayoutAccount;
+  seller?: {
+    id: string;
+    name: string;
+    email: string;
+    sellerStatus?: SellerApplicationStatus;
+  };
+  reviewedBy?: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+}
+
+export interface OrderRefundSummary {
+  id: string;
+  status: RefundRequestStatus;
+  reason: string;
+  amountCents?: number;
+  autoApproved: boolean;
+  reviewNote?: string | null;
+  createdAt: string;
+  reviewedAt?: string | null;
+  refundedAt?: string | null;
+}
+
+export interface RefundRequest {
+  id: string;
+  orderId: string;
+  paymentId: string;
+  requestedById: string;
+  reason: string;
+  amountCents: number;
+  status: RefundRequestStatus;
+  autoApproved: boolean;
+  reviewedById?: string | null;
+  reviewNote?: string | null;
+  reviewedAt?: string | null;
+  refundedAt?: string | null;
+  createdAt: string;
+  updatedAt?: string;
+  order?: {
+    id: string;
+    status: OrderStatus;
+    fulfillmentType: FulfillmentType;
+    totalCents: number;
+    createdAt: string;
+  };
+  payment?: {
+    id: string;
+    provider: PaymentProvider;
+    status: PaymentStatus;
+    currency: Currency;
+    amountCents: number;
+    chargedAmountCents: number;
+    paidAt?: string | null;
+    refundedAt?: string | null;
+  };
+  requestedBy?: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  reviewedBy?: {
+    id: string;
+    name: string;
+    email: string;
+  } | null;
+}
+
+export interface PaymentStatusResponse {
+  orderId: string;
+  orderStatus: OrderStatus;
+  recoveryState: InterruptedPaymentRecoveryState;
+  payment: {
+    id: string;
+    provider: PaymentProvider;
+    mode: string;
+    status: PaymentStatus;
+    amountCents: number;
+    currency: Currency;
+    chargedAmountCents: number;
+    exchangeRate?: number | null;
+    failureReason?: string | null;
+    paidAt?: string | null;
+    refundedAt?: string | null;
+    updatedAt: string;
+  };
+  refundRequest?: OrderRefundSummary | null;
+  checkedAt: string;
+}
+
 export interface Order {
   id: string;
   status: OrderStatus;
@@ -199,6 +396,7 @@ export interface Order {
   items: OrderItem[];
   payment?: Payment | null;
   shipment?: Shipment | null;
+  refundRequest?: OrderRefundSummary | null;
 }
 
 export interface SellerStats {
@@ -210,6 +408,9 @@ export interface SellerStats {
   revenueCents: number;
   platformFeeCents: number;
   netPayoutCents: number;
+  heldCents?: number;
+  availableCents?: number;
+  totalWithdrawnCents?: number;
 }
 
 export interface SellerOrder extends Order {

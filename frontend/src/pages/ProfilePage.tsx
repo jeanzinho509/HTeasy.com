@@ -177,6 +177,7 @@ export function ProfilePage() {
       .then(({ data }) => {
         if (cancelled) return;
         hydrateRef.current(data.user);
+        updateUser(data.user);
         setAddresses(data.addresses);
       })
       .catch((err) => {
@@ -189,7 +190,7 @@ export function ProfilePage() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, userId]);
+  }, [authLoading, userId, updateUser]);
 
   function selectTab(tab: ProfileTab) {
     setNotice(null);

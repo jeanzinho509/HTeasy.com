@@ -36,8 +36,6 @@ export default function EditProfileScreen() {
   const [name, setName] = useState(user?.name || '');
   const [preferredName, setPreferredName] = useState(user?.preferredName || '');
   const [username, setUsername] = useState(user?.username || '');
-  const [email, setEmail] = useState(user?.email || '');
-  const [phone, setPhone] = useState(user?.phone || '');
   const [taxAddress, setTaxAddress] = useState(user?.taxAddress || '');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
     user?.avatarUrl || null
@@ -56,8 +54,6 @@ export default function EditProfileScreen() {
         setName(u.name || '');
         setPreferredName(u.preferredName || '');
         setUsername(u.username || '');
-        setEmail(u.email || '');
-        setPhone(u.phone || '');
         setTaxAddress(u.taxAddress || '');
         setAvatarUrl(u.avatarUrl || null);
       })
@@ -234,7 +230,7 @@ export default function EditProfileScreen() {
             <View style={styles.field}>
               <Text style={styles.label}>{t('profile.info.emailLabel')}</Text>
               <TextInput
-                value={email}
+                value={user?.email || ''}
                 editable={false}
                 style={[styles.input, styles.readOnlyInput]}
               />
@@ -243,7 +239,7 @@ export default function EditProfileScreen() {
             <View style={styles.field}>
               <Text style={styles.label}>{t('profile.info.phoneLabel')}</Text>
               <TextInput
-                value={phone || t('profile.security.contactChange.notSet')}
+                value={user?.phone || t('profile.security.contactChange.notSet')}
                 editable={false}
                 style={[styles.input, styles.readOnlyInput]}
               />

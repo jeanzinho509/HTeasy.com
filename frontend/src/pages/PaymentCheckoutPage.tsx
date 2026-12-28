@@ -1,15 +1,16 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import axios from 'axios';
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
+  Clock,
   CreditCard,
   Gift,
   Globe,
   MapPin,
+  RefreshCw,
   ShieldCheck,
   Smartphone,
   Store,
@@ -17,6 +18,12 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatCurrency, formatPrice } from '../lib/formatPrice';
+import {
+  extractApiErrorCode,
+  resolveIdempotencyKey,
+  shouldResetIdempotencyKeyOnError,
+  type IdempotencySlot,
+} from '../lib/idempotency';
 import { useAuth } from '../contexts/AuthContext';
 import type {
   Currency,
@@ -24,6 +31,7 @@ import type {
   PaymentMethodCatalogItem,
   PaymentMethodsResponse,
   PaymentProvider,
+  PaymentStatusResponse,
 } from '../types';
 
 export function PaymentCheckoutPage() {
@@ -33,13 +41,15 @@ export function PaymentCheckoutPage() {
   const navigate = useNavigate();
 
   const [order, setOrder] = useState<Order | null>(null);
+  const [paymentStatus, setPaymentStatus] =
+    useState<PaymentStatusResponse | null>(null);
   const [methods, setMethods] = useState<PaymentMethodCatalogItem[]>([]);
   const [htgRate, setHtgRate] = useState(132);
   const [selectedProvider, setSelectedProvider] =
     useState<PaymentProvider>('MONCASH');
   const [selectedCurrency, setSelectedCurrency] = useState<Currency>('HTG');
 
-  // Campos de simulação realista (MonCash/NatCash e Cartão)
+  // Sandbox simulation input state (never persisted to storage)
   const [payerPhone, setPayerPhone] = useState('');
   const [mobilePin, setMobilePin] = useState('1234');
   const [cardNumber, setCardNumber] = useState('4242 •••• •••• 4242');
@@ -47,39 +57,102 @@ export function PaymentCheckoutPage() {
   const [cardCvv, setCardCvv] = useState('123');
 
   const [loading, setLoading] = useState(true);
+  const [checkingStatus, setCheckingStatus] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const paymentIdempotencyRef = useRef<IdempotencySlot | null>(null);
+
+  const mapError = useCallback(
+    (err: unknown): string => {
+      const code = extractApiErrorCode(err);
+      if (code) {
+        return t(`payment.errors.${code}`, {
+          defaultValue: t(`financialErrors.${code}`, {
+            defaultValue: t('payment.errors.GENERIC'),
+          }),
+        });
+      }
+      const hasResponse = Boolean(
+        (err as { response?: unknown } | undefined)?.response
+      );
+      return hasResponse
+        ? t('payment.errors.GENERIC')
+        : t('financialErrors.NETWORK_ERROR');
+    },
+    [t]
+  );
+
+  const fetchServerPaymentStatus = useCallback(
+    async (targetOrderId: string) => {
+      const { data } = await api.get<PaymentStatusResponse>(
+        `/payments/${targetOrderId}/status`
+      );
+      setPaymentStatus(data);
+      setOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: data.orderStatus,
+              payment: prev.payment
+                ? {
+                    ...prev.payment,
+                    provider: data.payment.provider,
+                    status: data.payment.status,
+                    currency: data.payment.currency,
+                    chargedAmountCents: data.payment.chargedAmountCents,
+                    exchangeRate:
+                      data.payment.exchangeRate ?? prev.payment.exchangeRate,
+                    failureReason: data.payment.failureReason ?? null,
+                    paidAt: data.payment.paidAt ?? null,
+                    refundedAt: data.payment.refundedAt ?? null,
+                  }
+                : prev.payment,
+            }
+          : prev
+      );
+      return data;
+    },
+    []
+  );
 
   useEffect(() => {
     if (authLoading) return;
-    if (!user || !orderId) {
-      setLoading(false);
-      return;
-    }
-
     let cancelled = false;
-    setLoading(true);
+
+    if (!user || !orderId) {
+      Promise.resolve().then(() => {
+        if (!cancelled) setLoading(false);
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
 
     Promise.all([
       api.get<{ order: Order }>(`/orders/${orderId}`),
       api.get<PaymentMethodsResponse>('/payments/methods'),
+      api.get<PaymentStatusResponse>(`/payments/${orderId}/status`),
     ])
-      .then(([orderRes, methodsRes]) => {
+      .then(([orderRes, methodsRes, statusRes]) => {
         if (cancelled) return;
         const fetchedOrder = orderRes.data.order;
         setOrder(fetchedOrder);
+        setPaymentStatus(statusRes.data);
         setMethods(methodsRes.data.methods || []);
         if (methodsRes.data.htgExchangeRate > 0) {
           setHtgRate(methodsRes.data.htgExchangeRate);
         }
         if (fetchedOrder.payment) {
-          setSelectedProvider(fetchedOrder.payment.provider);
-          setSelectedCurrency(fetchedOrder.payment.currency || 'USD');
+          setSelectedProvider(statusRes.data.payment.provider);
+          setSelectedCurrency(statusRes.data.payment.currency || 'USD');
           setPayerPhone(fetchedOrder.payment.payerPhone || '');
         }
       })
-      .catch(() => {
-        if (!cancelled) setOrder(null);
+      .catch((err) => {
+        if (!cancelled) {
+          setError(mapError(err));
+          setOrder(null);
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -88,7 +161,36 @@ export function PaymentCheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [authLoading, user, orderId]);
+  }, [authLoading, user, orderId, mapError]);
+
+  // Re-check real payment status when user returns to this browser tab (never re-charges)
+  useEffect(() => {
+    if (!user || !orderId) return;
+
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible') {
+        fetchServerPaymentStatus(orderId!).catch(() => {});
+      }
+    }
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [user, orderId, fetchServerPaymentStatus]);
+
+  async function handleManualStatusCheck() {
+    if (!orderId) return;
+    setCheckingStatus(true);
+    setError(null);
+    try {
+      await fetchServerPaymentStatus(orderId);
+    } catch (err) {
+      setError(mapError(err));
+    } finally {
+      setCheckingStatus(false);
+    }
+  }
 
   function handleSelectProvider(provider: PaymentProvider) {
     setSelectedProvider(provider);
@@ -96,12 +198,20 @@ export function PaymentCheckoutPage() {
     if (meta) {
       setSelectedCurrency(meta.defaultCurrency);
     }
+    paymentIdempotencyRef.current = null;
   }
 
   async function handleSimulate(
     event: 'payment.succeeded' | 'payment.failed'
   ) {
-    if (!order) return;
+    if (!order || !paymentStatus) return;
+    if (
+      paymentStatus.recoveryState !== 'NOT_CHARGED' ||
+      paymentStatus.orderStatus === 'CANCELLED'
+    ) {
+      return;
+    }
+
     setError(null);
 
     const activeMeta = methods.find((m) => m.provider === selectedProvider);
@@ -120,16 +230,29 @@ export function PaymentCheckoutPage() {
 
     setProcessing(true);
 
+    const payload = {
+      event,
+      provider: selectedProvider,
+      currency: selectedCurrency,
+      payerPhone: payerPhone.trim() || undefined,
+    };
+    const slot = resolveIdempotencyKey(paymentIdempotencyRef.current, {
+      orderId: order.id,
+      ...payload,
+    });
+    paymentIdempotencyRef.current = slot;
+
     try {
-      const { data } = await api.post<{ order: Order; payment: Order['payment'] }>(
-        `/payments/${order.id}/simulate`,
-        {
-          event,
-          provider: selectedProvider,
-          currency: selectedCurrency,
-          payerPhone: payerPhone.trim() || undefined,
-        }
-      );
+      const { data } = await api.post<{
+        order: Order;
+        payment: Order['payment'];
+      }>(`/payments/${order.id}/simulate`, payload, {
+        headers: {
+          'Idempotency-Key': slot.key,
+        },
+      });
+
+      paymentIdempotencyRef.current = null;
 
       if (event === 'payment.succeeded') {
         navigate('/orders?paid=1');
@@ -145,16 +268,18 @@ export function PaymentCheckoutPage() {
             }
           : prev
       );
+      await fetchServerPaymentStatus(order.id).catch(() => {});
     } catch (err) {
-      if (axios.isAxiosError(err)) {
-        const code = err.response?.data?.code as string | undefined;
-        setError(
-          code
-            ? t(`payment.errors.${code}`, t('payment.errors.GENERIC'))
-            : t('payment.errors.GENERIC')
-        );
-      } else {
-        setError(t('payment.errors.GENERIC'));
+      const hasResponse = Boolean(
+        (err as { response?: unknown } | undefined)?.response
+      );
+      if (shouldResetIdempotencyKeyOnError(err)) {
+        paymentIdempotencyRef.current = null;
+      }
+      setError(mapError(err));
+      if (!hasResponse) {
+        // Network drop during payment submission: immediately inspect server truth without retrying charge
+        await fetchServerPaymentStatus(order.id).catch(() => {});
       }
     } finally {
       setProcessing(false);
@@ -164,17 +289,20 @@ export function PaymentCheckoutPage() {
   if (authLoading || loading) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center text-gray-500">
-        {t('payment.loading')}
+        {t('payment.recovery.checkingStatus')}
       </div>
     );
   }
 
-  if (!order || !order.payment) {
+  if (!order || !order.payment || !paymentStatus) {
     return (
       <div className="mx-auto max-w-md px-4 py-16 text-center">
         <p className="text-lg font-semibold text-gray-800">
           {t('payment.notFound')}
         </p>
+        {error && (
+          <p className="mt-2 text-xs font-medium text-red-700">{error}</p>
+        )}
         <Link
           to="/orders"
           className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-brand-primary hover:underline"
@@ -187,9 +315,17 @@ export function PaymentCheckoutPage() {
   }
 
   const payment = order.payment;
-  const isPaid = payment.status === 'SUCCEEDED';
-  const isCancelled =
-    order.status === 'CANCELLED' || payment.status === 'REFUNDED';
+  const recoveryState = paymentStatus.recoveryState;
+  const isPaid = recoveryState === 'CONFIRMED';
+  const isConfirming = recoveryState === 'CONFIRMING';
+  const isRefunded = recoveryState === 'REFUNDED';
+  const isCancelled = paymentStatus.orderStatus === 'CANCELLED';
+  const isFailed =
+    recoveryState === 'NOT_CHARGED' &&
+    paymentStatus.payment.status === 'FAILED' &&
+    !isCancelled;
+  const canAttemptPayment =
+    recoveryState === 'NOT_CHARGED' && !isCancelled && !isRefunded;
 
   const activeMeta = methods.find((m) => m.provider === selectedProvider);
   const haitiMethods = methods.filter((m) => m.region === 'HAITI_LOCAL');
@@ -227,17 +363,97 @@ export function PaymentCheckoutPage() {
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-light px-3 py-1 text-xs font-bold text-brand-primary">
             <ShieldCheck size={14} />
-            {t(`payment.status.${payment.status}`)}
+            {t(`payment.status.${paymentStatus.payment.status}`)}
           </span>
         </div>
 
-        {/* Banner Sandbox */}
+        {/* Interrupted Payment Recovery Banner (always from server truth) */}
+        <div
+          role="status"
+          data-testid="payment-recovery-banner"
+          className={`mt-4 rounded-lg border p-4 text-xs sm:text-sm ${
+            isPaid
+              ? 'border-green-200 bg-green-50 text-green-900'
+              : isConfirming
+                ? 'border-blue-200 bg-blue-50 text-blue-900'
+                : isRefunded || isCancelled
+                  ? 'border-gray-200 bg-gray-100 text-gray-800'
+                  : isFailed
+                    ? 'border-red-200 bg-red-50 text-red-900'
+                    : 'border-amber-200 bg-amber-50 text-amber-900'
+          }`}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              {isPaid ? (
+                <CheckCircle2 size={18} className="mt-0.5 shrink-0" />
+              ) : isConfirming ? (
+                <Clock size={18} className="mt-0.5 shrink-0" />
+              ) : isRefunded || isCancelled || isFailed ? (
+                <XCircle size={18} className="mt-0.5 shrink-0" />
+              ) : (
+                <AlertTriangle size={18} className="mt-0.5 shrink-0" />
+              )}
+              <div>
+                <p className="font-bold">
+                  {isPaid
+                    ? t('payment.recovery.confirmedTitle')
+                    : isConfirming
+                      ? t('payment.recovery.confirmingTitle')
+                      : isRefunded
+                        ? t('payment.recovery.refundedTitle')
+                        : isCancelled
+                          ? t('payment.recovery.cancelledTitle')
+                          : isFailed
+                            ? t('payment.recovery.notChargedFailedTitle')
+                            : t('payment.recovery.notChargedPendingTitle')}
+                </p>
+                <p className="mt-0.5 text-xs leading-relaxed">
+                  {isPaid
+                    ? t('payment.recovery.confirmedBody')
+                    : isConfirming
+                      ? t('payment.recovery.confirmingBody')
+                      : isRefunded
+                        ? t('payment.recovery.refundedBody')
+                        : isCancelled
+                          ? t('payment.recovery.cancelledBody')
+                          : isFailed
+                            ? paymentStatus.payment.failureReason ||
+                              t('payment.recovery.notChargedFailedBody')
+                            : t('payment.recovery.notChargedPendingBody')}
+                </p>
+                <p className="mt-1 text-[11px] opacity-80">
+                  {t('payment.recovery.lastCheckedAt', {
+                    time: new Date(paymentStatus.checkedAt).toLocaleTimeString(),
+                  })}
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={checkingStatus || processing}
+              onClick={handleManualStatusCheck}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-current bg-white/80 px-3 py-1.5 text-xs font-bold transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw
+                size={13}
+                className={checkingStatus ? 'animate-spin' : ''}
+              />
+              {checkingStatus
+                ? t('payment.recovery.checkingAgain')
+                : t('payment.recovery.checkAgainButton')}
+            </button>
+          </div>
+        </div>
+
+        {/* Sandbox Banner */}
         <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 sm:text-sm">
           <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-600" />
           <p>{t('payment.sandboxBanner')}</p>
         </div>
 
-        {/* Resumo de entrega / retirada + destinatário */}
+        {/* Delivery / Pickup summary */}
         <div className="mt-4 rounded-lg border border-gray-100 bg-gray-50 p-3.5 text-xs text-gray-700 sm:text-sm">
           <div className="flex flex-wrap items-center gap-2 font-semibold text-gray-900">
             {order.fulfillmentType === 'PICKUP' ? (
@@ -263,15 +479,17 @@ export function PaymentCheckoutPage() {
           )}
         </div>
 
-        {/* Resumo financeiro */}
+        {/* Financial Summary */}
         <div className="mt-4 rounded-lg bg-gray-50 p-4 text-sm">
           <div className="flex justify-between text-gray-600">
             <span>{t('payment.subtotal')}</span>
-            <span>{formatPrice(order.subtotalCents)}</span>
+            <span className="font-mono tabular-nums">
+              {formatPrice(order.subtotalCents)}
+            </span>
           </div>
           <div className="mt-1.5 flex justify-between text-gray-600">
             <span>{t('payment.shipping')}</span>
-            <span>
+            <span className="font-mono tabular-nums">
               {order.shippingCents === 0
                 ? t('cart.shippingFree')
                 : formatPrice(order.shippingCents)}
@@ -279,7 +497,9 @@ export function PaymentCheckoutPage() {
           </div>
           <div className="mt-3 flex justify-between border-t border-gray-200 pt-3 text-base font-bold text-gray-900">
             <span>{t('payment.totalToPay')}</span>
-            <span>{formatPrice(order.totalCents)}</span>
+            <span className="font-mono tabular-nums">
+              {formatPrice(order.totalCents)}
+            </span>
           </div>
 
           {selectedCurrency === 'HTG' && (
@@ -288,7 +508,7 @@ export function PaymentCheckoutPage() {
                 {t('payment.chargedAmountLabel', { currency: 'HTG' })}
               </span>
               <div className="text-right">
-                <p className="text-base font-black">
+                <p className="font-mono text-base font-black tabular-nums">
                   {formatCurrency(previewChargeCents, 'HTG')}
                 </p>
                 <p className="text-[11px]">
@@ -300,32 +520,33 @@ export function PaymentCheckoutPage() {
         </div>
 
         {error && (
-          <div className="mt-4 rounded-lg bg-red-50 p-3.5 text-sm font-medium text-red-700">
+          <div
+            role="alert"
+            className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm font-medium text-red-700"
+          >
             {error}
           </div>
         )}
 
-        {isPaid ? (
-          <div className="mt-6 flex items-center gap-2.5 rounded-lg bg-green-50 p-4 text-sm font-semibold text-green-800">
-            <CheckCircle2 size={20} className="shrink-0" />
-            <span>{t('payment.alreadyPaid')}</span>
+        {(isPaid || isRefunded || isCancelled) && (
+          <div className="mt-6">
+            <Link
+              to="/orders"
+              className="inline-flex rounded-lg bg-brand-primary px-5 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary"
+            >
+              {t('payment.recovery.viewOrdersButton')}
+            </Link>
           </div>
-        ) : isCancelled ? (
-          <div className="mt-6 flex items-center gap-2.5 rounded-lg bg-gray-100 p-4 text-sm font-semibold text-gray-700">
-            <XCircle size={20} className="shrink-0" />
-            <span>{t('payment.alreadyCancelled')}</span>
-          </div>
-        ) : (
-          <>
-            {payment.status === 'FAILED' && (
-              <div className="mt-4 flex items-center gap-2 rounded-lg bg-red-50 p-3.5 text-sm font-medium text-red-700">
-                <XCircle size={18} className="shrink-0" />
-                <span>{payment.failureReason || t('payment.failedNotice')}</span>
-              </div>
-            )}
+        )}
 
-            {/* Escolha de provedor */}
-            <div className="mt-6">
+        {canAttemptPayment && (
+          <>
+            <p className="mt-4 text-xs font-medium text-gray-600">
+              {t('payment.recovery.retryAllowedHint')}
+            </p>
+
+            {/* Provider selection */}
+            <div className="mt-4">
               <p className="flex items-center gap-1.5 text-sm font-semibold text-gray-800">
                 <CreditCard size={16} className="text-brand-primary" />
                 {t('payment.chooseProvider')}
@@ -374,7 +595,7 @@ export function PaymentCheckoutPage() {
               </div>
             </div>
 
-            {/* Formulário simulado específico do método escolhido */}
+            {/* Sandbox payment fields */}
             <div className="mt-5 rounded-lg border border-gray-200 bg-gray-50/70 p-4">
               {activeMeta?.requiresPhone ? (
                 <div className="space-y-3">
@@ -386,7 +607,10 @@ export function PaymentCheckoutPage() {
                   </p>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700">
+                      <label
+                        htmlFor="payer-phone-input"
+                        className="block text-xs font-semibold text-gray-700"
+                      >
                         {t('payment.mobilePhoneLabel', {
                           provider:
                             selectedProvider === 'MONCASH'
@@ -395,18 +619,26 @@ export function PaymentCheckoutPage() {
                         })}
                       </label>
                       <input
+                        id="payer-phone-input"
                         type="tel"
                         value={payerPhone}
-                        onChange={(e) => setPayerPhone(e.target.value)}
+                        onChange={(e) => {
+                          setPayerPhone(e.target.value);
+                          paymentIdempotencyRef.current = null;
+                        }}
                         placeholder={t('payment.mobilePhonePlaceholder')}
                         className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700">
+                      <label
+                        htmlFor="mobile-pin-input"
+                        className="block text-xs font-semibold text-gray-700"
+                      >
                         {t('payment.mobilePinLabel')}
                       </label>
                       <input
+                        id="mobile-pin-input"
                         type="password"
                         maxLength={6}
                         value={mobilePin}
@@ -434,8 +666,11 @@ export function PaymentCheckoutPage() {
                           <button
                             key={cur}
                             type="button"
-                            onClick={() => setSelectedCurrency(cur)}
-                            className={`cursor-pointer rounded px-2.5 py-1 text-xs font-bold ${
+                            onClick={() => {
+                              setSelectedCurrency(cur);
+                              paymentIdempotencyRef.current = null;
+                            }}
+                            className={`cursor-pointer rounded-md px-2.5 py-1 text-xs font-bold ${
                               selectedCurrency === cur
                                 ? 'bg-brand-primary text-white'
                                 : 'border border-gray-300 bg-white text-gray-700'
@@ -450,10 +685,14 @@ export function PaymentCheckoutPage() {
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
                     <div className="sm:col-span-2">
-                      <label className="block text-xs font-semibold text-gray-700">
+                      <label
+                        htmlFor="card-number-input"
+                        className="block text-xs font-semibold text-gray-700"
+                      >
                         {t('payment.cardNumberLabel')}
                       </label>
                       <input
+                        id="card-number-input"
                         type="text"
                         value={cardNumber}
                         onChange={(e) => setCardNumber(e.target.value)}
@@ -461,10 +700,14 @@ export function PaymentCheckoutPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700">
+                      <label
+                        htmlFor="card-expiry-input"
+                        className="block text-xs font-semibold text-gray-700"
+                      >
                         {t('payment.cardExpiryLabel')}
                       </label>
                       <input
+                        id="card-expiry-input"
                         type="text"
                         value={cardExpiry}
                         onChange={(e) => setCardExpiry(e.target.value)}
@@ -472,10 +715,14 @@ export function PaymentCheckoutPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-gray-700">
+                      <label
+                        htmlFor="card-cvv-input"
+                        className="block text-xs font-semibold text-gray-700"
+                      >
                         {t('payment.cardCvvLabel')}
                       </label>
                       <input
+                        id="card-cvv-input"
                         type="password"
                         maxLength={4}
                         value={cardCvv}
@@ -500,9 +747,9 @@ export function PaymentCheckoutPage() {
             <div className="mt-6 flex flex-col gap-3 sm:flex-row">
               <button
                 type="button"
-                disabled={processing}
+                disabled={processing || checkingStatus}
                 onClick={() => handleSimulate('payment.succeeded')}
-                className="flex-1 cursor-pointer rounded-lg bg-brand-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:opacity-60"
+                className="flex-1 cursor-pointer rounded-lg bg-brand-primary px-5 py-3 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {processing
                   ? t('payment.processing')
@@ -516,9 +763,9 @@ export function PaymentCheckoutPage() {
 
               <button
                 type="button"
-                disabled={processing}
+                disabled={processing || checkingStatus}
                 onClick={() => handleSimulate('payment.failed')}
-                className="cursor-pointer rounded-lg border border-red-200 px-5 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
+                className="cursor-pointer rounded-lg border border-red-200 px-5 py-3 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {t('payment.declineButton')}
               </button>

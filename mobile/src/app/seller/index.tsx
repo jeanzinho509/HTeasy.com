@@ -29,11 +29,13 @@ import {
   Store,
   Trash2,
   Truck,
+  Wallet,
 } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { formatCurrency, formatPrice } from '../../lib/formatPrice';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
+import { SellerWalletSection } from '../../components/seller/SellerWalletSection';
 import { colors } from '../../theme/colors';
 import type {
   OrderStatus,
@@ -256,7 +258,10 @@ export default function SellerDashboardScreen() {
   const { user } = useAuth();
   const { htgRate } = useCurrency();
 
-  const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
+  const [activeTab, setActiveTab] = useState<'products' | 'orders' | 'wallet'>(
+    'products'
+  );
+  const [walletRefreshTick, setWalletRefreshTick] = useState(0);
   const [stats, setStats] = useState<SellerStats | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [orders, setOrders] = useState<SellerOrder[]>([]);
@@ -361,6 +366,9 @@ export default function SellerDashboardScreen() {
               onRefresh={() => {
                 setRefreshing(true);
                 loadData();
+                if (activeTab === 'wallet') {
+                  setWalletRefreshTick((tick) => tick + 1);
+                }
               }}
             />
           }
@@ -407,7 +415,7 @@ export default function SellerDashboardScreen() {
             </View>
           )}
 
-          {/* Abas Produtos / Pedidos */}
+          {/* Abas Produtos / Pedidos / Carteira */}
           <View style={styles.tabsRow}>
             <Pressable
               onPress={() => setActiveTab('products')}
@@ -440,6 +448,32 @@ export default function SellerDashboardScreen() {
                 ]}
               >
                 {t('seller.tabs.orders', { count: orders.length })}
+              </Text>
+            </Pressable>
+
+            <Pressable
+              onPress={() => setActiveTab('wallet')}
+              style={[
+                styles.tabBtn,
+                activeTab === 'wallet' && styles.tabBtnActive,
+                { flexDirection: 'row', gap: 5 },
+              ]}
+            >
+              <Wallet
+                size={13}
+                color={
+                  activeTab === 'wallet'
+                    ? '#ffffff'
+                    : colors.textSecondary
+                }
+              />
+              <Text
+                style={[
+                  styles.tabText,
+                  activeTab === 'wallet' && styles.tabTextActive,
+                ]}
+              >
+                {t('seller.tabs.wallet')}
               </Text>
             </Pressable>
           </View>
@@ -585,6 +619,8 @@ export default function SellerDashboardScreen() {
                 })
               )}
             </View>
+          ) : activeTab === 'wallet' ? (
+            <SellerWalletSection refreshTrigger={walletRefreshTick} />
           ) : orders.length === 0 ? (
             <View style={styles.card}>
               <Text style={styles.emptyDesc}>{t('seller.emptyOrders')}</Text>
