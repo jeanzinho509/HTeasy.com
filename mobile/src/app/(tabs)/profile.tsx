@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -25,6 +24,7 @@ import {
   X,
 } from 'lucide-react-native';
 import { useAuth } from '../../contexts/AuthContext';
+import { VariantImage } from '../../components/VariantImage';
 import {
   useCurrency,
   type DisplayCurrencyMode,
@@ -95,8 +95,9 @@ export default function ProfileTabScreen() {
             <View style={styles.userRow}>
               <View style={styles.avatar}>
                 {user.avatarUrl ? (
-                  <Image
-                    source={{ uri: user.avatarUrl }}
+                  <VariantImage
+                    url={user.avatarUrl}
+                    variant="thumb"
                     style={styles.avatarImg}
                   />
                 ) : (

@@ -22,6 +22,10 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import {
+  applyMediaVariantFallback,
+  getMediaVariantUrl,
+} from '../lib/mediaVariants';
+import {
   extractApiErrorCode,
   resolveIdempotencyKey,
   shouldResetIdempotencyKeyOnError,
@@ -496,8 +500,11 @@ export function OrdersPage() {
                         >
                           {cover ? (
                             <img
-                              src={cover}
+                              src={getMediaVariantUrl(cover, 'thumb')}
                               alt={item.product.title}
+                              loading="lazy"
+                              decoding="async"
+                              onError={(e) => applyMediaVariantFallback(e, cover)}
                               className="max-h-full max-w-full object-contain"
                             />
                           ) : (

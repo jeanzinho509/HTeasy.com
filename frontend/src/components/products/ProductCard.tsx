@@ -4,6 +4,11 @@ import { Package, Star } from 'lucide-react';
 import type { Product } from '../../types';
 import { translateCategory } from '../../lib/translateCategory';
 import { PriceDisplay } from '../common/PriceDisplay';
+import {
+  applyMediaVariantFallback,
+  getMediaVariantUrl,
+} from '../../lib/mediaVariants';
+
 interface ProductCardProps {
   product: Product;
 }
@@ -11,6 +16,7 @@ interface ProductCardProps {
 export function ProductCard({ product }: ProductCardProps) {
   const { t } = useTranslation();
   const coverImage = product.images[0]?.url;
+  const listImageUrl = getMediaVariantUrl(coverImage, 'list');
 
   return (
     <Link
@@ -20,8 +26,11 @@ export function ProductCard({ product }: ProductCardProps) {
       <div className="flex aspect-square items-center justify-center overflow-hidden bg-gray-100">
         {coverImage ? (
           <img
-            src={coverImage}
+            src={listImageUrl}
             alt={product.title}
+            loading="lazy"
+            decoding="async"
+            onError={(e) => applyMediaVariantFallback(e, coverImage)}
             className="max-h-full max-w-full object-contain"
           />
         ) : (

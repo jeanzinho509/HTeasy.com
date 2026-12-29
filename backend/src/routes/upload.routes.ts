@@ -391,6 +391,84 @@ uploadRoutes.post(
 );
 
 /**
+ * GET /api/uploads/private-document
+ * Lista metadados seguros dos documentos privados do próprio usuário,
+ * ou de um candidato específico (?ownerId=<uuid>) exclusivamente para ADMIN com 2FA (aal2).
+ * Nunca expõe storageKey nem sha256.
+ */
+uploadRoutes.get(
+  '/private-document',
+  requireAuth,
+  uploadLimiter,
+  async (req, res, next) => {
+    try {
+      const rawOwnerId =
+        typeof req.query.ownerId === 'string' ? req.query.ownerId.trim() : '';
+
+      let targetOwnerId = req.user!.id;
+
+      if (rawOwnerId && rawOwnerId !== req.user!.id) {
+        const parsedOwnerId = z
+          .string()
+          .uuid('Idantifyan itilizatè a pa valid.')
+          .parse(rawOwnerId);
+
+        if (req.user!.role !== 'ADMIN') {
+          return next(
+            new AppError(
+              'FORBIDDEN',
+              'Ou pa gen pèmisyon pou konsilte dokiman prive yon lòt itilizatè.',
+              403
+            )
+          );
+        }
+
+        if (!req.user!.twoFactorEnabled) {
+          return next(
+            new AppError(
+              'MFA_SETUP_REQUIRED',
+              'Ou dwe aktive 2FA pou konsilte dokiman prive kliyan yo.',
+              403
+            )
+          );
+        }
+
+        if (req.user!.aal !== 'aal2') {
+          return next(
+            new AppError(
+              'MFA_VERIFICATION_REQUIRED',
+              'Konfime kòd 2FA ou a pou konsilte dokiman prive sa yo.',
+              403
+            )
+          );
+        }
+
+        targetOwnerId = parsedOwnerId;
+      }
+
+      const documents = await prisma.privateDocument.findMany({
+        where: { ownerId: targetOwnerId },
+        orderBy: { createdAt: 'desc' },
+        take: 25,
+        select: {
+          id: true,
+          ownerId: true,
+          purpose: true,
+          mimeType: true,
+          sizeBytes: true,
+          scanStatus: true,
+          createdAt: true,
+        },
+      });
+
+      return res.status(200).json({ documents });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+/**
  * GET /api/uploads/private-document/download?token=...
  * Download protegido por token HMAC-SHA256 de curta duração para o modo local (dev/test).
  */

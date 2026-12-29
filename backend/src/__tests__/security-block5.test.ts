@@ -571,5 +571,93 @@ describe('Security Block 5 - Secure Uploads, Magic Bytes, Sharp WebP/EXIF, Media
       expect(expiredRes.status).toBe(403);
       expect(expiredRes.body.code).toBe('SIGNED_URL_EXPIRED');
     });
+
+    it('isolates GET /api/uploads/private-document between users and requires ADMIN with aal2 for ?ownerId queries without leaking storageKey', async () => {
+      const ownerA = '11111111-1111-4111-8111-111111111111';
+      const ownerB = '22222222-2222-4222-8222-222222222222';
+      const adminId = '33333333-3333-4333-8333-333333333333';
+
+      const findManySpy = vi
+        .spyOn(prisma.privateDocument, 'findMany')
+        .mockResolvedValue([
+          {
+            id: 'doc-b-1',
+            ownerId: ownerB,
+            purpose: 'KYC_ID',
+            mimeType: 'application/pdf',
+            sizeBytes: 4096,
+            scanStatus: 'CLEAN',
+            createdAt: new Date(),
+          },
+        ] as never);
+
+      // 1. Comprador A tentando listar ?ownerId=B -> 403 FORBIDDEN
+      mockAuthenticatedUser({
+        id: ownerA,
+        supabaseUserId: 'supa-a',
+        role: 'BUYER',
+      });
+      const forbiddenRes = await request(app)
+        .get(`/api/uploads/private-document?ownerId=${ownerB}`)
+        .set('Authorization', `Bearer ${makeFakeJwt('aal1')}`);
+
+      expect(forbiddenRes.status).toBe(403);
+      expect(forbiddenRes.body.code).toBe('FORBIDDEN');
+      expect(findManySpy).not.toHaveBeenCalled();
+
+      // 2. Dono lista seus próprios documentos (sem ownerId)
+      mockAuthenticatedUser({
+        id: ownerB,
+        supabaseUserId: 'supa-b',
+        role: 'BUYER',
+      });
+      const ownRes = await request(app)
+        .get('/api/uploads/private-document')
+        .set('Authorization', `Bearer ${makeFakeJwt('aal1')}`);
+
+      expect(ownRes.status).toBe(200);
+      expect(ownRes.body.documents).toHaveLength(1);
+      expect(ownRes.body.documents[0].storageKey).toBeUndefined();
+      expect(ownRes.body.documents[0].sha256).toBeUndefined();
+      expect(findManySpy).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { ownerId: ownerB },
+          select: {
+            id: true,
+            ownerId: true,
+            purpose: true,
+            mimeType: true,
+            sizeBytes: true,
+            scanStatus: true,
+            createdAt: true,
+          },
+        })
+      );
+
+      // 3. Admin sem aal2 tentando listar ?ownerId=B -> 403 MFA_VERIFICATION_REQUIRED
+      mockAuthenticatedUser({
+        id: adminId,
+        supabaseUserId: 'supa-admin',
+        role: 'ADMIN',
+        twoFactorEnabled: true,
+      });
+      const adminAal1Res = await request(app)
+        .get(`/api/uploads/private-document?ownerId=${ownerB}`)
+        .set('Authorization', `Bearer ${makeFakeJwt('aal1')}`);
+
+      expect(adminAal1Res.status).toBe(403);
+      expect(adminAal1Res.body.code).toBe('MFA_VERIFICATION_REQUIRED');
+
+      // 4. Admin com aal2 lista ?ownerId=B sem vazar storageKey nem sha256
+      const adminAal2Res = await request(app)
+        .get(`/api/uploads/private-document?ownerId=${ownerB}`)
+        .set('Authorization', `Bearer ${makeFakeJwt('aal2')}`);
+
+      expect(adminAal2Res.status).toBe(200);
+      expect(adminAal2Res.body.documents).toHaveLength(1);
+      expect(adminAal2Res.body.documents[0].id).toBe('doc-b-1');
+      expect(adminAal2Res.body.documents[0].storageKey).toBeUndefined();
+      expect(adminAal2Res.body.documents[0].sha256).toBeUndefined();
+    });
   });
 });

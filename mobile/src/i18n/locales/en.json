@@ -956,7 +956,27 @@
     "productImagesHint": "You can add up to 6 photos. The first one is the main photo.",
     "primaryBadge": "Main",
     "makePrimary": "Set as main",
-    "uploadError": "Could not upload the image. Check the format (JPG, PNG, WEBP) and size (max 5 MB)."
+    "uploadError": "Could not upload the image. Check the format (JPG, PNG, WEBP) and size (max 5 MB).",
+    "uploadingProgress": "Uploading... {{percent}}%",
+    "errors": {
+      "INVALID_FILE_TYPE": "Unsupported file format. Please use JPG, PNG, WebP, or PDF as required.",
+      "FILE_TOO_LARGE": "File is too large. Keep uploads within the allowed limit (5 MB image, 10 MB document, 25 MB video).",
+      "IMAGE_DIMENSIONS_TOO_LARGE": "Image dimensions are too large. Choose an image up to 4096x4096 pixels.",
+      "UNTRUSTED_MEDIA_URL": "This media URL does not belong to an official HTEasy domain. Upload the file directly on the platform.",
+      "MALWARE_DETECTED": "This file was blocked because it contains suspicious or unsafe content.",
+      "MALWARE_SCANNER_UNAVAILABLE": "The file security scanner is temporarily unavailable. Please try again shortly.",
+      "STORAGE_NOT_CONFIGURED": "File storage is temporarily unavailable. Please try again later.",
+      "SIGNED_URL_EXPIRED": "The temporary document link expired. Click again to generate a fresh link.",
+      "INVALID_SIGNED_URL": "Invalid document access link. Please request a new temporary link.",
+      "DOCUMENT_NOT_FOUND": "Document not found.",
+      "UPLOAD_TIMEOUT": "File upload timed out on your connection. Please try again.",
+      "UPLOAD_ERROR": "Could not upload the file. Check the format and your connection, then try again.",
+      "CAMERA_PERMISSION_DENIED": "Allow camera access in your device settings to take a photo.",
+      "LIBRARY_PERMISSION_DENIED": "Allow photo library access in your device settings to choose a file.",
+      "FORBIDDEN": "You do not have permission to access this document.",
+      "MFA_VERIFICATION_REQUIRED": "Confirm your two-factor authentication (2FA) before viewing this private document.",
+      "GENERIC": "Could not process the file. Please try again."
+    }
   },
   "cookieBanner": {
     "title": "Cookie preferences on HTEasy",
@@ -1134,5 +1154,35 @@
     "subtitle": "The link you tried to open may have been moved, removed, or entered incorrectly.",
     "catalogButton": "Go to catalog",
     "homeButton": "Back to home"
+  },
+  "kyc": {
+    "title": "Private identity verification (KYC)",
+    "subtitle": "Upload a clear copy of your ID document to verify your seller account and keep buyers safe from fraud.",
+    "privacyNote": "Your document is stored in an isolated private area. No public link is created; viewing requires an on-demand temporary link valid for 2 minutes.",
+    "acceptedFormats": "Accepted formats: JPG, PNG, WebP, or PDF (max 10 MB).",
+    "uploadButton": "Upload KYC document",
+    "cameraButton": "Take photo",
+    "galleryButton": "Choose gallery",
+    "uploading": "Uploading document...",
+    "loadingDocs": "Loading documents...",
+    "emptyDocs": "No KYC documents uploaded for this account yet.",
+    "viewDocument": "View document",
+    "openingDocument": "Opening...",
+    "signedLinkHint": "Each access link expires automatically after 2 minutes and is never stored on your device.",
+    "uploadSuccess": "Private KYC document saved securely.",
+    "adminDocsTitle": "Candidate private KYC documents",
+    "adminLoadDocs": "Load KYC documents",
+    "adminNoDocs": "Candidate has not uploaded any private KYC documents yet.",
+    "purposes": {
+      "KYC_ID": "Identity document (KYC)",
+      "KYC_SELFIE": "Verification selfie",
+      "PROOF_OF_ADDRESS": "Proof of address",
+      "DISPUTE_EVIDENCE": "Dispute evidence"
+    },
+    "scanStatus": {
+      "CLEAN": "Verified",
+      "QUARANTINED": "Blocked",
+      "SCAN_SKIPPED_DEV": "Local dev"
+    }
   }
 }

@@ -2,7 +2,6 @@ import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -35,6 +34,7 @@ import { api } from '../../lib/api';
 import { formatCurrency, formatPrice } from '../../lib/formatPrice';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCurrency } from '../../contexts/CurrencyContext';
+import { VariantImage } from '../../components/VariantImage';
 import { SellerWalletSection } from '../../components/seller/SellerWalletSection';
 import { colors } from '../../theme/colors';
 import type {
@@ -511,8 +511,9 @@ export default function SellerDashboardScreen() {
                       <View style={styles.prodRow}>
                         <View style={styles.thumbBox}>
                           {thumb ? (
-                            <Image
-                              source={{ uri: thumb }}
+                            <VariantImage
+                              url={thumb}
+                              variant="thumb"
                               style={styles.thumb}
                               resizeMode="contain"
                             />

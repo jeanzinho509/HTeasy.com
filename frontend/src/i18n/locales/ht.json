@@ -956,7 +956,27 @@
     "productImagesHint": "Ou ka ajoute jiska 6 foto. Premye a ap foto prensipal la.",
     "primaryBadge": "Prensipal",
     "makePrimary": "Mete prensipal",
-    "uploadError": "Nou pa t ka voye imaj la. Verifye fòma a (JPG, PNG, WEBP) ak gwosè a (maks 5 MB)."
+    "uploadError": "Nou pa t ka voye imaj la. Verifye fòma a (JPG, PNG, WEBP) ak gwosè a (maks 5 MB).",
+    "uploadingProgress": "Ap voye... {{percent}}%",
+    "errors": {
+      "INVALID_FILE_TYPE": "Fòma fichye sa a pa otorize. Itilize JPG, PNG, WebP oswa PDF selon kalite dosye a.",
+      "FILE_TOO_LARGE": "Fichye a twò gwo. Respekte limit pwa ki pèmèt la (5 MB pou foto, 10 MB pou dokiman, 25 MB pou videyo).",
+      "IMAGE_DIMENSIONS_TOO_LARGE": "Dimansyon foto a twò gwo. Chwazi yon foto ki pa depase 4096x4096 piksèl.",
+      "UNTRUSTED_MEDIA_URL": "Adrès medya sa a pa soti nan domèn ofisyèl HTEasy. Voye foto a dirèkteman sou platfòm nan.",
+      "MALWARE_DETECTED": "Fichye a bloke paske li gen kontni sispèk oswa ki pa an sekirite.",
+      "MALWARE_SCANNER_UNAVAILABLE": "Sèvis verifikasyon sekirite fichye a pa disponib kounye a. Eseye ankò nan kèk minit.",
+      "STORAGE_NOT_CONFIGURED": "Sèvis estokaj fichye a pa disponib kounye a. Eseye ankò pita.",
+      "SIGNED_URL_EXPIRED": "Lyen tanporè dokiman an ekspire. Klike ankò pou jenere yon nouvo lyen.",
+      "INVALID_SIGNED_URL": "Lyen aksè dokiman an pa valid. Mande yon nouvo lyen tanporè.",
+      "DOCUMENT_NOT_FOUND": "Nou pa jwenn dokiman sa a.",
+      "UPLOAD_TIMEOUT": "Anvwa fichye a pran twòp tan sou koneksyon ou an. Eseye ankò.",
+      "UPLOAD_ERROR": "Nou pa t ka voye fichye a. Verifye fòma a ak koneksyon ou epi eseye ankò.",
+      "CAMERA_PERMISSION_DENIED": "Otorize aksè nan kamera a nan paramèt telefòn ou pou pran foto.",
+      "LIBRARY_PERMISSION_DENIED": "Otorize aksè nan galri foto a nan paramèt telefòn ou pou chwazi yon fichye.",
+      "FORBIDDEN": "Ou pa gen otorizasyon pou jwenn aksè ak dokiman sa a.",
+      "MFA_VERIFICATION_REQUIRED": "Konfime otantifikasyon de faktè (2FA) ou anvan ou konsilte dokiman prive sa a.",
+      "GENERIC": "Nou pa t ka trete fichye a. Eseye ankò."
+    }
   },
   "cookieBanner": {
     "title": "Preferans bonbon (cookies) sou HTEasy",
@@ -1107,20 +1127,20 @@
     "GENERIC": "Yon erè rive pandan operasyon an. Eseye ankò."
   },
   "unsubscribe": {
-    "title": "Dezinbskripsyon imèl pwomosyonèl",
+    "title": "Dezenskripsyon imèl pwomosyonèl",
     "subtitle": "Jere preferans kominikasyon ou yo sou HTEasy san ou pa bezwen konekte.",
-    "loadingLabel": "N ap verifye lyen dezinbskripsyon an...",
-    "missingTokenTitle": "Lyen dezinbskripsyon an pa konplè",
+    "loadingLabel": "N ap verifye lyen dezenskripsyon an...",
+    "missingTokenTitle": "Lyen dezenskripsyon an pa konplè",
     "missingTokenDesc": "Lyen sa a pa gen kòd verifikasyon ki nesesè a. Tcheke imèl ou oswa ale nan paramèt pwofil ou.",
     "invalidTokenTitle": "Lyen sa a pa valid oswa li ekspire",
-    "invalidTokenDesc": "Nou pa t ka valide lyen dezinbskripsyon an. Ou ka eseye ankò oswa jere preferans ou yo nan pwofil ou.",
+    "invalidTokenDesc": "Nou pa t ka valide lyen dezenskripsyon an. Ou ka eseye ankò oswa jere preferans ou yo nan pwofil ou.",
     "emailLabel": "Adrès imèl ki konsène a",
     "criticalNotice": "Lè ou dezaktive imèl pwomosyonèl yo, w ap toujou resevwa imèl enpòtan sou kòmand ou yo, peman ak sekirite kont ou.",
-    "confirmButton": "Konfime dezinbskripsyon an",
+    "confirmButton": "Konfime dezenskripsyon an",
     "confirming": "N ap anrejistre chwa ou a...",
     "alreadyUnsubscribedTitle": "Ou deja dezinbskri nan imèl pwomosyonèl yo",
     "alreadyUnsubscribedDesc": "Kont sa a pa resevwa imèl pwomosyon ni koupon ankò. Ou ka reaktive yo nenpòt lè nan pwofil ou.",
-    "successTitle": "Dezinbskripsyon konfime",
+    "successTitle": "Dezenskripsyon konfime",
     "successDesc": "Ou p ap resevwa imèl pwomosyonèl HTEasy ankò. Imèl sekirite ak kòmand yo ap rete aktif.",
     "retryButton": "Eseye ankò",
     "backHomeButton": "Retounen nan akèy la",
@@ -1134,5 +1154,35 @@
     "subtitle": "Lyen ou eseye ouvri a ka deplase, efase oswa li pa kòrèk.",
     "catalogButton": "Ale nan katalòg la",
     "homeButton": "Retounen nan akèy la"
+  },
+  "kyc": {
+    "title": "Verifikasyon idantite prive (KYC)",
+    "subtitle": "Voye yon kopi klè pyès idantite ou pou konfime kont vandè ou epi pwoteje achtè yo kont fwòd.",
+    "privacyNote": "Dokiman ou an estoke nan yon espas prive izole. Ni lòt itilizatè ni lyen piblik pa ka wè li; aksè fèt sèlman atravè yon lyen tanporè ki ekspire apre 2 minit.",
+    "acceptedFormats": "Fòma aksepte: JPG, PNG, WebP oswa PDF (maks. 10 MB).",
+    "uploadButton": "Voye dokiman KYC",
+    "cameraButton": "Pran foto",
+    "galleryButton": "Chwazi nan galri",
+    "uploading": "Ap voye dokiman an...",
+    "loadingDocs": "Ap chaje dokiman yo...",
+    "emptyDocs": "Poko gen okenn dokiman KYC ki voye pou kont sa a.",
+    "viewDocument": "Wè dokiman an",
+    "openingDocument": "Ap ouvri...",
+    "signedLinkHint": "Chak lyen aksè valab pou 2 minit sèlman epi li pa janm sove nan aparèy la.",
+    "uploadSuccess": "Dokiman prive KYC la anrejistre an sekirite.",
+    "adminDocsTitle": "Dokiman prive KYC kandida a",
+    "adminLoadDocs": "Chaje dokiman KYC",
+    "adminNoDocs": "Kandida a poko voye okenn dokiman prive KYC.",
+    "purposes": {
+      "KYC_ID": "Pyès idantite (KYC)",
+      "KYC_SELFIE": "Selfie verifikasyon",
+      "PROOF_OF_ADDRESS": "Prèv adrès",
+      "DISPUTE_EVIDENCE": "Prèv kontestasyon"
+    },
+    "scanStatus": {
+      "CLEAN": "Verifye",
+      "QUARANTINED": "Bloke",
+      "SCAN_SKIPPED_DEV": "Anvwa lokal"
+    }
   }
 }

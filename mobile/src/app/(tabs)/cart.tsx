@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -31,6 +30,7 @@ import {
 } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { formatCurrency, formatPrice } from '../../lib/formatPrice';
+import { VariantImage } from '../../components/VariantImage';
 import {
   resolveIdempotencyKey,
   shouldResetIdempotencyKeyOnError,
@@ -410,8 +410,9 @@ export default function CartTabScreen() {
               <View key={item.id} style={styles.cartItem}>
                 <View style={styles.thumbBox}>
                   {img ? (
-                    <Image
-                      source={{ uri: img }}
+                    <VariantImage
+                      url={img}
+                      variant="thumb"
                       style={styles.thumb}
                       resizeMode="contain"
                     />

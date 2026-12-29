@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -23,7 +22,11 @@ import {
   User as UserIcon,
 } from 'lucide-react-native';
 import { api } from '../../lib/api';
-import { pickAndUploadImage } from '../../lib/uploadImage';
+import {
+  pickAndUploadImage,
+  resolveMobileUploadErrorCode,
+} from '../../lib/uploadImage';
+import { VariantImage } from '../../components/VariantImage';
 import { useAuth } from '../../contexts/AuthContext';
 import { colors } from '../../theme/colors';
 import type { User } from '../../types';
@@ -42,6 +45,7 @@ export default function EditProfileScreen() {
   );
 
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -63,8 +67,11 @@ export default function EditProfileScreen() {
   async function handleAvatarUpload(source: 'camera' | 'library') {
     setError(null);
     setUploading(true);
+    setUploadProgress(0);
     try {
-      const url = await pickAndUploadImage(source);
+      const url = await pickAndUploadImage(source, {
+        onProgress: (pct) => setUploadProgress(pct),
+      });
       if (!url) return;
       const { data } = await api.patch<{ user: User }>('/profile', {
         avatarUrl: url,
@@ -72,10 +79,18 @@ export default function EditProfileScreen() {
       setAvatarUrl(data.user.avatarUrl || url);
       updateUser(data.user);
       Alert.alert('HTEasy', t('profile.savedNotice'));
-    } catch {
-      setError(t('upload.uploadError'));
+    } catch (err) {
+      const code = resolveMobileUploadErrorCode(err);
+      setError(
+        code
+          ? t(`upload.errors.${code}`, {
+              defaultValue: t('upload.uploadError'),
+            })
+          : t('upload.uploadError')
+      );
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   }
 
@@ -111,7 +126,11 @@ export default function EditProfileScreen() {
         const code = err.response?.data?.code as string | undefined;
         setError(
           code
-            ? t(`profile.errors.${code}`, t('profile.errors.GENERIC'))
+            ? t(`profile.errors.${code}`, {
+                defaultValue: t(`upload.errors.${code}`, {
+                  defaultValue: t('profile.errors.GENERIC'),
+                }),
+              })
             : t('profile.errors.GENERIC')
         );
       } else {
@@ -141,8 +160,9 @@ export default function EditProfileScreen() {
             <View style={styles.avatarRow}>
               <View style={styles.avatar}>
                 {avatarUrl ? (
-                  <Image
-                    source={{ uri: avatarUrl }}
+                  <VariantImage
+                    url={avatarUrl}
+                    variant="thumb"
                     style={styles.avatarImg}
                   />
                 ) : (
@@ -160,7 +180,11 @@ export default function EditProfileScreen() {
                     <ImageIcon size={15} color={colors.brandPrimary} />
                     <Text style={styles.photoBtnText}>
                       {uploading
-                        ? t('upload.uploading')
+                        ? uploadProgress !== null
+                          ? t('upload.uploadingProgress', {
+                              percent: uploadProgress,
+                            })
+                          : t('upload.uploading')
                         : t('upload.chooseAvatar')}
                     </Text>
                   </Pressable>

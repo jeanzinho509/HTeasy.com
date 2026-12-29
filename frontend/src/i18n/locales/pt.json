@@ -956,7 +956,27 @@
     "productImagesHint": "Você pode adicionar até 6 fotos. A primeira será a foto principal.",
     "primaryBadge": "Principal",
     "makePrimary": "Definir como principal",
-    "uploadError": "Não foi possível enviar a imagem. Verifique o formato (JPG, PNG, WEBP) e o tamanho (máx. 5 MB)."
+    "uploadError": "Não foi possível enviar a imagem. Verifique o formato (JPG, PNG, WEBP) e o tamanho (máx. 5 MB).",
+    "uploadingProgress": "Enviando... {{percent}}%",
+    "errors": {
+      "INVALID_FILE_TYPE": "Formato de arquivo não permitido. Use JPG, PNG, WebP ou PDF conforme o tipo solicitado.",
+      "FILE_TOO_LARGE": "Arquivo muito grande. Respeite o limite permitido (5 MB imagem, 10 MB documento, 25 MB vídeo).",
+      "IMAGE_DIMENSIONS_TOO_LARGE": "Dimensões da imagem muito grandes. Escolha uma foto de até 4096x4096 pixels.",
+      "UNTRUSTED_MEDIA_URL": "Este endereço de mídia não pertence ao domínio oficial do HTEasy. Envie a imagem diretamente pela plataforma.",
+      "MALWARE_DETECTED": "Arquivo bloqueado por conter conteúdo suspeito ou inseguro.",
+      "MALWARE_SCANNER_UNAVAILABLE": "O serviço de verificação de segurança de arquivos está indisponível no momento. Tente novamente em breve.",
+      "STORAGE_NOT_CONFIGURED": "O armazenamento de arquivos está indisponível no momento. Tente novamente mais tarde.",
+      "SIGNED_URL_EXPIRED": "O link temporário do documento expirou. Clique novamente para gerar um novo link.",
+      "INVALID_SIGNED_URL": "Link de acesso ao documento inválido. Solicite um novo link temporário.",
+      "DOCUMENT_NOT_FOUND": "Documento não encontrado.",
+      "UPLOAD_TIMEOUT": "O envio do arquivo demorou demais na sua conexão. Tente novamente.",
+      "UPLOAD_ERROR": "Não foi possível enviar o arquivo. Verifique o formato e sua conexão e tente novamente.",
+      "CAMERA_PERMISSION_DENIED": "Permita o acesso à câmera nas configurações do aparelho para tirar foto.",
+      "LIBRARY_PERMISSION_DENIED": "Permita o acesso à galeria nas configurações do aparelho para escolher um arquivo.",
+      "FORBIDDEN": "Você não tem permissão para acessar este documento.",
+      "MFA_VERIFICATION_REQUIRED": "Confirme sua autenticação de dois fatores (2FA) antes de abrir este documento privado.",
+      "GENERIC": "Não foi possível processar o arquivo. Tente novamente."
+    }
   },
   "cookieBanner": {
     "title": "Preferências de cookies no HTEasy",
@@ -1134,5 +1154,35 @@
     "subtitle": "O link que você tentou abrir pode ter sido movido, removido ou digitado incorretamente.",
     "catalogButton": "Ir para o catálogo",
     "homeButton": "Voltar para o início"
+  },
+  "kyc": {
+    "title": "Verificação privada de identidade (KYC)",
+    "subtitle": "Envie uma cópia legível do seu documento de identidade para validar sua conta de vendedor e proteger os compradores.",
+    "privacyNote": "Seu documento fica salvo em área privada isolada. Nenhum link público é gerado; a visualização usa apenas um link temporário válido por 2 minutos.",
+    "acceptedFormats": "Formatos aceitos: JPG, PNG, WebP ou PDF (máx. 10 MB).",
+    "uploadButton": "Enviar documento KYC",
+    "cameraButton": "Tirar foto",
+    "galleryButton": "Escolher galeria",
+    "uploading": "Enviando documento...",
+    "loadingDocs": "Carregando documentos...",
+    "emptyDocs": "Nenhum documento KYC enviado para esta conta ainda.",
+    "viewDocument": "Visualizar documento",
+    "openingDocument": "Abrindo...",
+    "signedLinkHint": "Cada link de acesso expira automaticamente após 2 minutos e nunca é salvo no dispositivo.",
+    "uploadSuccess": "Documento privado KYC salvo com segurança.",
+    "adminDocsTitle": "Documentos privados KYC do candidato",
+    "adminLoadDocs": "Carregar documentos KYC",
+    "adminNoDocs": "O candidato ainda não enviou nenhum documento privado KYC.",
+    "purposes": {
+      "KYC_ID": "Documento de identidade (KYC)",
+      "KYC_SELFIE": "Selfie de verificação",
+      "PROOF_OF_ADDRESS": "Comprovante de endereço",
+      "DISPUTE_EVIDENCE": "Evidência de disputa"
+    },
+    "scanStatus": {
+      "CLEAN": "Verificado",
+      "QUARANTINED": "Bloqueado",
+      "SCAN_SKIPPED_DEV": "Envio local"
+    }
   }
 }

@@ -36,7 +36,15 @@ import {
 } from 'lucide-react';
 import { api } from '../lib/api';
 import { formatPrice } from '../lib/formatPrice';
-import { uploadImageBlob } from '../lib/uploadImage';
+import {
+  resolveUploadErrorCode,
+  uploadImageBlob,
+  validatePublicImageFile,
+} from '../lib/uploadImage';
+import {
+  applyMediaVariantFallback,
+  getMediaVariantUrl,
+} from '../lib/mediaVariants';
 import { useAuth } from '../contexts/AuthContext';
 import { ImageCropperModal } from '../components/common/ImageCropperModal';
 import type {
@@ -313,9 +321,14 @@ export function SellerDashboardPage() {
     (err: unknown) => {
       if (axios.isAxiosError(err)) {
         const code = err.response?.data?.code as string | undefined;
-        return code
-          ? t(`seller.errors.${code}`, t('seller.errors.GENERIC'))
-          : t('seller.errors.GENERIC');
+        if (code) {
+          return t(`seller.errors.${code}`, {
+            defaultValue: t(`upload.errors.${code}`, {
+              defaultValue: t('seller.errors.GENERIC'),
+            }),
+          });
+        }
+        return t('seller.errors.GENERIC');
       }
       return t('seller.errors.GENERIC');
     },
@@ -389,23 +402,48 @@ export function SellerDashboardPage() {
     setPendingProductFile(null);
   }
 
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+
   function handleProductFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     setError(null);
-    setPendingProductFile(file);
+    try {
+      validatePublicImageFile(file, file.name);
+      setPendingProductFile(file);
+    } catch (err) {
+      const code = resolveUploadErrorCode(err);
+      setError(
+        code
+          ? t(`upload.errors.${code}`, t('upload.uploadError'))
+          : t('upload.uploadError')
+      );
+    }
   }
 
   async function handleConfirmProductCrop(blob: Blob) {
     setError(null);
+    setUploadingImage(true);
+    setUploadProgress(0);
     try {
-      const uploadedUrl = await uploadImageBlob(blob, 'product.jpg');
+      const uploadedUrl = await uploadImageBlob(blob, 'product.jpg', {
+        onProgress: (pct) => setUploadProgress(pct),
+      });
       setImageUrls((prev) => [...prev, uploadedUrl]);
       setPendingProductFile(null);
-    } catch {
-      setError(t('upload.uploadError'));
+    } catch (err) {
+      const code = resolveUploadErrorCode(err);
+      setError(
+        code
+          ? t(`upload.errors.${code}`, t('upload.uploadError'))
+          : t('upload.uploadError')
+      );
       setPendingProductFile(null);
+    } finally {
+      setUploadingImage(false);
+      setUploadProgress(null);
     }
   }
 
@@ -796,14 +834,35 @@ export function SellerDashboardPage() {
 
                 <button
                   type="button"
-                  disabled={imageUrls.length >= MAX_PRODUCT_IMAGES}
+                  disabled={
+                    uploadingImage || imageUrls.length >= MAX_PRODUCT_IMAGES
+                  }
                   onClick={() => productImageInputRef.current?.click()}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand-primary bg-brand-light px-3.5 py-2 text-xs font-bold text-brand-primary transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand-primary bg-brand-light px-3.5 py-2 text-xs font-bold text-brand-primary transition hover:bg-blue-100 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <ImagePlus size={16} />
-                  {t('upload.addProductImage')}
+                  {uploadingImage && uploadProgress !== null
+                    ? t('upload.uploadingProgress', {
+                        percent: uploadProgress,
+                      })
+                    : t('upload.addProductImage')}
                 </button>
               </div>
+
+              {uploadingImage && uploadProgress !== null && (
+                <div className="mt-2.5 space-y-1">
+                  <div className="flex items-center justify-between text-xs font-medium text-gray-600">
+                    <span>{t('upload.uploading')}</span>
+                    <span>{uploadProgress}%</span>
+                  </div>
+                  <div className="h-2 w-full overflow-hidden rounded-md bg-gray-100">
+                    <div
+                      className="h-full rounded-md bg-brand-primary transition-all"
+                      style={{ width: `${uploadProgress}%` }}
+                    />
+                  </div>
+                </div>
+              )}
 
               {imageUrls.length > 0 && (
                 <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-6">
@@ -818,8 +877,11 @@ export function SellerDashboardPage() {
                     >
                       <div className="aspect-square w-full overflow-hidden">
                         <img
-                          src={url}
+                          src={getMediaVariantUrl(url, 'thumb')}
                           alt={`Foto ${index + 1}`}
+                          loading="lazy"
+                          decoding="async"
+                          onError={(e) => applyMediaVariantFallback(e, url)}
                           className="h-full w-full object-cover"
                         />
                       </div>
@@ -951,8 +1013,11 @@ export function SellerDashboardPage() {
                   >
                     {cover ? (
                       <img
-                        src={cover}
+                        src={getMediaVariantUrl(cover, 'thumb')}
                         alt={product.title}
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => applyMediaVariantFallback(e, cover)}
                         className="max-h-full max-w-full object-contain"
                       />
                     ) : (

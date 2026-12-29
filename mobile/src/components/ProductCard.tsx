@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Package, Star } from 'lucide-react-native';
@@ -5,13 +6,17 @@ import { PriceDisplay } from './PriceDisplay';
 import { colors } from '../theme/colors';
 import type { Product } from '../types';
 import { isVideoUrl } from '../lib/uploadImage';
+import { getMediaVariantUrl } from '../lib/mediaVariants';
 
 export function ProductCard({ product }: { product: Product }) {
   const router = useRouter();
+  const [fallbackToOriginal, setFallbackToOriginal] = useState(false);
   const firstImage = product.images?.find(
     (img) => !isVideoUrl(img.url, img.mediaType)
   );
   const cover = firstImage?.url;
+  const displayUri =
+    cover && !fallbackToOriginal ? getMediaVariantUrl(cover, 'list') : cover;
 
   return (
     <Pressable
@@ -24,11 +29,16 @@ export function ProductCard({ product }: { product: Product }) {
       style={styles.card}
     >
       <View style={styles.imageBox}>
-        {cover ? (
+        {displayUri ? (
           <Image
-            source={{ uri: cover }}
+            source={{ uri: displayUri }}
             style={styles.image}
             resizeMode="contain"
+            onError={() => {
+              if (!fallbackToOriginal && displayUri !== cover) {
+                setFallbackToOriginal(true);
+              }
+            }}
           />
         ) : (
           <Package size={32} color={colors.textMuted} />

@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -22,8 +21,10 @@ import { formatCurrency } from '../../lib/formatPrice';
 import {
   isVideoUrl,
   pickAndUploadMedia,
+  resolveMobileUploadErrorCode,
   type UploadedMediaResult,
 } from '../../lib/uploadImage';
+import { VariantImage } from '../../components/VariantImage';
 import { useCurrency } from '../../contexts/CurrencyContext';
 import { colors } from '../../theme/colors';
 import type { Category, Product } from '../../types';
@@ -46,6 +47,7 @@ export default function SellerProductFormScreen() {
 
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -93,15 +95,27 @@ export default function SellerProductFormScreen() {
   ) {
     if (mediaItems.length >= 8) return;
     setUploading(true);
+    setUploadProgress(0);
     try {
-      const uploaded = await pickAndUploadMedia(source, kind);
+      const uploaded = await pickAndUploadMedia(source, kind, {
+        onProgress: (pct) => setUploadProgress(pct),
+      });
       if (uploaded) {
         setMediaItems((prev) => [...prev, uploaded]);
       }
-    } catch {
-      Alert.alert('HTEasy', t('media.uploadError'));
+    } catch (err) {
+      const code = resolveMobileUploadErrorCode(err);
+      Alert.alert(
+        'HTEasy',
+        code
+          ? t(`upload.errors.${code}`, {
+              defaultValue: t('media.uploadError'),
+            })
+          : t('media.uploadError')
+      );
     } finally {
       setUploading(false);
+      setUploadProgress(null);
     }
   }
 
@@ -187,7 +201,9 @@ export default function SellerProductFormScreen() {
         'HTEasy',
         code
           ? t(`seller.errors.${code}`, {
-              defaultValue: t('seller.errors.GENERIC'),
+              defaultValue: t(`upload.errors.${code}`, {
+                defaultValue: t('seller.errors.GENERIC'),
+              }),
             })
           : t('seller.errors.GENERIC')
       );
@@ -232,7 +248,13 @@ export default function SellerProductFormScreen() {
                 >
                   <ImageIcon size={16} color={colors.brandPrimary} />
                   <Text style={styles.photoBtnText}>
-                    {uploading ? t('upload.uploading') : t('media.addPhoto')}
+                    {uploading
+                      ? uploadProgress !== null
+                        ? t('upload.uploadingProgress', {
+                            percent: uploadProgress,
+                          })
+                        : t('upload.uploading')
+                      : t('media.addPhoto')}
                   </Text>
                 </Pressable>
 
@@ -249,7 +271,16 @@ export default function SellerProductFormScreen() {
               </View>
             )}
 
-            {uploading && <ActivityIndicator color={colors.brandPrimary} />}
+            {uploading && (
+              <View style={{ gap: 4 }}>
+                <ActivityIndicator color={colors.brandPrimary} />
+                {uploadProgress !== null && (
+                  <Text style={styles.mutedText}>
+                    {t('upload.uploadingProgress', { percent: uploadProgress })}
+                  </Text>
+                )}
+              </View>
+            )}
 
             {mediaItems.length > 0 && (
               <ScrollView
@@ -267,8 +298,9 @@ export default function SellerProductFormScreen() {
                         </Text>
                       </View>
                     ) : (
-                      <Image
-                        source={{ uri: item.url }}
+                      <VariantImage
+                        url={item.url}
+                        variant="thumb"
                         style={styles.imgPreview}
                         resizeMode="cover"
                       />
