@@ -438,18 +438,28 @@
       "reportDesc": "Baixe uma cópia em JSON com seus dados cadastrais, endereços e pedidos.",
       "exportButton": "Baixar relatório dos meus dados (JSON)",
       "exporting": "Gerando relatório...",
-      "dangerTitle": "Cancelar minha conta",
-      "dangerDesc": "Esta ação desativará sua conta, pausará seus anúncios de vendedor e encerrará sua sessão.",
+      "dangerTitle": "Excluir e anonimizar minha conta",
+      "dangerDesc": "Esta ação é permanente. Remove seus dados pessoais, encerra sua sessão e desativa seus anúncios de vendedor.",
       "confirmPasswordLabel": "Digite sua senha para confirmar o cancelamento",
-      "deactivateButton": "Desativar minha conta permanentemente",
-      "deactivating": "Desativando conta...",
+      "deactivateButton": "Excluir minha conta permanentemente",
+      "deactivating": "Excluindo e anonimizando conta...",
       "emailsSectionTitle": "Preferências de e-mails promocionais",
       "marketingEmailsTitle": "E-mails promocionais e cupons",
       "marketingEmailsDesc": "Receber ofertas especiais, descontos e novos cupons do HTEasy por e-mail.",
       "marketingEmailsCriticalNote": "E-mails críticos de pedidos, entrega e segurança da conta continuam sempre ativos.",
       "statusEnabled": "Ativado",
       "statusDisabled": "Desativado",
-      "savePreferences": "Salvar preferências"
+      "savePreferences": "Salvar preferências",
+      "reportIncludes": "Este relatório JSON inclui dados da conta, preferências de privacidade, endereços, pedidos, avaliações e metadados de documentos KYC (sem arquivos sensíveis).",
+      "exportSuccess": "Seu relatório de dados pessoais foi baixado com sucesso.",
+      "retentionTitle": "Política de anonimização e retenção de dados",
+      "retentionImmediate": "Dados pessoais (nome, e-mail, telefone, endereços, carrinho, notificações, documentos KYC e contas bancárias) são apagados ou anonimizados imediatamente.",
+      "retentionFiscal": "Registros fiscais e financeiros de pedidos concluídos permanecem anonimizados por 5 anos por obrigação legal.",
+      "retentionRecipients": "Dados de recebedores familiares em entregas concluídas são anonimizados após 90 dias.",
+      "deleteConsentLabel": "Entendo que esta ação é permanente e irreversível.",
+      "deletedSuccess": "Sua conta foi excluída e seus dados pessoais foram anonimizados.",
+      "goToOrdersLink": "Ver meus pedidos",
+      "goToSellerLink": "Ir para o painel do vendedor"
     },
     "errors": {
       "EMAIL_ALREADY_EXISTS": "Outra conta já utiliza este e-mail.",
@@ -462,7 +472,8 @@
       "CONTACT_UNAVAILABLE": "Não foi possível usar este contato. Verifique os dados e tente novamente.",
       "INVALID_OR_EXPIRED_CODE": "Os códigos são inválidos ou expiraram (30 min). Solicite novos códigos.",
       "SMS_CHANNEL_UNAVAILABLE": "A troca de telefone por SMS ainda não está ativa em produção. Será liberada na etapa de integrações reais.",
-      "RATE_LIMITED": "Muitas tentativas em sequência. Aguarde alguns minutos antes de tentar novamente."
+      "RATE_LIMITED": "Muitas tentativas em sequência. Aguarde alguns minutos antes de tentar novamente.",
+      "ACCOUNT_DELETION_BLOCKED_PENDING_OBLIGATIONS": "Não é possível excluir sua conta enquanto houver pedidos pagos em andamento, disputas abertas ou saques pendentes. Conclua essas pendências primeiro."
     }
   },
   "payment": {
@@ -829,7 +840,8 @@
       "categories": "Categorias ({{count}})",
       "orders": "Todos os pedidos ({{count}})",
       "withdrawals": "Saques",
-      "refunds": "Reembolsos"
+      "refunds": "Reembolsos",
+      "audit": "Auditoria e Exportações"
     },
     "users": {
       "name": "Usuário",
@@ -936,6 +948,90 @@
       "refreshButton": "Atualizar",
       "loading": "Carregando cota de e-mail...",
       "loadError": "Não foi possível carregar os dados da cota diária de e-mails."
+    },
+    "audit": {
+      "title": "Trilha de Auditoria de Segurança",
+      "subtitle": "Histórico de ações sensíveis na plataforma com filtros e paginação.",
+      "loading": "Carregando trilha de auditoria e exportações...",
+      "refreshButton": "Atualizar",
+      "filterAction": "Ação",
+      "allActions": "Todas as ações",
+      "filterTargetType": "Tipo de alvo",
+      "allTargets": "Todos os alvos",
+      "filterFrom": "Data inicial",
+      "filterTo": "Data final",
+      "empty": "Nenhum registro de auditoria encontrado para os filtros informados.",
+      "colDate": "Data e hora",
+      "colAction": "Ação",
+      "colActor": "Ator",
+      "colTarget": "Alvo",
+      "colDetails": "Detalhes seguros",
+      "systemActor": "Sistema HTEasy",
+      "noMetadata": "Sem detalhes adicionais",
+      "paginationSummary": "Página {{page}} de {{totalPages}} ({{total}} registros)",
+      "prevPage": "Anterior",
+      "nextPage": "Próxima",
+      "actions": {
+        "LOGIN_SUCCESS": "Login realizado",
+        "LOGIN_FAILED": "Falha de login",
+        "LOGOUT": "Logout",
+        "PASSWORD_CHANGED": "Senha alterada",
+        "PASSWORD_RESET_COMPLETED": "Redefinição de senha concluída",
+        "SENSITIVE_CONTACT_CHANGED": "E-mail ou telefone alterado",
+        "MFA_ENROLLED": "2FA ativado",
+        "MFA_UNENROLLED": "2FA desativado",
+        "USER_ROLE_CHANGED": "Papel de usuário alterado",
+        "USER_STATUS_CHANGED": "Status da conta alterado",
+        "SELLER_APPLICATION_REVIEWED": "Solicitação de vendedor revisada",
+        "WITHDRAWAL_REQUESTED": "Saque solicitado",
+        "WITHDRAWAL_REVIEWED": "Saque revisado",
+        "REFUND_REQUESTED": "Reembolso solicitado",
+        "REFUND_REVIEWED": "Reembolso revisado",
+        "PRIVATE_DOCUMENT_ACCESSED": "Documento privado KYC acessado",
+        "USER_DATA_EXPORTED": "Dados do usuário exportados",
+        "ADMIN_DATA_EXPORTED": "Exportação administrativa criada",
+        "ACCOUNT_DELETED_ANONYMIZED": "Conta excluída e anonimizada"
+      },
+      "errors": {
+        "EXPORT_LINK_EXPIRED": "Este link de exportação expirou (validade de 5 minutos). Gere uma nova exportação.",
+        "EXPORT_ALREADY_USED": "Esta exportação já foi baixada. Cada link permite apenas um único uso.",
+        "INVALID_EXPORT_TOKEN": "Token de exportação inválido. Gere uma nova exportação.",
+        "EXPORT_NOT_FOUND": "Exportação não encontrada.",
+        "RATE_LIMITED": "Muitas solicitações de exportação. Aguarde alguns minutos antes de tentar novamente.",
+        "MFA_VERIFICATION_REQUIRED": "Verificação 2FA obrigatória para acessar a auditoria e as exportações.",
+        "GENERIC": "Ocorreu um erro. Tente novamente."
+      }
+    },
+    "exports": {
+      "title": "Exportação Controlada (5 minutos, uso único)",
+      "subtitle": "Gere relatórios em JSON ou CSV com link temporário registrado na trilha de auditoria.",
+      "securityNotice": "Toda exportação fica registrada na trilha de auditoria. O link expira em 5 minutos e pode ser usado apenas uma vez.",
+      "scopeLabel": "Escopo da exportação",
+      "formatLabel": "Formato do arquivo",
+      "createButton": "Gerar exportação segura",
+      "creating": "Gerando...",
+      "readyNotice": "Exportação pronta para download (uso único).",
+      "expiresAtLabel": "Expira às {{time}}",
+      "downloadNowButton": "Baixar agora (uso único)",
+      "downloading": "Baixando...",
+      "downloadedNotice": "Arquivo baixado e token temporário descartado da memória.",
+      "historyTitle": "Histórico de exportações recentes",
+      "emptyHistory": "Nenhuma exportação registrada até o momento.",
+      "colScope": "Escopo / Formato",
+      "colRequestedBy": "Solicitado por",
+      "colRecords": "Registros",
+      "colStatus": "Status",
+      "colDate": "Data",
+      "scopes": {
+        "ORDERS_SUMMARY": "Resumo de pedidos",
+        "WITHDRAWALS_SUMMARY": "Resumo de saques",
+        "AUDIT_LOGS": "Trilha de auditoria"
+      },
+      "statuses": {
+        "AVAILABLE": "Disponível",
+        "DOWNLOADED": "Já baixado",
+        "EXPIRED": "Expirado"
+      }
     }
   },
   "upload": {

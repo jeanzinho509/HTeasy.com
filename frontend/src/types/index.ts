@@ -669,3 +669,72 @@ export interface PrivateDocumentSignedUrlResponse {
   expiresAt: string;
   expiresInSeconds: number;
 }
+
+export type AuditAction =
+  | 'LOGIN_SUCCESS'
+  | 'LOGIN_FAILED'
+  | 'LOGOUT'
+  | 'PASSWORD_CHANGED'
+  | 'PASSWORD_RESET_COMPLETED'
+  | 'SENSITIVE_CONTACT_CHANGED'
+  | 'MFA_ENROLLED'
+  | 'MFA_UNENROLLED'
+  | 'USER_ROLE_CHANGED'
+  | 'USER_STATUS_CHANGED'
+  | 'SELLER_APPLICATION_REVIEWED'
+  | 'WITHDRAWAL_REQUESTED'
+  | 'WITHDRAWAL_REVIEWED'
+  | 'REFUND_REQUESTED'
+  | 'REFUND_REVIEWED'
+  | 'PRIVATE_DOCUMENT_ACCESSED'
+  | 'USER_DATA_EXPORTED'
+  | 'ADMIN_DATA_EXPORTED'
+  | 'ACCOUNT_DELETED_ANONYMIZED';
+
+export interface AuditLogEntry {
+  id: string;
+  actorId?: string | null;
+  actorRole?: string | null;
+  action: AuditAction;
+  targetType: string;
+  targetId?: string | null;
+  ipHash?: string | null;
+  userAgent?: string | null;
+  metadata?: Record<string, unknown> | null;
+  createdAt: string;
+  actor?: {
+    id: string;
+    name: string;
+    email: string;
+    role: Role;
+  } | null;
+}
+
+export type AdminExportScope =
+  | 'ORDERS_SUMMARY'
+  | 'WITHDRAWALS_SUMMARY'
+  | 'AUDIT_LOGS';
+
+export type AdminExportFormat = 'JSON' | 'CSV';
+
+export interface AdminExportRecord {
+  id: string;
+  scope: AdminExportScope;
+  format: AdminExportFormat;
+  recordCount: number;
+  expiresAt: string;
+  downloadedAt?: string | null;
+  createdAt: string;
+  requestedBy?: {
+    id: string;
+    name: string;
+    email: string;
+  };
+}
+
+export interface AdminExportCreateResponse {
+  export: AdminExportRecord & {
+    expiresInSeconds: number;
+  };
+  downloadToken: string;
+}

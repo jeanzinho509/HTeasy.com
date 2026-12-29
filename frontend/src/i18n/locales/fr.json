@@ -438,18 +438,28 @@
       "reportDesc": "Téléchargez une copie JSON contenant vos informations, adresses et commandes.",
       "exportButton": "Télécharger mes données (JSON)",
       "exporting": "Génération du rapport...",
-      "dangerTitle": "Annuler mon compte",
-      "dangerDesc": "Cette action désactivera votre compte, mettra vos annonces en pause et fermera votre session.",
+      "dangerTitle": "Supprimer et anonymiser mon compte",
+      "dangerDesc": "Cette action est permanente. Elle supprime vos données personnelles, ferme votre session et désactive vos annonces vendeur.",
       "confirmPasswordLabel": "Entrez votre mot de passe pour confirmer",
-      "deactivateButton": "Désactiver mon compte définitivement",
-      "deactivating": "Désactivation en cours...",
+      "deactivateButton": "Supprimer mon compte définitivement",
+      "deactivating": "Suppression et anonymisation en cours...",
       "emailsSectionTitle": "Préférences d e-mails promotionnels",
       "marketingEmailsTitle": "E-mails promotionnels et coupons",
       "marketingEmailsDesc": "Recevoir les offres spéciales, réductions et nouveaux coupons HTEasy par e-mail.",
       "marketingEmailsCriticalNote": "Les e-mails critiques de commandes, livraison et sécurité du compte restent toujours actifs.",
       "statusEnabled": "Activé",
       "statusDisabled": "Désactivé",
-      "savePreferences": "Enregistrer les préférences"
+      "savePreferences": "Enregistrer les préférences",
+      "reportIncludes": "Ce rapport JSON inclut les données du compte, préférences de confidentialité, adresses, commandes, avis et métadonnées des documents KYC (sans fichiers sensibles).",
+      "exportSuccess": "Votre rapport de données personnelles a été téléchargé.",
+      "retentionTitle": "Politique d anonymisation et de conservation",
+      "retentionImmediate": "Les données personnelles (nom, e-mail, téléphone, adresses, panier, notifications, documents KYC et comptes bancaires) sont supprimées ou anonymisées immédiatement.",
+      "retentionFiscal": "Les enregistrements fiscaux et financiers des commandes terminées restent anonymisés pendant 5 ans par obligation légale.",
+      "retentionRecipients": "Les données des destinataires sur les livraisons terminées sont anonymisées après 90 jours.",
+      "deleteConsentLabel": "Je comprends que cette action est permanente et irréversible.",
+      "deletedSuccess": "Votre compte a été supprimé et vos données personnelles anonymisées.",
+      "goToOrdersLink": "Voir mes commandes",
+      "goToSellerLink": "Aller au panneau vendeur"
     },
     "errors": {
       "EMAIL_ALREADY_EXISTS": "Un autre compte utilise déjà cet e-mail.",
@@ -462,7 +472,8 @@
       "CONTACT_UNAVAILABLE": "Impossible d'utiliser ces coordonnées. Vérifiez vos informations et réessayez.",
       "INVALID_OR_EXPIRED_CODE": "Les codes sont incorrects ou la demande a expiré (30 min). Demandez de nouveaux codes.",
       "SMS_CHANNEL_UNAVAILABLE": "La modification du téléphone par SMS n'est pas encore active en production. Elle sera activée lors des intégrations opérateurs.",
-      "RATE_LIMITED": "Trop de tentatives. Veuillez patienter quelques minutes avant de réessayer."
+      "RATE_LIMITED": "Trop de tentatives. Veuillez patienter quelques minutes avant de réessayer.",
+      "ACCOUNT_DELETION_BLOCKED_PENDING_OBLIGATIONS": "Impossible de supprimer votre compte tant que des commandes payées sont en cours, des litiges ouverts ou des retraits en attente. Terminez ces obligations d abord."
     }
   },
   "payment": {
@@ -829,7 +840,8 @@
       "categories": "Catégories ({{count}})",
       "orders": "Toutes les commandes ({{count}})",
       "withdrawals": "Retraits",
-      "refunds": "Remboursements"
+      "refunds": "Remboursements",
+      "audit": "Audit et Exports"
     },
     "users": {
       "name": "Utilisateur",
@@ -936,6 +948,90 @@
       "refreshButton": "Actualiser",
       "loading": "Chargement du quota e-mail...",
       "loadError": "Impossible de charger le quota quotidien d e-mails."
+    },
+    "audit": {
+      "title": "Journal d audit de sécurité",
+      "subtitle": "Historique des actions sensibles de la plateforme avec filtres et pagination.",
+      "loading": "Chargement du journal d audit et des exports...",
+      "refreshButton": "Actualiser",
+      "filterAction": "Action",
+      "allActions": "Toutes les actions",
+      "filterTargetType": "Type de cible",
+      "allTargets": "Toutes les cibles",
+      "filterFrom": "Date de début",
+      "filterTo": "Date de fin",
+      "empty": "Aucune entrée d audit trouvée pour ces filtres.",
+      "colDate": "Date et heure",
+      "colAction": "Action",
+      "colActor": "Acteur",
+      "colTarget": "Cible",
+      "colDetails": "Détails sécurisés",
+      "systemActor": "Système HTEasy",
+      "noMetadata": "Aucun détail supplémentaire",
+      "paginationSummary": "Page {{page}} sur {{totalPages}} ({{total}} entrées)",
+      "prevPage": "Précédent",
+      "nextPage": "Suivant",
+      "actions": {
+        "LOGIN_SUCCESS": "Connexion réussie",
+        "LOGIN_FAILED": "Échec de connexion",
+        "LOGOUT": "Déconnexion",
+        "PASSWORD_CHANGED": "Mot de passe modifié",
+        "PASSWORD_RESET_COMPLETED": "Mot de passe réinitialisé",
+        "SENSITIVE_CONTACT_CHANGED": "E-mail ou téléphone modifié",
+        "MFA_ENROLLED": "2FA activée",
+        "MFA_UNENROLLED": "2FA désactivée",
+        "USER_ROLE_CHANGED": "Rôle utilisateur modifié",
+        "USER_STATUS_CHANGED": "Statut du compte modifié",
+        "SELLER_APPLICATION_REVIEWED": "Demande vendeur examinée",
+        "WITHDRAWAL_REQUESTED": "Demande de retrait soumise",
+        "WITHDRAWAL_REVIEWED": "Demande de retrait examinée",
+        "REFUND_REQUESTED": "Demande de remboursement soumise",
+        "REFUND_REVIEWED": "Demande de remboursement examinée",
+        "PRIVATE_DOCUMENT_ACCESSED": "Document privé KYC consulté",
+        "USER_DATA_EXPORTED": "Données utilisateur exportées",
+        "ADMIN_DATA_EXPORTED": "Export administrateur généré",
+        "ACCOUNT_DELETED_ANONYMIZED": "Compte supprimé et anonymisé"
+      },
+      "errors": {
+        "EXPORT_LINK_EXPIRED": "Ce lien d export a expiré (validité de 5 minutes). Générez un nouvel export.",
+        "EXPORT_ALREADY_USED": "Cet export a déjà été téléchargé. Chaque lien est à usage unique.",
+        "INVALID_EXPORT_TOKEN": "Jeton d export invalide. Générez un nouvel export.",
+        "EXPORT_NOT_FOUND": "Export introuvable.",
+        "RATE_LIMITED": "Trop de demandes d export. Patientez quelques minutes avant de réessayer.",
+        "MFA_VERIFICATION_REQUIRED": "Vérification 2FA requise pour accéder à l audit et aux exports.",
+        "GENERIC": "Une erreur est survenue. Veuillez réessayer."
+      }
+    },
+    "exports": {
+      "title": "Exports contrôlés (5 minutes, usage unique)",
+      "subtitle": "Générez des rapports JSON ou CSV avec lien temporaire enregistré dans le journal d audit.",
+      "securityNotice": "Chaque export est enregistré dans le journal d audit. Le lien de téléchargement expire après 5 minutes et ne peut être utilisé qu une seule fois.",
+      "scopeLabel": "Périmètre de l export",
+      "formatLabel": "Format du fichier",
+      "createButton": "Générer un export sécurisé",
+      "creating": "Génération en cours...",
+      "readyNotice": "Export prêt au téléchargement (usage unique).",
+      "expiresAtLabel": "Expire à {{time}}",
+      "downloadNowButton": "Télécharger maintenant (usage unique)",
+      "downloading": "Téléchargement...",
+      "downloadedNotice": "Fichier téléchargé et jeton effacé de la mémoire.",
+      "historyTitle": "Historique des exports récents",
+      "emptyHistory": "Aucun export enregistré pour le moment.",
+      "colScope": "Périmètre / Format",
+      "colRequestedBy": "Demandé par",
+      "colRecords": "Lignes",
+      "colStatus": "Statut",
+      "colDate": "Date",
+      "scopes": {
+        "ORDERS_SUMMARY": "Résumé des commandes",
+        "WITHDRAWALS_SUMMARY": "Résumé des retraits",
+        "AUDIT_LOGS": "Journal d audit"
+      },
+      "statuses": {
+        "AVAILABLE": "Disponible",
+        "DOWNLOADED": "Déjà téléchargé",
+        "EXPIRED": "Expiré"
+      }
     }
   },
   "upload": {

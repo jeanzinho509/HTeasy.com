@@ -438,18 +438,28 @@
       "reportDesc": "Telechaje yon kopi JSON ak tout enfòmasyon kont ou, adrès ou yo ak kòmand ou yo.",
       "exportButton": "Telechaje rapò done mwen yo (JSON)",
       "exporting": "Ap jenere rapò a...",
-      "dangerTitle": "Anile kont mwen",
-      "dangerDesc": "Aksyon sa a ap dezaktive kont ou, mete tout anons vandè ou yo an poz epi dekonekte sesyon ou.",
+      "dangerTitle": "Efase epi anonimize kont mwen",
+      "dangerDesc": "Aksyon sa a pèmanan. Li efase done pèsonèl ou yo, fèmen sesyon ou epi dezaktive anons vandè ou yo.",
       "confirmPasswordLabel": "Antre modpas ou pou konfime anilasyon an",
-      "deactivateButton": "Anile kont mwen pou tout tan",
-      "deactivating": "Ap anile kont la...",
+      "deactivateButton": "Efase kont mwen pou toutan",
+      "deactivating": "Ap efase ak anonimize kont la...",
       "emailsSectionTitle": "Preferans imèl pwomosyonèl",
       "marketingEmailsTitle": "Imèl pwomosyon ak koupon",
       "marketingEmailsDesc": "Resevwa òf espesyal, rabè ak nouvo koupon HTEasy pa imèl.",
       "marketingEmailsCriticalNote": "Imèl enpòtan sou kòmand, livrezon ak sekirite kont ou toujou rete aktif.",
       "statusEnabled": "Aktive",
       "statusDisabled": "Dezaktive",
-      "savePreferences": "Anrejistre preferans yo"
+      "savePreferences": "Anrejistre preferans yo",
+      "reportIncludes": "Rapò JSON sa a gen enfòmasyon kont ou, preferans konfidansyalite, adrès, kòmand, evalyasyon ak metadone dokiman KYC (san fichye sansib).",
+      "exportSuccess": "Rapò done pèsonèl ou a telechaje ak siksè.",
+      "retentionTitle": "Règ anonimizasyon ak konsèvasyon done",
+      "retentionImmediate": "Done pèsonèl (non, imèl, telefòn, adrès, panye, notifikasyon, dokiman KYC ak kont bankè) efase oswa anonimize imedyatman.",
+      "retentionFiscal": "Anrejistreman fiskal ak finansye kòmand fini yo rete anonimize pandan 5 an dapre obligasyon legal.",
+      "retentionRecipients": "Done moun k ap resevwa livrezon ki fini yo anonimize apre 90 jou.",
+      "deleteConsentLabel": "Mwen konprann aksyon sa a pèmanan epi mwen pa ka retounen sou li.",
+      "deletedSuccess": "Kont ou a efase epi done pèsonèl ou yo anonimize.",
+      "goToOrdersLink": "Wè kòmand mwen yo",
+      "goToSellerLink": "Ale nan pano vandè"
     },
     "errors": {
       "EMAIL_ALREADY_EXISTS": "Gen yon lòt kont ki deja itilize imèl sa a.",
@@ -462,7 +472,8 @@
       "CONTACT_UNAVAILABLE": "Nou pa t ka itilize kontak sa a. Verifye done ou yo epi eseye ankò.",
       "INVALID_OR_EXPIRED_CODE": "Kòd verifikasyon yo pa kòrèk oswa demann lan ekspire (30 minit). Mande nouvo kòd.",
       "SMS_CHANNEL_UNAVAILABLE": "Chanjman telefòn pa SMS poko aktif nan pwodiksyon. Nou ap aktive li ak entegrasyon operatè yo.",
-      "RATE_LIMITED": "Ou voye twòp demann. Tanpri tann kèk minit anvan ou eseye ankò."
+      "RATE_LIMITED": "Ou voye twòp demann. Tanpri tann kèk minit anvan ou eseye ankò.",
+      "ACCOUNT_DELETION_BLOCKED_PENDING_OBLIGATIONS": "Ou pa ka efase kont ou pandan w gen kòmand ki peye k ap tann livrezon, dispit ouvè oswa retrè annatant. Fini obligasyon sa yo anvan."
     }
   },
   "payment": {
@@ -829,7 +840,8 @@
       "categories": "Kategori yo ({{count}})",
       "orders": "Tout kòmand yo ({{count}})",
       "withdrawals": "Retrè yo",
-      "refunds": "Ranbousman"
+      "refunds": "Ranbousman",
+      "audit": "Odit ak Ekspòtasyon"
     },
     "users": {
       "name": "Itilizatè",
@@ -936,6 +948,90 @@
       "refreshButton": "Aktyalize",
       "loading": "N ap chaje kota imèl la...",
       "loadError": "Nou pa t ka chaje estatistik kota imèl la."
+    },
+    "audit": {
+      "title": "Trase Odit Sekirite",
+      "subtitle": "Istorik aksyon sansib sou platfòm nan ak filtè ak pajinasyon.",
+      "loading": "Ap chaje trase odit ak ekspòtasyon yo...",
+      "refreshButton": "Aktyalize",
+      "filterAction": "Aksyon",
+      "allActions": "Tout aksyon yo",
+      "filterTargetType": "Kalite sib",
+      "allTargets": "Tout sib yo",
+      "filterFrom": "Soti nan dat",
+      "filterTo": "Jiska dat",
+      "empty": "Pa gen okenn anrejistreman odit pou filtè sa yo.",
+      "colDate": "Dat ak lè",
+      "colAction": "Aksyon",
+      "colActor": "Aktè",
+      "colTarget": "Sib",
+      "colDetails": "Detay sekirize",
+      "systemActor": "Sistèm HTEasy",
+      "noMetadata": "Pa gen detay adisyonèl",
+      "paginationSummary": "Paj {{page}} sou {{totalPages}} ({{total}} anrejistreman)",
+      "prevPage": "Anvan",
+      "nextPage": "Apre",
+      "actions": {
+        "LOGIN_SUCCESS": "Koneksyon reyisi",
+        "LOGIN_FAILED": "Tantativ koneksyon echwe",
+        "LOGOUT": "Dekoneksyon",
+        "PASSWORD_CHANGED": "Modpas chanje",
+        "PASSWORD_RESET_COMPLETED": "Modpas reyinisyalize",
+        "SENSITIVE_CONTACT_CHANGED": "Imèl oswa telefòn chanje",
+        "MFA_ENROLLED": "2FA aktive",
+        "MFA_UNENROLLED": "2FA dezaktive",
+        "USER_ROLE_CHANGED": "Wòl itilizatè chanje",
+        "USER_STATUS_CHANGED": "Estati kont chanje",
+        "SELLER_APPLICATION_REVIEWED": "Demann vandè revize",
+        "WITHDRAWAL_REQUESTED": "Demann retrè soumèt",
+        "WITHDRAWAL_REVIEWED": "Demann retrè revize",
+        "REFUND_REQUESTED": "Demann ranbousman soumèt",
+        "REFUND_REVIEWED": "Demann ranbousman revize",
+        "PRIVATE_DOCUMENT_ACCESSED": "Dokiman prive KYC konsilte",
+        "USER_DATA_EXPORTED": "Done itilizatè ekspòte",
+        "ADMIN_DATA_EXPORTED": "Ekspòtasyon administratè kreye",
+        "ACCOUNT_DELETED_ANONYMIZED": "Kont efase ak anonimize"
+      },
+      "errors": {
+        "EXPORT_LINK_EXPIRED": "Lyen ekspòtasyon sa a ekspire (validite 5 minit). Kreye yon nouvo ekspòtasyon.",
+        "EXPORT_ALREADY_USED": "Ekspòtasyon sa a deja telechaje. Chak lyen ka itilize yon sèl fwa.",
+        "INVALID_EXPORT_TOKEN": "Jeton ekspòtasyon an pa valid. Jenere yon nouvo ekspòtasyon.",
+        "EXPORT_NOT_FOUND": "Ekspòtasyon an pa jwenn.",
+        "RATE_LIMITED": "Twòp demann ekspòtasyon. Tann kèk minit anvan ou eseye ankò.",
+        "MFA_VERIFICATION_REQUIRED": "Verifikasyon 2FA obligatwa pou jwenn aksè nan odit ak ekspòtasyon yo.",
+        "GENERIC": "Gen yon erè ki rive. Eseye ankò."
+      }
+    },
+    "exports": {
+      "title": "Ekspòtasyon Kontwole (5 minit, yon sèl itilizasyon)",
+      "subtitle": "Jenere rapò JSON oswa CSV ak lyen tanporè ki anrejistre nan trase odit la.",
+      "securityNotice": "Chak ekspòtasyon anrejistre nan trase odit la. Lyen telechajman an ekspire nan 5 minit epi li ka itilize yon sèl fwa sèlman.",
+      "scopeLabel": "Domèn ekspòtasyon",
+      "formatLabel": "Fòma fichye",
+      "createButton": "Jenere ekspòtasyon sekirize",
+      "creating": "Ap jenere...",
+      "readyNotice": "Ekspòtasyon pare pou telechaje (yon sèl itilizasyon).",
+      "expiresAtLabel": "Ekspire a {{time}}",
+      "downloadNowButton": "Telechaje kounye a (yon sèl itilizasyon)",
+      "downloading": "Ap telechaje...",
+      "downloadedNotice": "Fichye ekspòtasyon an telechaje epi jeton an efase nan memwa a.",
+      "historyTitle": "Istorik ekspòtasyon resan yo",
+      "emptyHistory": "Poko gen ekspòtasyon ki anrejistre.",
+      "colScope": "Domèn / Fòma",
+      "colRequestedBy": "Mande pa",
+      "colRecords": "Anrejistreman",
+      "colStatus": "Estati",
+      "colDate": "Dat",
+      "scopes": {
+        "ORDERS_SUMMARY": "Rezime kòmand yo",
+        "WITHDRAWALS_SUMMARY": "Rezime retrè yo",
+        "AUDIT_LOGS": "Trase odit sekirite"
+      },
+      "statuses": {
+        "AVAILABLE": "Disponib",
+        "DOWNLOADED": "Deja telechaje",
+        "EXPIRED": "Ekspire"
+      }
     }
   },
   "upload": {

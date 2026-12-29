@@ -438,18 +438,28 @@
       "reportDesc": "Download a JSON copy of your account details, addresses, and orders.",
       "exportButton": "Download my data report (JSON)",
       "exporting": "Generating report...",
-      "dangerTitle": "Cancel my account",
-      "dangerDesc": "This action will deactivate your account, pause all your seller listings, and sign you out.",
+      "dangerTitle": "Delete and anonymize my account",
+      "dangerDesc": "This action is permanent. It removes your personal data, signs you out, and disables your seller listings.",
       "confirmPasswordLabel": "Enter your password to confirm cancellation",
-      "deactivateButton": "Permanently deactivate my account",
-      "deactivating": "Deactivating account...",
+      "deactivateButton": "Delete my account permanently",
+      "deactivating": "Deleting and anonymizing account...",
       "emailsSectionTitle": "Promotional email preferences",
       "marketingEmailsTitle": "Promotional emails and coupons",
       "marketingEmailsDesc": "Receive special offers, discounts, and new HTEasy coupons by email.",
       "marketingEmailsCriticalNote": "Critical order, shipping, and account security emails always remain active.",
       "statusEnabled": "Enabled",
       "statusDisabled": "Disabled",
-      "savePreferences": "Save preferences"
+      "savePreferences": "Save preferences",
+      "reportIncludes": "This JSON report includes account details, privacy preferences, addresses, orders, reviews, and KYC document metadata (without sensitive files).",
+      "exportSuccess": "Your personal data report has been downloaded.",
+      "retentionTitle": "Anonymization and data retention policy",
+      "retentionImmediate": "Personal data (name, email, phone, addresses, cart, notifications, KYC documents, and payout accounts) is erased or anonymized immediately.",
+      "retentionFiscal": "Fiscal and financial records of completed orders remain anonymized for 5 years due to legal requirements.",
+      "retentionRecipients": "Recipient details on completed deliveries are anonymized after 90 days.",
+      "deleteConsentLabel": "I understand that this action is permanent and irreversible.",
+      "deletedSuccess": "Your account has been deleted and your personal data anonymized.",
+      "goToOrdersLink": "View my orders",
+      "goToSellerLink": "Go to seller panel"
     },
     "errors": {
       "EMAIL_ALREADY_EXISTS": "Another account already uses this email.",
@@ -462,7 +472,8 @@
       "CONTACT_UNAVAILABLE": "This contact cannot be used. Check your details and try again.",
       "INVALID_OR_EXPIRED_CODE": "The verification codes are invalid or expired (30 min). Request new codes.",
       "SMS_CHANNEL_UNAVAILABLE": "SMS phone changes are not yet active in production. They will be enabled during carrier integrations.",
-      "RATE_LIMITED": "Too many requests. Please wait a few minutes before trying again."
+      "RATE_LIMITED": "Too many requests. Please wait a few minutes before trying again.",
+      "ACCOUNT_DELETION_BLOCKED_PENDING_OBLIGATIONS": "You cannot delete your account while you have paid orders in progress, open disputes, or pending withdrawals. Complete those obligations first."
     }
   },
   "payment": {
@@ -829,7 +840,8 @@
       "categories": "Categories ({{count}})",
       "orders": "All orders ({{count}})",
       "withdrawals": "Withdrawals",
-      "refunds": "Refunds"
+      "refunds": "Refunds",
+      "audit": "Audit and Exports"
     },
     "users": {
       "name": "User",
@@ -936,6 +948,90 @@
       "refreshButton": "Refresh",
       "loading": "Loading email quota...",
       "loadError": "Could not load daily email quota metrics."
+    },
+    "audit": {
+      "title": "Security Audit Trail",
+      "subtitle": "History of sensitive platform actions with filters and pagination.",
+      "loading": "Loading audit trail and exports...",
+      "refreshButton": "Refresh",
+      "filterAction": "Action",
+      "allActions": "All actions",
+      "filterTargetType": "Target type",
+      "allTargets": "All targets",
+      "filterFrom": "From date",
+      "filterTo": "To date",
+      "empty": "No audit log entries match these filters.",
+      "colDate": "Date and time",
+      "colAction": "Action",
+      "colActor": "Actor",
+      "colTarget": "Target",
+      "colDetails": "Safe details",
+      "systemActor": "HTEasy System",
+      "noMetadata": "No extra details",
+      "paginationSummary": "Page {{page}} of {{totalPages}} ({{total}} entries)",
+      "prevPage": "Previous",
+      "nextPage": "Next",
+      "actions": {
+        "LOGIN_SUCCESS": "Login succeeded",
+        "LOGIN_FAILED": "Login failed",
+        "LOGOUT": "Logout",
+        "PASSWORD_CHANGED": "Password changed",
+        "PASSWORD_RESET_COMPLETED": "Password reset completed",
+        "SENSITIVE_CONTACT_CHANGED": "Email or phone changed",
+        "MFA_ENROLLED": "2FA enabled",
+        "MFA_UNENROLLED": "2FA disabled",
+        "USER_ROLE_CHANGED": "User role changed",
+        "USER_STATUS_CHANGED": "Account status changed",
+        "SELLER_APPLICATION_REVIEWED": "Seller application reviewed",
+        "WITHDRAWAL_REQUESTED": "Withdrawal requested",
+        "WITHDRAWAL_REVIEWED": "Withdrawal reviewed",
+        "REFUND_REQUESTED": "Refund requested",
+        "REFUND_REVIEWED": "Refund reviewed",
+        "PRIVATE_DOCUMENT_ACCESSED": "Private KYC document accessed",
+        "USER_DATA_EXPORTED": "User data exported",
+        "ADMIN_DATA_EXPORTED": "Admin export created",
+        "ACCOUNT_DELETED_ANONYMIZED": "Account deleted and anonymized"
+      },
+      "errors": {
+        "EXPORT_LINK_EXPIRED": "This export link has expired (5 minute validity). Generate a new export.",
+        "EXPORT_ALREADY_USED": "This export has already been downloaded. Each link is single-use.",
+        "INVALID_EXPORT_TOKEN": "Invalid export token. Generate a new export.",
+        "EXPORT_NOT_FOUND": "Export not found.",
+        "RATE_LIMITED": "Too many export requests. Wait a few minutes before trying again.",
+        "MFA_VERIFICATION_REQUIRED": "2FA verification is required to access audit logs and exports.",
+        "GENERIC": "An error occurred. Please try again."
+      }
+    },
+    "exports": {
+      "title": "Controlled Exports (5 minutes, single-use)",
+      "subtitle": "Generate JSON or CSV reports with a temporary link recorded in the audit trail.",
+      "securityNotice": "Every export is recorded in the audit trail. The download link expires in 5 minutes and can only be used once.",
+      "scopeLabel": "Export scope",
+      "formatLabel": "File format",
+      "createButton": "Generate secure export",
+      "creating": "Generating...",
+      "readyNotice": "Export ready for download (single-use).",
+      "expiresAtLabel": "Expires at {{time}}",
+      "downloadNowButton": "Download now (single-use)",
+      "downloading": "Downloading...",
+      "downloadedNotice": "Export downloaded and temporary token cleared from memory.",
+      "historyTitle": "Recent exports history",
+      "emptyHistory": "No exports recorded yet.",
+      "colScope": "Scope / Format",
+      "colRequestedBy": "Requested by",
+      "colRecords": "Records",
+      "colStatus": "Status",
+      "colDate": "Date",
+      "scopes": {
+        "ORDERS_SUMMARY": "Orders summary",
+        "WITHDRAWALS_SUMMARY": "Withdrawals summary",
+        "AUDIT_LOGS": "Audit logs"
+      },
+      "statuses": {
+        "AVAILABLE": "Available",
+        "DOWNLOADED": "Downloaded",
+        "EXPIRED": "Expired"
+      }
     }
   },
   "upload": {

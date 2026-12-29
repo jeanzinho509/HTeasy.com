@@ -137,7 +137,12 @@ export function ProfilePage() {
   const [savingPrivacy, setSavingPrivacy] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [deactivatePassword, setDeactivatePassword] = useState('');
+  const [deactivateConsent, setDeactivateConsent] = useState(false);
+  const [deactivateError, setDeactivateError] = useState<string | null>(null);
+  const [deactivateBlocked, setDeactivateBlocked] = useState(false);
   const [deactivating, setDeactivating] = useState(false);
+  const { shaking: shakingDeactivate, triggerShake: triggerDeactivateShake } =
+    useInputShake();
 
   const extractError = useCallback(
     (err: unknown) => {
@@ -518,14 +523,13 @@ export function ProfilePage() {
   }
 
   async function handleExportData() {
+    if (exporting) return;
     setNotice(null);
     setError(null);
     setExporting(true);
 
     try {
-      const { data } = await api.get<{ report: unknown }>(
-        '/profile/privacy/export'
-      );
+      const { data } = await api.get<{ report: unknown }>('/profile/export');
       const blob = new Blob([JSON.stringify(data.report, null, 2)], {
         type: 'application/json',
       });
@@ -535,6 +539,7 @@ export function ProfilePage() {
       link.download = `hteasy-data-${new Date().toISOString().slice(0, 10)}.json`;
       link.click();
       URL.revokeObjectURL(url);
+      setNotice(t('profile.privacy.exportSuccess'));
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -544,8 +549,18 @@ export function ProfilePage() {
 
   async function handleDeactivateAccount(e: FormEvent) {
     e.preventDefault();
+    if (deactivating) return;
     setNotice(null);
     setError(null);
+    setDeactivateError(null);
+    setDeactivateBlocked(false);
+
+    if (!deactivateConsent || !deactivatePassword.trim()) {
+      setDeactivateError(t('profile.privacy.confirmPasswordLabel'));
+      triggerDeactivateShake();
+      return;
+    }
+
     setDeactivating(true);
 
     try {
@@ -553,9 +568,21 @@ export function ProfilePage() {
         password: deactivatePassword,
       });
       logout();
-      navigate('/');
+      navigate('/', {
+        state: { accountDeletedNotice: t('profile.privacy.deletedSuccess') },
+      });
     } catch (err) {
-      setError(extractError(err));
+      const code = axios.isAxiosError(err)
+        ? (err.response?.data?.code as string | undefined)
+        : undefined;
+      const msg = extractError(err);
+      setDeactivateError(msg);
+      if (code === 'INVALID_CURRENT_PASSWORD') {
+        triggerDeactivateShake();
+      }
+      if (code === 'ACCOUNT_DELETION_BLOCKED_PENDING_OBLIGATIONS') {
+        setDeactivateBlocked(true);
+      }
     } finally {
       setDeactivating(false);
     }
@@ -1630,11 +1657,14 @@ export function ProfilePage() {
             <p className="mt-1 text-sm text-gray-500">
               {t('profile.privacy.reportDesc')}
             </p>
+            <p className="mt-2 rounded-lg border border-blue-100 bg-blue-50/70 px-3.5 py-2.5 text-xs text-gray-700">
+              {t('profile.privacy.reportIncludes')}
+            </p>
             <button
               type="button"
               disabled={exporting}
               onClick={handleExportData}
-              className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-brand-primary px-4 py-2.5 text-sm font-bold text-brand-primary transition hover:bg-brand-light disabled:opacity-60"
+              className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg border border-brand-primary px-4 py-2.5 text-sm font-bold text-brand-primary transition hover:bg-brand-light active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Download size={16} />
               {exporting
@@ -1645,7 +1675,7 @@ export function ProfilePage() {
 
           <form
             onSubmit={handleDeactivateAccount}
-            className="rounded-xl border border-red-200 bg-red-50/40 p-6 shadow-sm"
+            className="mt-10 rounded-xl border-2 border-red-200 bg-red-50/40 p-6 shadow-sm"
           >
             <div className="flex items-start gap-3">
               <AlertTriangle size={22} className="mt-0.5 shrink-0 text-red-600" />
@@ -1659,15 +1689,85 @@ export function ProfilePage() {
               </div>
             </div>
 
-            <div className="mt-4 max-w-md">
-              <label className="block text-sm font-medium text-red-900">
+            <div className="mt-4 rounded-lg border border-red-200 bg-white p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-red-900">
+                {t('profile.privacy.retentionTitle')}
+              </p>
+              <ul className="mt-2 list-disc space-y-1.5 pl-4 text-xs text-red-900/90">
+                <li>{t('profile.privacy.retentionImmediate')}</li>
+                <li>{t('profile.privacy.retentionFiscal')}</li>
+                <li>{t('profile.privacy.retentionRecipients')}</li>
+              </ul>
+            </div>
+
+            {deactivateError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-lg border border-red-300 bg-red-50 p-3.5 text-sm font-medium text-red-800"
+              >
+                <p>{deactivateError}</p>
+                {deactivateBlocked && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Link
+                      to="/orders"
+                      className="inline-flex items-center rounded-lg border border-red-400 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                    >
+                      {t('profile.privacy.goToOrdersLink')}
+                    </Link>
+                    {(user.role === 'SELLER' || user.role === 'ADMIN') && (
+                      <Link
+                        to="/seller"
+                        className="inline-flex items-center rounded-lg border border-red-400 bg-white px-3 py-1.5 text-xs font-bold text-red-700 transition hover:bg-red-100"
+                      >
+                        {t('profile.privacy.goToSellerLink')}
+                      </Link>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <div className="mt-4 flex items-start gap-2.5">
+              <input
+                id="privacy-delete-consent"
+                type="checkbox"
+                checked={deactivateConsent}
+                onChange={(e) => {
+                  setDeactivateConsent(e.target.checked);
+                  if (deactivateError) setDeactivateError(null);
+                }}
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-red-600"
+              />
+              <label
+                htmlFor="privacy-delete-consent"
+                className="cursor-pointer text-sm font-semibold text-red-900"
+              >
+                {t('profile.privacy.deleteConsentLabel')}
+              </label>
+            </div>
+
+            <div
+              className={`mt-4 max-w-md ${
+                shakingDeactivate ? 'animate-input-shake' : ''
+              }`}
+            >
+              <label
+                htmlFor="privacy-delete-password"
+                className="block text-sm font-medium text-red-900"
+              >
                 {t('profile.privacy.confirmPasswordLabel')}
               </label>
               <div className="mt-1">
                 <PasswordInput
+                  id="privacy-delete-password"
                   required
+                  autoComplete="current-password"
                   value={deactivatePassword}
-                  onChange={(e) => setDeactivatePassword(e.target.value)}
+                  onChange={(e) => {
+                    setDeactivatePassword(e.target.value);
+                    if (deactivateError) setDeactivateError(null);
+                    if (deactivateBlocked) setDeactivateBlocked(false);
+                  }}
                   className="border-red-300 bg-white focus:border-red-500"
                 />
               </div>
@@ -1675,9 +1775,14 @@ export function ProfilePage() {
 
             <button
               type="submit"
-              disabled={deactivating}
-              className="mt-4 cursor-pointer rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 disabled:opacity-60"
+              disabled={
+                deactivating ||
+                !deactivateConsent ||
+                deactivatePassword.trim().length === 0
+              }
+              className="mt-4 inline-flex cursor-pointer items-center gap-2 rounded-lg bg-red-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-red-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
             >
+              <Trash2 size={16} />
               {deactivating
                 ? t('profile.privacy.deactivating')
                 : t('profile.privacy.deactivateButton')}

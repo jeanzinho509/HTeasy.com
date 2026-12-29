@@ -12,6 +12,7 @@ import axios from 'axios';
 import {
   CheckCircle2,
   DollarSign,
+  FileText,
   MapPin,
   Package,
   Plus,
@@ -42,6 +43,9 @@ const AdminWithdrawalsTab = lazy(
 );
 const AdminRefundsTab = lazy(
   () => import('../components/admin/AdminRefundsTab')
+);
+const AdminAuditExportsTab = lazy(
+  () => import('../components/admin/AdminAuditExportsTab')
 );
 
 const ROLES: Role[] = ['BUYER', 'SELLER', 'ADMIN'];
@@ -74,6 +78,7 @@ export function AdminDashboardPage() {
     | 'applications'
     | 'withdrawals'
     | 'refunds'
+    | 'audit'
   >('users');
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [users, setUsers] = useState<AdminUser[]>([]);
@@ -376,6 +381,19 @@ export function AdminDashboardPage() {
             <RotateCcw size={15} />
             {t('admin.tabs.refunds')}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('audit')}
+            className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
+              activeTab === 'audit'
+                ? 'border-brand-primary text-brand-primary'
+                : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            <FileText size={15} />
+            {t('admin.tabs.audit')}
+          </button>
       </div>
 
       {/* Aba Usuarios */}
@@ -625,6 +643,20 @@ export function AdminDashboardPage() {
             currentAdminId={user.id}
             onDecisionComplete={loadData}
           />
+        </Suspense>
+      )}
+      {activeTab === 'audit' && (
+        <Suspense
+          fallback={
+            <div className="mt-5 space-y-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
+              <div className="h-5 w-48 animate-pulse rounded bg-gray-200" />
+              <div className="h-10 w-full animate-pulse rounded bg-gray-100" />
+              <div className="h-10 w-full animate-pulse rounded bg-gray-100" />
+              <p className="text-xs text-gray-500">{t('admin.audit.loading')}</p>
+            </div>
+          }
+        >
+          <AdminAuditExportsTab />
         </Suspense>
       )}
     </div>
