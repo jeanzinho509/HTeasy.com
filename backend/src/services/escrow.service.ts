@@ -1,6 +1,6 @@
 import type { Prisma } from '@prisma/client';
-import { prisma } from '../lib/prisma';
 import { getPlatformFeePercent } from '../lib/pricing';
+import { withRlsContext, type RlsActor } from '../lib/rls';
 
 export const ESCROW_CONTEST_WINDOW_DAYS = 7;
 export const ESCROW_AUTO_RELEASE_DAYS = 8;
@@ -179,10 +179,14 @@ export const escrowService = {
    * Reconcilia no servidor qualquer lançamento HELD cuja janela de 8 dias já venceu
    * (sem disputa/reembolso pendente) movendo heldCents -> availableCents atomicamente.
    */
-  async reconcileMaturedEntriesForSeller(sellerId: string) {
+  async reconcileMaturedEntriesForSeller(
+    sellerId: string,
+    actor?: RlsActor
+  ) {
     const now = new Date();
 
-    return prisma.$transaction(
+    return withRlsContext(
+      actor ?? { userId: sellerId, role: 'SELLER' },
       async (tx) => {
         const matured = await tx.escrowEntry.findMany({
           where: {
@@ -373,9 +377,11 @@ export const escrowService = {
     sellerId: string,
     page = 1,
     limit = 20,
-    status?: 'HELD' | 'DISPUTED' | 'RELEASED' | 'REFUNDED'
+    status?: 'HELD' | 'DISPUTED' | 'RELEASED' | 'REFUNDED',
+    actor?: RlsActor
   ) {
-    await this.reconcileMaturedEntriesForSeller(sellerId);
+    const resolvedActor: RlsActor = actor ?? { userId: sellerId, role: 'SELLER' };
+    await this.reconcileMaturedEntriesForSeller(sellerId, resolvedActor);
 
     const safePage = Math.max(1, Math.floor(page));
     const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
@@ -384,45 +390,47 @@ export const escrowService = {
       ...(status ? { status } : {}),
     };
 
-    const [entries, total] = await Promise.all([
-      prisma.escrowEntry.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (safePage - 1) * safeLimit,
-        take: safeLimit,
-        select: {
-          id: true,
-          orderId: true,
-          grossCents: true,
-          platformFeeCents: true,
-          netCents: true,
-          status: true,
-          releaseAt: true,
-          releasedAt: true,
-          releaseReason: true,
-          refundedAt: true,
-          createdAt: true,
-          order: {
-            select: {
-              id: true,
-              status: true,
-              fulfillmentType: true,
-              createdAt: true,
+    return withRlsContext(resolvedActor, async (tx) => {
+      const [entries, total] = await Promise.all([
+        tx.escrowEntry.findMany({
+          where,
+          orderBy: { createdAt: 'desc' },
+          skip: (safePage - 1) * safeLimit,
+          take: safeLimit,
+          select: {
+            id: true,
+            orderId: true,
+            grossCents: true,
+            platformFeeCents: true,
+            netCents: true,
+            status: true,
+            releaseAt: true,
+            releasedAt: true,
+            releaseReason: true,
+            refundedAt: true,
+            createdAt: true,
+            order: {
+              select: {
+                id: true,
+                status: true,
+                fulfillmentType: true,
+                createdAt: true,
+              },
             },
           },
-        },
-      }),
-      prisma.escrowEntry.count({ where }),
-    ]);
+        }),
+        tx.escrowEntry.count({ where }),
+      ]);
 
-    return {
-      entries,
-      pagination: {
-        page: safePage,
-        limit: safeLimit,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
-      },
-    };
+      return {
+        entries,
+        pagination: {
+          page: safePage,
+          limit: safeLimit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+        },
+      };
+    });
   },
 };

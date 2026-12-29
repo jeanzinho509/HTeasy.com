@@ -884,7 +884,13 @@
       "CATEGORY_ALREADY_EXISTS": "Já existe uma categoria com este nome.",
       "CANNOT_DEMOTE_SELF": "Você não pode remover o papel de administrador da sua própria conta.",
       "ORDER_ALREADY_CANCELLED": "Este pedido já foi cancelado e não pode mais ser alterado.",
-      "GENERIC": "Ocorreu um erro. Tente novamente."
+      "GENERIC": "Ocorreu um erro. Tente novamente.",
+      "MFA_VERIFICATION_REQUIRED": "Confirme o código 2FA para carregar os dados do painel administrativo.",
+      "MFA_SETUP_REQUIRED": "Ative a verificação em duas etapas (2FA) em Perfil > Segurança para acessar o painel admin.",
+      "EMAIL_NOT_VERIFIED": "Verifique seu e-mail antes de acessar o painel administrativo.",
+      "CSRF_INVALID": "A verificação de segurança da sessão falhou. Recarregue a página e tente novamente.",
+      "UNAUTHORIZED": "Sua sessão expirou. Faça login novamente.",
+      "FORBIDDEN": "Você não tem permissão de administrador para esta ação."
     },
     "withdrawals": {
       "title": "Fila de aprovação de saques",
@@ -1233,7 +1239,12 @@
     "VALIDATION_ERROR": "Verifique todos os campos obrigatórios e tente novamente.",
     "FORBIDDEN": "Você não tem permissão para realizar esta ação.",
     "NETWORK_ERROR": "Conexão interrompida. Verifique o status antes de tentar novamente.",
-    "GENERIC": "Ocorreu um erro durante a operação. Tente novamente."
+    "GENERIC": "Ocorreu um erro durante a operação. Tente novamente.",
+    "CSRF_INVALID": "A verificação de segurança da sessão falhou. Recarregue a página e tente novamente.",
+    "ENCRYPTION_NOT_CONFIGURED": "A criptografia de contas de saque não está configurada no servidor. Contate o suporte técnico.",
+    "EMAIL_NOT_VERIFIED": "Verifique seu e-mail antes de realizar esta operação.",
+    "RATE_LIMITED": "Muitas tentativas seguidas. Aguarde alguns minutos antes de tentar novamente.",
+    "UNAUTHORIZED": "Sua sessão expirou. Faça login novamente."
   },
   "unsubscribe": {
     "title": "Descadastro de e-mails promocionais",

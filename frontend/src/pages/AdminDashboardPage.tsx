@@ -10,12 +10,14 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import {
+  AlertTriangle,
   CheckCircle2,
   DollarSign,
   FileText,
   MapPin,
   Package,
   Plus,
+  RefreshCw,
   RotateCcw,
   Shield,
   ShoppingBag,
@@ -66,6 +68,13 @@ const STATUS_STYLES: Record<OrderStatus, string> = {
   CANCELLED: 'bg-red-100 text-red-800',
 };
 
+interface AdminSectionErrors {
+  overview?: string;
+  users?: string;
+  categories?: string;
+  orders?: string;
+}
+
 export function AdminDashboardPage() {
   const { t } = useTranslation();
   const { user, isLoading: authLoading } = useAuth();
@@ -85,10 +94,11 @@ export function AdminDashboardPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sectionErrors, setSectionErrors] = useState<AdminSectionErrors>({});
 
-  
   const [newCategoryName, setNewCategoryName] = useState('');
   const [creatingCategory, setCreatingCategory] = useState(false);
 
@@ -97,47 +107,91 @@ export function AdminDashboardPage() {
   const extractError = useCallback(
     (err: unknown) => {
       if (axios.isAxiosError(err)) {
-        const code = err.response?.data?.code as string | undefined;
-        return code
-          ? t(`admin.errors.${code}`, t('admin.errors.GENERIC'))
-          : t('admin.errors.GENERIC');
+        const code =
+          (err.response?.data?.code as string | undefined) ||
+          (err.response?.data?.error?.code as string | undefined);
+        if (code) {
+          return t(`admin.errors.${code}`, {
+            defaultValue: t(`admin.audit.errors.${code}`, {
+              defaultValue: t(`financialErrors.${code}`, {
+                defaultValue: t(`auth.errors.${code}`, {
+                  defaultValue: t('admin.errors.GENERIC'),
+                }),
+              }),
+            }),
+          });
+        }
+        if (!err.response) {
+          return t('financialErrors.NETWORK_ERROR');
+        }
+        return t('admin.errors.GENERIC');
       }
       return t('admin.errors.GENERIC');
     },
     [t]
   );
 
-  const loadData = useCallback(async () => {
-    if (!isAdmin) {
-      setLoading(false);
-      return;
-    }
+  const loadData = useCallback(
+    async (isBackgroundRefresh = false) => {
+      if (!isAdmin) {
+        setLoading(false);
+        return;
+      }
 
-    setLoading(true);
-    setError(null);
-    try {
-      const [overviewRes, usersRes, categoriesRes, ordersRes] =
-        await Promise.all([
-          api.get<{ overview: AdminOverview }>('/admin/overview'),
-          api.get<{ users: AdminUser[] }>('/admin/users'),
-          api.get<{ categories: Category[] }>('/categories'),
-          api.get<{ orders: AdminOrder[] }>('/admin/orders'),
-        ]);
+      if (isBackgroundRefresh) {
+        setRefreshing(true);
+      } else {
+        setLoading(true);
+      }
+      setError(null);
 
-      setOverview(overviewRes.data.overview);
-      setUsers(usersRes.data.users);
-      setCategories(categoriesRes.data.categories);
-      setOrders(ordersRes.data.orders);
-    } catch (err) {
-      setError(extractError(err));
-    } finally {
-      setLoading(false);
-    }
-  }, [isAdmin, extractError]);
+      try {
+        const [overviewRes, usersRes, categoriesRes, ordersRes] =
+          await Promise.allSettled([
+            api.get<{ overview: AdminOverview }>('/admin/overview'),
+            api.get<{ users: AdminUser[] }>('/admin/users'),
+            api.get<{ categories: Category[] }>('/categories'),
+            api.get<{ orders: AdminOrder[] }>('/admin/orders'),
+          ]);
+
+        const nextErrors: AdminSectionErrors = {};
+
+        if (overviewRes.status === 'fulfilled') {
+          setOverview(overviewRes.value.data.overview ?? null);
+        } else {
+          nextErrors.overview = extractError(overviewRes.reason);
+        }
+
+        if (usersRes.status === 'fulfilled') {
+          setUsers(usersRes.value.data.users ?? []);
+        } else {
+          nextErrors.users = extractError(usersRes.reason);
+        }
+
+        if (categoriesRes.status === 'fulfilled') {
+          setCategories(categoriesRes.value.data.categories ?? []);
+        } else {
+          nextErrors.categories = extractError(categoriesRes.reason);
+        }
+
+        if (ordersRes.status === 'fulfilled') {
+          setOrders(ordersRes.value.data.orders ?? []);
+        } else {
+          nextErrors.orders = extractError(ordersRes.reason);
+        }
+
+        setSectionErrors(nextErrors);
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [isAdmin, extractError]
+  );
 
   useEffect(() => {
     if (authLoading) return;
-    loadData();
+    loadData(false);
   }, [authLoading, loadData]);
 
   async function handleRoleChange(userId: string, role: Role) {
@@ -145,7 +199,7 @@ export function AdminDashboardPage() {
     setNotice(null);
     try {
       await api.patch(`/admin/users/${userId}/role`, { role });
-      await loadData();
+      await loadData(true);
     } catch (err) {
       setError(extractError(err));
     }
@@ -163,7 +217,7 @@ export function AdminDashboardPage() {
       await api.post('/categories', { name });
       setNewCategoryName('');
       setNotice(t('admin.categories.createdNotice'));
-      await loadData();
+      await loadData(true);
     } catch (err) {
       setError(extractError(err));
     } finally {
@@ -176,7 +230,7 @@ export function AdminDashboardPage() {
     setNotice(null);
     try {
       await api.patch(`/admin/orders/${orderId}/status`, { status });
-      await loadData();
+      await loadData(true);
     } catch (err) {
       setError(extractError(err));
     }
@@ -214,12 +268,43 @@ export function AdminDashboardPage() {
     );
   }
 
+  const activeSectionError =
+    activeTab === 'users'
+      ? sectionErrors.users
+      : activeTab === 'categories'
+        ? sectionErrors.categories
+        : activeTab === 'orders'
+          ? sectionErrors.orders
+          : undefined;
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">{t('admin.title')}</h1>
-        <p className="mt-1 text-sm text-gray-500">{t('admin.subtitle')}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">{t('admin.title')}</h1>
+          <p className="mt-1 text-sm text-gray-500">{t('admin.subtitle')}</p>
+        </div>
+        <button
+          type="button"
+          disabled={refreshing}
+          onClick={() => loadData(true)}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3.5 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-50 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <RefreshCw size={14} className={refreshing ? 'animate-spin' : ''} />
+          {t('admin.audit.refreshButton')}
+        </button>
       </div>
+
+      {/* Erro isolado nos indicadores gerais */}
+      {sectionErrors.overview && (
+        <div
+          role="alert"
+          className="mt-5 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm font-medium text-amber-900"
+        >
+          <AlertTriangle size={18} className="shrink-0 text-amber-700" />
+          <span>{sectionErrors.overview}</span>
+        </div>
+      )}
 
       {/* Indicadores gerais */}
       {overview && (
@@ -282,15 +367,22 @@ export function AdminDashboardPage() {
       <AdminEmailUsageCard />
 
       {notice && (
-        <div className="mt-5 flex items-center gap-2 rounded-lg bg-green-50 p-4 text-sm font-medium text-green-800">
+        <div
+          role="status"
+          className="mt-5 flex items-center gap-2 rounded-lg bg-green-50 p-4 text-sm font-medium text-green-800"
+        >
           <CheckCircle2 size={18} className="shrink-0" />
           <span>{notice}</span>
         </div>
       )}
 
       {error && (
-        <div className="mt-5 rounded-lg bg-red-50 p-4 text-sm font-medium text-red-700">
-          {error}
+        <div
+          role="alert"
+          className="mt-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
+        >
+          <AlertTriangle size={18} className="shrink-0" />
+          <span>{error}</span>
         </div>
       )}
 
@@ -395,6 +487,16 @@ export function AdminDashboardPage() {
             {t('admin.tabs.audit')}
           </button>
       </div>
+
+      {activeSectionError && (
+        <div
+          role="alert"
+          className="mt-5 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
+        >
+          <AlertTriangle size={18} className="shrink-0" />
+          <span>{activeSectionError}</span>
+        </div>
+      )}
 
       {/* Aba Usuarios */}
       {activeTab === 'users' && (

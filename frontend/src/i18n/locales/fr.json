@@ -884,7 +884,13 @@
       "CATEGORY_ALREADY_EXISTS": "Une catégorie existe déjà avec ce nom.",
       "CANNOT_DEMOTE_SELF": "Vous ne pouvez pas retirer le rôle administrateur de votre propre compte.",
       "ORDER_ALREADY_CANCELLED": "Cette commande est déjà annulée et ne peut plus être modifiée.",
-      "GENERIC": "Une erreur s'est produite. Veuillez réessayer."
+      "GENERIC": "Une erreur s'est produite. Veuillez réessayer.",
+      "MFA_VERIFICATION_REQUIRED": "Confirmez votre code 2FA pour charger les données du panneau administrateur.",
+      "MFA_SETUP_REQUIRED": "Activez la double authentification (2FA) dans Profil > Sécurité pour accéder au panneau admin.",
+      "EMAIL_NOT_VERIFIED": "Vérifiez votre adresse e-mail avant d accéder au panneau administrateur.",
+      "CSRF_INVALID": "La vérification de sécurité de session a échoué. Actualisez la page et réessayez.",
+      "UNAUTHORIZED": "Votre session a expiré. Veuillez vous reconnecter.",
+      "FORBIDDEN": "Vous n avez pas les autorisations administrateur requises."
     },
     "withdrawals": {
       "title": "File de validation des retraits",
@@ -1233,7 +1239,12 @@
     "VALIDATION_ERROR": "Vérifiez tous les champs obligatoires puis réessayez.",
     "FORBIDDEN": "Vous n’avez pas l’autorisation pour cette action.",
     "NETWORK_ERROR": "Connexion interrompue. Vérifiez le statut avant de réessayer.",
-    "GENERIC": "Une erreur est survenue. Veuillez réessayer."
+    "GENERIC": "Une erreur est survenue. Veuillez réessayer.",
+    "CSRF_INVALID": "La vérification de sécurité de session a échoué. Actualisez la page et réessayez.",
+    "ENCRYPTION_NOT_CONFIGURED": "Le chiffrement des comptes de retrait n est pas configuré sur le serveur. Contactez le support technique.",
+    "EMAIL_NOT_VERIFIED": "Vérifiez votre adresse e-mail avant d effectuer cette opération.",
+    "RATE_LIMITED": "Trop de tentatives successives. Patientez quelques minutes avant de réessayer.",
+    "UNAUTHORIZED": "Votre session a expiré. Veuillez vous reconnecter."
   },
   "unsubscribe": {
     "title": "Désinscription des e-mails promotionnels",

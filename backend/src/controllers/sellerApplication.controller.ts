@@ -42,9 +42,12 @@ export const sellerApplicationController = {
     }
   },
 
-  async listAdmin(_req: Request, res: Response, next: NextFunction) {
+  async listAdmin(req: Request, res: Response, next: NextFunction) {
     try {
-      const applications = await sellerApplicationService.listAllAdmin();
+      const applications = await sellerApplicationService.listAllAdmin({
+        userId: req.user!.id,
+        role: req.user!.role,
+      });
       return res.status(200).json({ applications });
     } catch (err) {
       return next(err);

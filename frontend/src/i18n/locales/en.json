@@ -884,7 +884,13 @@
       "CATEGORY_ALREADY_EXISTS": "A category with this name already exists.",
       "CANNOT_DEMOTE_SELF": "You cannot remove the admin role from your own account.",
       "ORDER_ALREADY_CANCELLED": "This order is already cancelled and cannot be changed.",
-      "GENERIC": "Something went wrong. Please try again."
+      "GENERIC": "Something went wrong. Please try again.",
+      "MFA_VERIFICATION_REQUIRED": "Verify your 2FA code to load admin panel data.",
+      "MFA_SETUP_REQUIRED": "Enable two-factor authentication (2FA) in Profile > Security to access the admin panel.",
+      "EMAIL_NOT_VERIFIED": "Verify your email address before accessing the admin panel.",
+      "CSRF_INVALID": "Session security check failed. Refresh the page and try again.",
+      "UNAUTHORIZED": "Your session expired. Please sign in again.",
+      "FORBIDDEN": "You do not have administrator permissions for this action."
     },
     "withdrawals": {
       "title": "Withdrawal Approval Queue",
@@ -1233,7 +1239,12 @@
     "VALIDATION_ERROR": "Please check all required fields and try again.",
     "FORBIDDEN": "You do not have permission to perform this action.",
     "NETWORK_ERROR": "Connection interrupted. Check status before retrying.",
-    "GENERIC": "Something went wrong. Please try again."
+    "GENERIC": "Something went wrong. Please try again.",
+    "CSRF_INVALID": "Session security check failed. Refresh the page and try again.",
+    "ENCRYPTION_NOT_CONFIGURED": "Payout account encryption is not configured on the server. Contact technical support.",
+    "EMAIL_NOT_VERIFIED": "Verify your email address before completing this action.",
+    "RATE_LIMITED": "Too many consecutive attempts. Wait a few minutes before trying again.",
+    "UNAUTHORIZED": "Your session expired. Please sign in again."
   },
   "unsubscribe": {
     "title": "Unsubscribe from promotional emails",

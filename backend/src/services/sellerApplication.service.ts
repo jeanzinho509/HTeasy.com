@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
+import { withRlsContext, type RlsActor } from '../lib/rls';
 import { notificationService } from './notification.service';
 import { recordAuditEvent, type AuditRequestContext } from './audit.service';
 
@@ -207,26 +208,28 @@ export const sellerApplicationService = {
     return application;
   },
 
-  async listAllAdmin() {
-    return prisma.sellerApplication.findMany({
-      orderBy: [{ status: 'asc' }, { submittedAt: 'desc' }],
-      include: {
-        user: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-            role: true,
-            emailVerified: true,
-            twoFactorEnabled: true,
-            createdAt: true,
+  async listAllAdmin(actor?: RlsActor) {
+    return withRlsContext(actor ?? { userId: '', role: 'ADMIN' }, async (tx) => {
+      return tx.sellerApplication.findMany({
+        orderBy: [{ status: 'asc' }, { submittedAt: 'desc' }],
+        include: {
+          user: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              phone: true,
+              role: true,
+              emailVerified: true,
+              twoFactorEnabled: true,
+              createdAt: true,
+            },
+          },
+          reviewedBy: {
+            select: { id: true, name: true },
           },
         },
-        reviewedBy: {
-          select: { id: true, name: true },
-        },
-      },
+      });
     });
   },
 

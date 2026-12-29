@@ -155,7 +155,9 @@ export function SellerWalletSection({
       const code = extractApiErrorCode(err);
       if (code) {
         return t(`financialErrors.${code}`, {
-          defaultValue: t('financialErrors.GENERIC'),
+          defaultValue: t(`auth.errors.${code}`, {
+            defaultValue: t('financialErrors.GENERIC'),
+          }),
         });
       }
       const hasResponse = Boolean(
@@ -167,6 +169,8 @@ export function SellerWalletSection({
     },
     [t]
   );
+
+  const [accountFormError, setAccountFormError] = useState<string | null>(null);
 
   const loadAll = useCallback(
     async (
@@ -182,7 +186,7 @@ export function SellerWalletSection({
         escrowQuery.set('status', eFilter);
       }
 
-      const [walletRes, withdrawalsRes, escrowRes] = await Promise.all([
+      const [walletRes, withdrawalsRes, escrowRes] = await Promise.allSettled([
         api.get<SellerWalletSummary>('/seller/wallet'),
         api.get<{
           withdrawals: WithdrawalRequest[];
@@ -194,14 +198,23 @@ export function SellerWalletSection({
         }>(`/seller/escrow?${escrowQuery.toString()}`),
       ]);
 
-      setSummary(walletRes.data);
-      setWithdrawals(withdrawalsRes.data.withdrawals);
-      setWithdrawalsPagination(withdrawalsRes.data.pagination);
-      setEscrowEntries(escrowRes.data.entries);
-      setEscrowPagination(escrowRes.data.pagination);
+      if (walletRes.status === 'rejected') {
+        throw walletRes.reason;
+      }
+
+      const walletData = walletRes.value.data;
+      setSummary(walletData);
+      if (withdrawalsRes.status === 'fulfilled') {
+        setWithdrawals(withdrawalsRes.value.data.withdrawals);
+        setWithdrawalsPagination(withdrawalsRes.value.data.pagination);
+      }
+      if (escrowRes.status === 'fulfilled') {
+        setEscrowEntries(escrowRes.value.data.entries);
+        setEscrowPagination(escrowRes.value.data.pagination);
+      }
 
       setSelectedAccountId((prev) => {
-        const accounts = walletRes.data.payoutAccounts;
+        const accounts = walletData.payoutAccounts;
         if (prev && accounts.some((a) => a.id === prev)) {
           return prev;
         }
@@ -243,7 +256,9 @@ export function SellerWalletSection({
   }
 
   async function handleSavePayoutAccount() {
+    if (savingAccount) return;
     setError(null);
+    setAccountFormError(null);
     setNotice(null);
     setSavingAccount(true);
     try {
@@ -273,6 +288,28 @@ export function SellerWalletSection({
         withdrawalLockedUntil: string;
       }>('/seller/payout-accounts', payload);
 
+      setSummary((prev) => {
+        if (!prev) return prev;
+        const previousAccounts = prev.payoutAccounts.map((acc) =>
+          data.payoutAccount.isDefault ? { ...acc, isDefault: false } : acc
+        );
+        const filtered = previousAccounts.filter(
+          (acc) => acc.id !== data.payoutAccount.id
+        );
+        const nextAccounts = data.payoutAccount.isDefault
+          ? [data.payoutAccount, ...filtered]
+          : [...filtered, data.payoutAccount];
+        return {
+          ...prev,
+          payoutAccounts: nextAccounts,
+          security: {
+            ...prev.security,
+            withdrawalLockedUntil: data.withdrawalLockedUntil,
+            isWithdrawalLocked: true,
+          },
+        };
+      });
+
       setAccountHolderName('');
       setAccountLabel('');
       setWalletPhone('');
@@ -280,13 +317,15 @@ export function SellerWalletSection({
       setAccountNumber('');
       setRoutingNumber('');
       setAccountPassword('');
+      setAccountFormError(null);
       setShowAccountForm(false);
       setSelectedAccountId(data.payoutAccount.id);
       setNotice(t('seller.wallet.accountSavedSuccess'));
       Alert.alert('HTEasy', t('seller.wallet.accountSavedSuccess'));
-      await loadAll(1, escrowPage, escrowFilter);
+      await loadAll(1, escrowPage, escrowFilter).catch(() => {});
     } catch (err) {
       const message = mapError(err);
+      setAccountFormError(message);
       setError(message);
       Alert.alert('HTEasy', message);
     } finally {
@@ -781,17 +820,35 @@ export function SellerWalletSection({
             </Text>
             <TextInput
               value={accountPassword}
-              onChangeText={setAccountPassword}
+              onChangeText={(v) => {
+                setAccountPassword(v);
+                if (accountFormError) setAccountFormError(null);
+              }}
               secureTextEntry
               placeholder={t('seller.wallet.currentPasswordPlaceholder')}
               placeholderTextColor={colors.textMuted}
               style={styles.input}
             />
 
+            {accountFormError ? (
+              <View style={styles.errorBox}>
+                <AlertTriangle size={14} color={colors.danger} />
+                <Text style={styles.errorText}>{accountFormError}</Text>
+              </View>
+            ) : null}
+
             <Pressable
               disabled={savingAccount}
               onPress={handleSavePayoutAccount}
-              style={[styles.primaryBtn, savingAccount && { opacity: 0.6 }]}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                pressed &&
+                  !savingAccount && {
+                    opacity: 0.88,
+                    transform: [{ scale: 0.98 }],
+                  },
+                savingAccount && { opacity: 0.6 },
+              ]}
             >
               <Text style={styles.primaryBtnText}>
                 {savingAccount

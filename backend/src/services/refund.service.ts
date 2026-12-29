@@ -1,6 +1,7 @@
 import { Prisma, type RefundRequestStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
+import { withRlsContext, type RlsActor } from '../lib/rls';
 import { escrowService } from './escrow.service';
 import { isOrderAlreadyShippedOrDelivered } from './payment.service';
 import { notificationService } from './notification.service';
@@ -473,31 +474,37 @@ export const refundService = {
   async listAdminRefunds(
     status?: RefundRequestStatus,
     page = 1,
-    limit = 20
+    limit = 20,
+    actor?: RlsActor
   ) {
     const safePage = Math.max(1, Math.floor(page));
     const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
     const where: Prisma.RefundRequestWhereInput = status ? { status } : {};
 
-    const [refunds, total] = await Promise.all([
-      prisma.refundRequest.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (safePage - 1) * safeLimit,
-        take: safeLimit,
-        include: refundPublicInclude,
-      }),
-      prisma.refundRequest.count({ where }),
-    ]);
+    return withRlsContext(
+      actor ?? { userId: '', role: 'ADMIN' },
+      async (tx) => {
+        const [refunds, total] = await Promise.all([
+          tx.refundRequest.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            skip: (safePage - 1) * safeLimit,
+            take: safeLimit,
+            include: refundPublicInclude,
+          }),
+          tx.refundRequest.count({ where }),
+        ]);
 
-    return {
-      refunds,
-      pagination: {
-        page: safePage,
-        limit: safeLimit,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
-      },
-    };
+        return {
+          refunds,
+          pagination: {
+            page: safePage,
+            limit: safeLimit,
+            total,
+            totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+          },
+        };
+      }
+    );
   },
 };

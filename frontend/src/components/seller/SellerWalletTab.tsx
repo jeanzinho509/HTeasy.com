@@ -126,6 +126,7 @@ export function SellerWalletTab() {
   const [isDefault, setIsDefault] = useState(true);
   const [accountPassword, setAccountPassword] = useState('');
   const [savingAccount, setSavingAccount] = useState(false);
+  const [accountFormError, setAccountFormError] = useState<string | null>(null);
 
   // Withdrawal request form state
   const [selectedAccountId, setSelectedAccountId] = useState('');
@@ -139,7 +140,9 @@ export function SellerWalletTab() {
       const code = extractApiErrorCode(err);
       if (code) {
         return t(`financialErrors.${code}`, {
-          defaultValue: t('financialErrors.GENERIC'),
+          defaultValue: t(`auth.errors.${code}`, {
+            defaultValue: t('financialErrors.GENERIC'),
+          }),
         });
       }
       const hasResponse = Boolean(
@@ -167,7 +170,7 @@ export function SellerWalletTab() {
         escrowQuery.set('status', nextEscrowFilter);
       }
 
-      const [walletRes, withdrawalsRes, escrowRes] = await Promise.all([
+      const [walletRes, withdrawalsRes, escrowRes] = await Promise.allSettled([
         api.get<SellerWalletSummary>('/seller/wallet'),
         api.get<{
           withdrawals: WithdrawalRequest[];
@@ -179,10 +182,17 @@ export function SellerWalletTab() {
         }>(`/seller/escrow?${escrowQuery.toString()}`),
       ]);
 
+      if (walletRes.status === 'rejected') {
+        throw walletRes.reason;
+      }
+
       return {
-        wallet: walletRes.data,
-        withdrawals: withdrawalsRes.data,
-        escrow: escrowRes.data,
+        wallet: walletRes.value.data,
+        withdrawals:
+          withdrawalsRes.status === 'fulfilled'
+            ? withdrawalsRes.value.data
+            : null,
+        escrow: escrowRes.status === 'fulfilled' ? escrowRes.value.data : null,
       };
     },
     []
@@ -194,14 +204,18 @@ export function SellerWalletTab() {
       withdrawals: {
         withdrawals: WithdrawalRequest[];
         pagination: PaginationMeta;
-      };
-      escrow: { entries: EscrowEntry[]; pagination: PaginationMeta };
+      } | null;
+      escrow: { entries: EscrowEntry[]; pagination: PaginationMeta } | null;
     }) => {
       setSummary(data.wallet);
-      setWithdrawals(data.withdrawals.withdrawals);
-      setWithdrawalsPagination(data.withdrawals.pagination);
-      setEscrowEntries(data.escrow.entries);
-      setEscrowPagination(data.escrow.pagination);
+      if (data.withdrawals) {
+        setWithdrawals(data.withdrawals.withdrawals);
+        setWithdrawalsPagination(data.withdrawals.pagination);
+      }
+      if (data.escrow) {
+        setEscrowEntries(data.escrow.entries);
+        setEscrowPagination(data.escrow.pagination);
+      }
 
       setSelectedAccountId((prev) => {
         const accounts = data.wallet.payoutAccounts;
@@ -242,15 +256,20 @@ export function SellerWalletTab() {
   async function handleRefresh(
     wPage = withdrawalsPage,
     ePage = escrowPage,
-    eFilter = escrowFilter
+    eFilter = escrowFilter,
+    preserveError = false
   ) {
     setRefreshing(true);
-    setError(null);
+    if (!preserveError) {
+      setError(null);
+    }
     try {
       const data = await loadAll(wPage, ePage, eFilter);
       applyLoadedData(data);
     } catch (err) {
-      setError(mapError(err));
+      if (!preserveError) {
+        setError(mapError(err));
+      }
     } finally {
       setRefreshing(false);
     }
@@ -324,7 +343,9 @@ export function SellerWalletTab() {
 
   async function handleSavePayoutAccount(e: FormEvent) {
     e.preventDefault();
+    if (savingAccount) return;
     setError(null);
+    setAccountFormError(null);
     setNotice(null);
     setSavingAccount(true);
 
@@ -355,6 +376,29 @@ export function SellerWalletTab() {
         withdrawalLockedUntil: string;
       }>('/seller/payout-accounts', payload);
 
+      // Atualiza imediatamente a lista e o bloqueio de 48h com o retorno do servidor
+      setSummary((prev) => {
+        if (!prev) return prev;
+        const previousAccounts = prev.payoutAccounts.map((acc) =>
+          data.payoutAccount.isDefault ? { ...acc, isDefault: false } : acc
+        );
+        const filtered = previousAccounts.filter(
+          (acc) => acc.id !== data.payoutAccount.id
+        );
+        const nextAccounts = data.payoutAccount.isDefault
+          ? [data.payoutAccount, ...filtered]
+          : [...filtered, data.payoutAccount];
+        return {
+          ...prev,
+          payoutAccounts: nextAccounts,
+          security: {
+            ...prev.security,
+            withdrawalLockedUntil: data.withdrawalLockedUntil,
+            isWithdrawalLocked: true,
+          },
+        };
+      });
+
       // Clear sensitive inputs from component memory immediately
       setAccountHolderName('');
       setAccountLabel('');
@@ -363,12 +407,15 @@ export function SellerWalletTab() {
       setAccountNumber('');
       setRoutingNumber('');
       setAccountPassword('');
+      setAccountFormError(null);
       setShowAccountForm(false);
       setSelectedAccountId(data.payoutAccount.id);
       setNotice(t('seller.wallet.accountSavedSuccess'));
-      await handleRefresh(1, escrowPage, escrowFilter);
+      await handleRefresh(1, escrowPage, escrowFilter, true);
     } catch (err) {
-      setError(mapError(err));
+      const message = mapError(err);
+      setAccountFormError(message);
+      setError(message);
     } finally {
       setSavingAccount(false);
     }
@@ -935,16 +982,30 @@ export function SellerWalletTab() {
                   required
                   autoComplete="current-password"
                   value={accountPassword}
-                  onChange={(e) => setAccountPassword(e.target.value)}
+                  onChange={(e) => {
+                    setAccountPassword(e.target.value);
+                    if (accountFormError) setAccountFormError(null);
+                  }}
                   placeholder={t('seller.wallet.currentPasswordPlaceholder')}
                   className="mt-1 w-full rounded-md border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-brand-primary"
                 />
               </div>
 
+              {accountFormError && (
+                <div
+                  role="alert"
+                  data-testid="payout-account-form-error"
+                  className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700"
+                >
+                  <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+                  <span>{accountFormError}</span>
+                </div>
+              )}
+
               <button
                 type="submit"
                 disabled={savingAccount}
-                className="w-full cursor-pointer rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                className="w-full cursor-pointer rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-bold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {savingAccount
                   ? t('seller.wallet.savingAccount')
