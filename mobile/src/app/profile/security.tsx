@@ -17,11 +17,14 @@ import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
 import {
+  AlertTriangle,
+  CheckSquare,
   Download,
   Eye,
   EyeOff,
   Mail,
   ShieldCheck,
+  Square,
   Trash2,
 } from 'lucide-react-native';
 import { api } from '../../lib/api';
@@ -37,6 +40,10 @@ export default function SecurityPrivacyScreen() {
   const { user, updateUser, logout } = useAuth();
   const { shakeStyle: pwdShakeStyle, triggerShake: triggerPwdShake } =
     useInputShake();
+  const {
+    shakeStyle: deactivateShakeStyle,
+    triggerShake: triggerDeactivateShake,
+  } = useInputShake();
 
   const [locationPermission, setLocationPermission] = useState(
     Boolean(user?.locationPermission)
@@ -58,6 +65,14 @@ export default function SecurityPrivacyScreen() {
   const [changingPwd, setChangingPwd] = useState(false);
   const [pwdError, setPwdError] = useState<string | null>(null);
 
+  const [exporting, setExporting] = useState(false);
+  const [deactivatePassword, setDeactivatePassword] = useState('');
+  const [showDeactivatePwd, setShowDeactivatePwd] = useState(false);
+  const [deactivateConsent, setDeactivateConsent] = useState(false);
+  const [deactivateError, setDeactivateError] = useState<string | null>(null);
+  const [deactivateBlocked, setDeactivateBlocked] = useState(false);
+  const [deactivating, setDeactivating] = useState(false);
+
   useEffect(() => {
     api
       .get<{ user: User }>('/profile')
@@ -72,10 +87,6 @@ export default function SecurityPrivacyScreen() {
       })
       .catch(() => {});
   }, [updateUser]);
-
-  const [exporting, setExporting] = useState(false);
-  const [deactivatePassword, setDeactivatePassword] = useState('');
-  const [deactivating, setDeactivating] = useState(false);
 
   async function toggleLocationPermission(value: boolean) {
     const previous = locationPermission;
@@ -148,24 +159,37 @@ export default function SecurityPrivacyScreen() {
   }
 
   async function handleExportData() {
+    if (exporting) return;
     setExporting(true);
     try {
-      const { data } = await api.get<{ report: unknown }>(
-        '/profile/privacy/export'
-      );
+      const { data } = await api.get<{ report: unknown }>('/profile/export');
       await Share.share({
         message: JSON.stringify(data.report, null, 2),
       });
-    } catch {
-      Alert.alert('HTEasy', t('profile.errors.GENERIC'));
+    } catch (err) {
+      const code = axios.isAxiosError(err)
+        ? (err.response?.data?.code as string | undefined)
+        : undefined;
+      const msg = code
+        ? t(`profile.errors.${code}`, t('profile.errors.GENERIC'))
+        : t('profile.errors.GENERIC');
+      Alert.alert('HTEasy', msg);
     } finally {
       setExporting(false);
     }
   }
 
+  const canSubmitDeletion =
+    deactivateConsent && deactivatePassword.trim().length > 0 && !deactivating;
+
   function handleDeactivateAccount() {
-    if (!deactivatePassword.trim()) {
-      Alert.alert('HTEasy', t('profile.privacy.confirmPasswordLabel'));
+    if (deactivating) return;
+    setDeactivateError(null);
+    setDeactivateBlocked(false);
+
+    if (!deactivateConsent || !deactivatePassword.trim()) {
+      setDeactivateError(t('profile.privacy.confirmPasswordLabel'));
+      triggerDeactivateShake();
       return;
     }
 
@@ -181,17 +205,23 @@ export default function SecurityPrivacyScreen() {
               password: deactivatePassword,
             });
             await logout();
+            Alert.alert('HTEasy', t('profile.privacy.deletedSuccess'));
             router.replace('/');
           } catch (err) {
             const code = axios.isAxiosError(err)
               ? (err.response?.data?.code as string | undefined)
               : undefined;
-            Alert.alert(
-              'HTEasy',
-              code
-                ? t(`profile.errors.${code}`, t('profile.errors.GENERIC'))
-                : t('profile.errors.GENERIC')
-            );
+            const msg = code
+              ? t(`profile.errors.${code}`, t('profile.errors.GENERIC'))
+              : t('profile.errors.GENERIC');
+            setDeactivateError(msg);
+            if (code === 'INVALID_CURRENT_PASSWORD') {
+              triggerDeactivateShake();
+            }
+            if (code === 'ACCOUNT_DELETION_BLOCKED_PENDING_OBLIGATIONS') {
+              setDeactivateBlocked(true);
+            }
+            Alert.alert('HTEasy', msg);
           } finally {
             setDeactivating(false);
           }
@@ -199,6 +229,8 @@ export default function SecurityPrivacyScreen() {
       },
     ]);
   }
+
+  const isSellerOrAdmin = user?.role === 'SELLER' || user?.role === 'ADMIN';
 
   return (
     <>
@@ -398,7 +430,7 @@ export default function SecurityPrivacyScreen() {
             </Pressable>
           </View>
 
-          {/* Cookies e Exportação */}
+          {/* Cookies */}
           <View style={styles.card}>
             <Text style={styles.sectionTitle}>
               {t('profile.privacy.cookiesTitle')}
@@ -443,7 +475,7 @@ export default function SecurityPrivacyScreen() {
               onPress={handleSavePrivacy}
               style={({ pressed }) => [
                 styles.outlineBtn,
-                pressed && !savingPrivacy && { opacity: 0.85 },
+                pressed && !savingPrivacy && { opacity: 0.85, transform: [{ scale: 0.98 }] },
                 savingPrivacy && { opacity: 0.6 },
               ]}
             >
@@ -453,59 +485,167 @@ export default function SecurityPrivacyScreen() {
                   : t('profile.privacy.saveCookies')}
               </Text>
             </Pressable>
-
-            <View style={styles.rowBorder}>
-              <Text style={[styles.rowTitle, { marginTop: 10 }]}>
-                {t('profile.privacy.reportTitle')}
-              </Text>
-              <Text style={[styles.mutedText, { marginTop: 2 }]}>
-                {t('profile.privacy.reportDesc')}
-              </Text>
-              <Pressable
-                disabled={exporting}
-                onPress={handleExportData}
-                style={[styles.outlineBtn, { marginTop: 10 }]}
-              >
-                <Download size={15} color={colors.brandPrimary} />
-                <Text style={styles.outlineBtnText}>
-                  {exporting
-                    ? t('profile.privacy.exporting')
-                    : t('profile.privacy.exportButton')}
-                </Text>
-              </Pressable>
-            </View>
           </View>
 
-          {/* Zona de perigo (Exigência Apple App Store) */}
-          <View style={styles.dangerCard}>
-            <Text style={styles.dangerTitle}>
-              {t('profile.privacy.dangerTitle')}
+          {/* Portabilidade: Baixar Meus Dados */}
+          <View style={styles.card}>
+            <View style={styles.titleIconRow}>
+              <Download size={16} color={colors.brandPrimary} />
+              <Text style={styles.sectionTitle}>
+                {t('profile.privacy.reportTitle')}
+              </Text>
+            </View>
+            <Text style={styles.mutedText}>
+              {t('profile.privacy.reportDesc')}
             </Text>
+            <View style={styles.infoNoteBox}>
+              <Text style={styles.infoNoteText}>
+                {t('profile.privacy.reportIncludes')}
+              </Text>
+            </View>
+            <Pressable
+              disabled={exporting}
+              onPress={handleExportData}
+              style={({ pressed }) => [
+                styles.outlineBtn,
+                pressed && !exporting && { opacity: 0.85, transform: [{ scale: 0.98 }] },
+                exporting && { opacity: 0.6 },
+              ]}
+            >
+              <Download size={15} color={colors.brandPrimary} />
+              <Text style={styles.outlineBtnText}>
+                {exporting
+                  ? t('profile.privacy.exporting')
+                  : t('profile.privacy.exportButton')}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Zona de perigo: Exclusão e Anonimização Real (Apple App Store / Google Play) */}
+          <View style={styles.dangerCard}>
+            <View style={styles.titleIconRow}>
+              <AlertTriangle size={17} color={colors.danger} />
+              <Text style={styles.dangerTitle}>
+                {t('profile.privacy.dangerTitle')}
+              </Text>
+            </View>
             <Text style={styles.mutedText}>
               {t('profile.privacy.dangerDesc')}
             </Text>
 
-            <View style={styles.field}>
-              <Text style={styles.label}>
-                {t('profile.privacy.confirmPasswordLabel')}
+            <View style={styles.retentionBox}>
+              <Text style={styles.retentionTitle}>
+                {t('profile.privacy.retentionTitle')}
               </Text>
-              <TextInput
-                value={deactivatePassword}
-                onChangeText={setDeactivatePassword}
-                secureTextEntry
-                placeholder={t('profile.privacy.confirmPasswordLabel')}
-                placeholderTextColor={colors.textMuted}
-                style={styles.input}
-              />
+              <Text style={styles.retentionItem}>
+                • {t('profile.privacy.retentionImmediate')}
+              </Text>
+              <Text style={styles.retentionItem}>
+                • {t('profile.privacy.retentionFiscal')}
+              </Text>
+              <Text style={styles.retentionItem}>
+                • {t('profile.privacy.retentionRecipients')}
+              </Text>
             </View>
 
+            {deactivateError ? (
+              <View style={styles.inlineErrorBox}>
+                <Text style={styles.inlineErrorText}>{deactivateError}</Text>
+                {deactivateBlocked ? (
+                  <View style={styles.blockedActionsRow}>
+                    <Pressable
+                      onPress={() => router.push('/(tabs)/orders')}
+                      style={({ pressed }) => [
+                        styles.blockedLinkBtn,
+                        pressed && { opacity: 0.8 },
+                      ]}
+                    >
+                      <Text style={styles.blockedLinkText}>
+                        {t('profile.privacy.goToOrdersLink')}
+                      </Text>
+                    </Pressable>
+                    {isSellerOrAdmin ? (
+                      <Pressable
+                        onPress={() => router.push('/seller')}
+                        style={({ pressed }) => [
+                          styles.blockedLinkBtn,
+                          pressed && { opacity: 0.8 },
+                        ]}
+                      >
+                        <Text style={styles.blockedLinkText}>
+                          {t('profile.privacy.goToSellerLink')}
+                        </Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
             <Pressable
-              disabled={deactivating}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: deactivateConsent }}
+              onPress={() => setDeactivateConsent((v) => !v)}
+              style={styles.consentRow}
+            >
+              {deactivateConsent ? (
+                <CheckSquare size={18} color={colors.danger} />
+              ) : (
+                <Square size={18} color={colors.danger} />
+              )}
+              <Text style={styles.consentText}>
+                {t('profile.privacy.deleteConsentLabel')}
+              </Text>
+            </Pressable>
+
+            <Animated.View style={[styles.field, deactivateShakeStyle]}>
+              <View style={styles.rowHeader}>
+                <Text style={styles.label}>
+                  {t('profile.privacy.confirmPasswordLabel')}
+                </Text>
+                <Pressable
+                  onPress={() => setShowDeactivatePwd((p) => !p)}
+                  accessibilityLabel={
+                    showDeactivatePwd
+                      ? t('auth.hidePassword')
+                      : t('auth.showPassword')
+                  }
+                >
+                  {showDeactivatePwd ? (
+                    <EyeOff size={16} color={colors.textMuted} />
+                  ) : (
+                    <Eye size={16} color={colors.textMuted} />
+                  )}
+                </Pressable>
+              </View>
+              <TextInput
+                value={deactivatePassword}
+                onChangeText={(v) => {
+                  setDeactivatePassword(v);
+                  if (deactivateError) setDeactivateError(null);
+                  if (deactivateBlocked) setDeactivateBlocked(false);
+                }}
+                secureTextEntry={!showDeactivatePwd}
+                placeholder={t('profile.privacy.confirmPasswordLabel')}
+                placeholderTextColor={colors.textMuted}
+                style={[
+                  styles.input,
+                  deactivateError ? styles.inputError : null,
+                ]}
+              />
+            </Animated.View>
+
+            <Pressable
+              disabled={!canSubmitDeletion}
               onPress={handleDeactivateAccount}
               style={({ pressed }) => [
                 styles.dangerBtn,
-                pressed && !deactivating && { opacity: 0.88, transform: [{ scale: 0.98 }] },
-                deactivating && { opacity: 0.6 },
+                pressed &&
+                  canSubmitDeletion && {
+                    opacity: 0.88,
+                    transform: [{ scale: 0.98 }],
+                  },
+                !canSubmitDeletion && { opacity: 0.5 },
               ]}
             >
               <Trash2 size={15} color="#ffffff" />
@@ -534,12 +674,13 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   dangerCard: {
-    backgroundColor: colors.surface,
+    marginTop: 12,
+    backgroundColor: '#fef2f2',
     borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#fecaca',
+    borderWidth: 1.5,
+    borderColor: '#fca5a5',
     padding: 15,
-    gap: 10,
+    gap: 11,
   },
   titleIconRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   sectionTitle: { fontSize: 15, fontWeight: '800', color: colors.textPrimary },
@@ -575,15 +716,68 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     lineHeight: 16,
   },
-  inlineErrorBox: {
-    backgroundColor: colors.dangerBg,
+  retentionBox: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#fecaca',
     borderRadius: 6,
     padding: 10,
+    gap: 5,
+  },
+  retentionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#991b1b',
+  },
+  retentionItem: {
+    fontSize: 11,
+    color: '#7f1d1d',
+    lineHeight: 16,
+  },
+  consentRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    paddingVertical: 4,
+  },
+  consentText: {
+    flex: 1,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#7f1d1d',
+    lineHeight: 17,
+  },
+  inlineErrorBox: {
+    backgroundColor: colors.dangerBg,
+    borderWidth: 1,
+    borderColor: '#fca5a5',
+    borderRadius: 6,
+    padding: 10,
+    gap: 8,
   },
   inlineErrorText: {
     color: colors.danger,
     fontSize: 12,
     fontWeight: '600',
+    lineHeight: 17,
+  },
+  blockedActionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  blockedLinkBtn: {
+    borderWidth: 1,
+    borderColor: colors.danger,
+    backgroundColor: '#ffffff',
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+  },
+  blockedLinkText: {
+    color: colors.danger,
+    fontSize: 12,
+    fontWeight: '700',
   },
   field: { gap: 5 },
   label: { fontSize: 12, fontWeight: '700', color: colors.textPrimary },
@@ -602,6 +796,7 @@ const styles = StyleSheet.create({
     color: colors.brandPrimary,
   },
   input: {
+    backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.border,
     borderRadius: 6,

@@ -70,13 +70,33 @@ describe('Localization files (ht, fr, en, pt)', () => {
       expect(locale.payment).toHaveProperty('recovery');
       expect(locale.admin.tabs).toHaveProperty('withdrawals');
       expect(locale.admin.tabs).toHaveProperty('refunds');
+      expect(locale.admin.tabs).toHaveProperty('audit');
       expect(locale.admin).toHaveProperty('withdrawals');
       expect(locale.admin).toHaveProperty('refunds');
       expect(locale.admin).toHaveProperty('emailUsage');
+      expect(locale.admin).toHaveProperty('audit');
+      expect(locale.admin).toHaveProperty('exports');
+      expect(Object.keys(locale.admin.audit.actions)).toHaveLength(19);
+      expect(locale.admin.audit.errors).toHaveProperty('EXPORT_LINK_EXPIRED');
+      expect(locale.admin.audit.errors).toHaveProperty('EXPORT_ALREADY_USED');
+      expect(locale.admin.audit.errors).toHaveProperty('INVALID_EXPORT_TOKEN');
+      expect(locale.admin.audit.errors).toHaveProperty('EXPORT_NOT_FOUND');
+      expect(locale.admin.audit.errors).toHaveProperty('RATE_LIMITED');
+      expect(locale.admin.audit.errors).toHaveProperty(
+        'MFA_VERIFICATION_REQUIRED'
+      );
       expect(locale.auth).toHaveProperty('passwordRulesHint');
       expect(locale.auth.errors).toHaveProperty('CAPTCHA_FAILED');
       expect(locale.auth.errors).toHaveProperty('RATE_LIMITED');
       expect(locale.profile.privacy).toHaveProperty('marketingEmailsTitle');
+      expect(locale.profile.privacy).toHaveProperty('reportIncludes');
+      expect(locale.profile.privacy).toHaveProperty('retentionImmediate');
+      expect(locale.profile.privacy).toHaveProperty('retentionFiscal');
+      expect(locale.profile.privacy).toHaveProperty('retentionRecipients');
+      expect(locale.profile.privacy).toHaveProperty('deleteConsentLabel');
+      expect(locale.profile.errors).toHaveProperty(
+        'ACCOUNT_DELETION_BLOCKED_PENDING_OBLIGATIONS'
+      );
       expect(locale.upload).toHaveProperty('uploadingProgress');
       expect(locale.upload.errors).toHaveProperty('INVALID_FILE_TYPE');
       expect(locale.upload.errors).toHaveProperty('FILE_TOO_LARGE');
