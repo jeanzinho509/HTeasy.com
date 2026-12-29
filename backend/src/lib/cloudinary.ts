@@ -1,46 +1,97 @@
+import crypto from 'node:crypto';
 import { v2 as cloudinary } from 'cloudinary';
 import { AppError } from './appError';
+import { redactForLog } from './logRedactor';
+
+export const CLOUDINARY_TIMEOUT_MS = 15_000;
 
 export function isCloudinaryConfigured(): boolean {
   return Boolean(
-    process.env.CLOUDINARY_CLOUD_NAME &&
-      process.env.CLOUDINARY_API_KEY &&
-      process.env.CLOUDINARY_API_SECRET
+    process.env.CLOUDINARY_CLOUD_NAME?.trim() &&
+      process.env.CLOUDINARY_API_KEY?.trim() &&
+      process.env.CLOUDINARY_API_SECRET?.trim()
   );
 }
 
-let configured = false;
+let lastConfigSignature = '';
 
 function ensureConfigured() {
-  if (configured) return;
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim() || '';
+  const apiKey = process.env.CLOUDINARY_API_KEY?.trim() || '';
+  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim() || '';
+  const signature = `${cloudName}:${apiKey}:${apiSecret.length}`;
+  if (signature === lastConfigSignature && cloudName) return;
+
   cloudinary.config({
-    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-    api_key: process.env.CLOUDINARY_API_KEY,
-    api_secret: process.env.CLOUDINARY_API_SECRET,
+    cloud_name: cloudName,
+    api_key: apiKey,
+    api_secret: apiSecret,
     secure: true,
   });
-  configured = true;
+  lastConfigSignature = signature;
 }
 
-export async function uploadMediaToCloudinary(
+export interface UploadMediaOptions {
+  resourceType?: 'image' | 'video' | 'raw';
+  folder?: string;
+  publicId?: string;
+  format?: string;
+  accessType?: 'upload' | 'authenticated';
+}
+
+export interface CloudinaryUploadResult {
+  secureUrl: string;
+  publicId: string;
+  resourceType: 'image' | 'video' | 'raw';
+}
+
+export async function uploadBufferToCloudinary(
   buffer: Buffer,
-  resourceType: 'image' | 'video' = 'image',
-  folder = 'hteasy'
-): Promise<string> {
+  options: UploadMediaOptions = {}
+): Promise<CloudinaryUploadResult> {
   ensureConfigured();
 
+  const resourceType = options.resourceType ?? 'image';
+  const folder = options.folder ?? 'hteasy';
+  const publicId = options.publicId ?? crypto.randomUUID();
+  const accessType = options.accessType ?? 'upload';
+
   return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(
+        new AppError(
+          'UPLOAD_TIMEOUT',
+          'Telechajman fichye a pran twòp tan. Eseye ankò.',
+          504
+        )
+      );
+    }, CLOUDINARY_TIMEOUT_MS);
+
     const stream = cloudinary.uploader.upload_stream(
       {
         folder,
+        public_id: publicId,
         resource_type: resourceType,
-        ...(resourceType === 'image'
-          ? { transformation: [{ quality: 'auto', fetch_format: 'auto' }] }
-          : {}),
+        type: accessType,
+        overwrite: false,
+        unique_filename: false,
+        use_filename: false,
+        timeout: CLOUDINARY_TIMEOUT_MS,
+        ...(options.format ? { format: options.format } : {}),
       },
       (error, result) => {
-        if (error || !result?.secure_url) {
-          console.error('Erro no upload para Cloudinary:', error);
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+
+        if (error || !result?.secure_url || !result?.public_id) {
+          console.error(
+            '[HTEasy Cloudinary] Upload failed:',
+            redactForLog(error)
+          );
           reject(
             new AppError(
               'UPLOAD_ERROR',
@@ -50,17 +101,102 @@ export async function uploadMediaToCloudinary(
           );
           return;
         }
-        resolve(result.secure_url);
+
+        resolve({
+          secureUrl: result.secure_url,
+          publicId: result.public_id,
+          resourceType,
+        });
       }
     );
+
+    stream.on('error', (streamErr) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      console.error(
+        '[HTEasy Cloudinary] Stream error:',
+        redactForLog(streamErr)
+      );
+      reject(
+        new AppError(
+          'UPLOAD_ERROR',
+          'Nou pa t ka sove fichye a sou sèvè a. Eseye ankò.',
+          502
+        )
+      );
+    });
 
     stream.end(buffer);
   });
 }
 
+export async function uploadMediaToCloudinary(
+  buffer: Buffer,
+  resourceType: 'image' | 'video' = 'image',
+  folder = 'hteasy',
+  publicId?: string
+): Promise<string> {
+  const result = await uploadBufferToCloudinary(buffer, {
+    resourceType,
+    folder,
+    publicId,
+    accessType: 'upload',
+  });
+  return result.secureUrl;
+}
+
 export async function uploadImageToCloudinary(
   buffer: Buffer,
-  folder = 'hteasy'
+  folder = 'hteasy',
+  publicId?: string
 ): Promise<string> {
-  return uploadMediaToCloudinary(buffer, 'image', folder);
+  return uploadMediaToCloudinary(buffer, 'image', folder, publicId);
+}
+
+/**
+ * Envia documento privado (KYC/comprovante) em área autenticada no Cloudinary.
+ */
+export async function uploadPrivateDocumentToCloudinary(
+  buffer: Buffer,
+  options: { resourceType: 'image' | 'raw'; format: 'webp' | 'pdf' }
+): Promise<{ storageKey: string; resourceType: 'image' | 'raw' }> {
+  const result = await uploadBufferToCloudinary(buffer, {
+    resourceType: options.resourceType,
+    folder: 'hteasy-private/documents',
+    publicId: crypto.randomUUID(),
+    format: options.format,
+    accessType: 'authenticated',
+  });
+  return {
+    storageKey: result.publicId,
+    resourceType: options.resourceType,
+  };
+}
+
+/**
+ * Gera URL assinada de curta duração (padrão 120s) para documento privado no Cloudinary.
+ */
+export function generatePrivateCloudinarySignedUrl(
+  storageKey: string,
+  mimeType: string,
+  expiresInSeconds = 120
+): { url: string; expiresAt: Date } {
+  ensureConfigured();
+  const expiresAtEpoch = Math.floor(Date.now() / 1000) + expiresInSeconds;
+  const isPdf = mimeType === 'application/pdf';
+  const format = isPdf ? 'pdf' : 'webp';
+  const resourceType = isPdf ? 'raw' : 'image';
+
+  const url = cloudinary.utils.private_download_url(storageKey, format, {
+    resource_type: resourceType,
+    type: 'authenticated',
+    expires_at: expiresAtEpoch,
+    attachment: true,
+  });
+
+  return {
+    url,
+    expiresAt: new Date(expiresAtEpoch * 1000),
+  };
 }

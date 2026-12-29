@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { profileService } from '../services/profile.service';
 import { ALL_PAYMENT_PROVIDERS } from '../lib/payments';
+import { assertAllowedMediaUrl } from '../lib/mediaUrlValidator';
 
 const optionalString = z.string().trim().max(250).nullable().optional();
 
@@ -23,8 +24,7 @@ const updateProfileSchema = z.object({
   avatarUrl: z
     .string()
     .trim()
-    .url('URL foto a pa valid.')
-    .or(z.literal(''))
+    .max(2048)
     .nullable()
     .optional(),
   taxAddress: optionalString,
@@ -112,6 +112,9 @@ export const profileController = {
   async update(req: Request, res: Response, next: NextFunction) {
     try {
       const data = updateProfileSchema.parse(req.body);
+      if (typeof data.avatarUrl === 'string' && data.avatarUrl.length > 0) {
+        data.avatarUrl = assertAllowedMediaUrl(data.avatarUrl);
+      }
       const user = await profileService.updateProfile(req.user!.id, data);
       return res.json({ user });
     } catch (err) {
