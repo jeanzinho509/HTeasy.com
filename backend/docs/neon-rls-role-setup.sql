@@ -16,6 +16,8 @@
 GRANT USAGE ON SCHEMA public TO hteasy_app_runtime;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO hteasy_app_runtime;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO hteasy_app_runtime;
+GRANT EXECUTE ON FUNCTION public.rls_is_order_buyer(TEXT) TO hteasy_app_runtime;
+GRANT EXECUTE ON FUNCTION public.rls_is_order_seller(TEXT) TO hteasy_app_runtime;
 
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
   GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO hteasy_app_runtime;

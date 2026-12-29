@@ -446,6 +446,39 @@ CREATE POLICY "email_verification_codes_owner_or_admin" ON "email_verification_c
     );
 
 -- --- C. Shared Order / Payment / Shipment / Refund Tables ---
+-- Helper functions break PostgreSQL 42P17 infinite recursion between orders and order_items
+-- under NOBYPASSRLS roles while reading app.current_user_id strictly from session config.
+
+CREATE OR REPLACE FUNCTION public.rls_is_order_buyer(p_order_id TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM "orders" o
+        WHERE o."id" = p_order_id
+          AND o."buyer_id" = NULLIF(current_setting('app.current_user_id', true), '')
+    );
+$$;
+
+CREATE OR REPLACE FUNCTION public.rls_is_order_seller(p_order_id TEXT)
+RETURNS BOOLEAN
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+    SELECT EXISTS (
+        SELECT 1
+        FROM "order_items" oi
+        JOIN "products" p ON p."id" = oi."product_id"
+        WHERE oi."order_id" = p_order_id
+          AND p."seller_id" = NULLIF(current_setting('app.current_user_id', true), '')
+    );
+$$;
 
 ALTER TABLE "orders" ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "orders_participant_or_admin" ON "orders";
@@ -455,25 +488,13 @@ CREATE POLICY "orders_participant_or_admin" ON "orders"
         "buyer_id" = NULLIF(current_setting('app.current_user_id', true), '')
         OR current_setting('app.current_user_role', true) = 'ADMIN'
         OR current_setting('app.rls_bypass', true) = 'true'
-        OR EXISTS (
-            SELECT 1
-            FROM "order_items" oi
-            JOIN "products" p ON p."id" = oi."product_id"
-            WHERE oi."order_id" = "orders"."id"
-              AND p."seller_id" = NULLIF(current_setting('app.current_user_id', true), '')
-        )
+        OR public.rls_is_order_seller("id")
     )
     WITH CHECK (
         "buyer_id" = NULLIF(current_setting('app.current_user_id', true), '')
         OR current_setting('app.current_user_role', true) = 'ADMIN'
         OR current_setting('app.rls_bypass', true) = 'true'
-        OR EXISTS (
-            SELECT 1
-            FROM "order_items" oi
-            JOIN "products" p ON p."id" = oi."product_id"
-            WHERE oi."order_id" = "orders"."id"
-              AND p."seller_id" = NULLIF(current_setting('app.current_user_id', true), '')
-        )
+        OR public.rls_is_order_seller("id")
     );
 
 ALTER TABLE "order_items" ENABLE ROW LEVEL SECURITY;
@@ -483,25 +504,13 @@ CREATE POLICY "order_items_participant_or_admin" ON "order_items"
     USING (
         current_setting('app.rls_bypass', true) = 'true'
         OR current_setting('app.current_user_role', true) = 'ADMIN'
-        OR EXISTS (
-            SELECT 1 FROM "orders" o
-            WHERE o."id" = "order_items"."order_id"
-              AND o."buyer_id" = NULLIF(current_setting('app.current_user_id', true), '')
-        )
-        OR EXISTS (
-            SELECT 1 FROM "products" p
-            WHERE p."id" = "order_items"."product_id"
-              AND p."seller_id" = NULLIF(current_setting('app.current_user_id', true), '')
-        )
+        OR public.rls_is_order_buyer("order_id")
+        OR public.rls_is_order_seller("order_id")
     )
     WITH CHECK (
         current_setting('app.rls_bypass', true) = 'true'
         OR current_setting('app.current_user_role', true) = 'ADMIN'
-        OR EXISTS (
-            SELECT 1 FROM "orders" o
-            WHERE o."id" = "order_items"."order_id"
-              AND o."buyer_id" = NULLIF(current_setting('app.current_user_id', true), '')
-        )
+        OR public.rls_is_order_buyer("order_id")
     );
 
 ALTER TABLE "payments" ENABLE ROW LEVEL SECURITY;
@@ -511,29 +520,13 @@ CREATE POLICY "payments_participant_or_admin" ON "payments"
     USING (
         current_setting('app.rls_bypass', true) = 'true'
         OR current_setting('app.current_user_role', true) = 'ADMIN'
-        OR EXISTS (
-            SELECT 1 FROM "orders" o
-            WHERE o."id" = "payments"."order_id"
-              AND (
-                  o."buyer_id" = NULLIF(current_setting('app.current_user_id', true), '')
-                  OR EXISTS (
-                      SELECT 1
-                      FROM "order_items" oi
-                      JOIN "products" p ON p."id" = oi."product_id"
-                      WHERE oi."order_id" = o."id"
-                        AND p."seller_id" = NULLIF(current_setting('app.current_user_id', true), '')
-                  )
-              )
-        )
+        OR public.rls_is_order_buyer("order_id")
+        OR public.rls_is_order_seller("order_id")
     )
     WITH CHECK (
         current_setting('app.rls_bypass', true) = 'true'
         OR current_setting('app.current_user_role', true) = 'ADMIN'
-        OR EXISTS (
-            SELECT 1 FROM "orders" o
-            WHERE o."id" = "payments"."order_id"
-              AND o."buyer_id" = NULLIF(current_setting('app.current_user_id', true), '')
-        )
+        OR public.rls_is_order_buyer("order_id")
     );
 
 ALTER TABLE "shipments" ENABLE ROW LEVEL SECURITY;
@@ -543,35 +536,13 @@ CREATE POLICY "shipments_participant_or_admin" ON "shipments"
     USING (
         current_setting('app.rls_bypass', true) = 'true'
         OR current_setting('app.current_user_role', true) = 'ADMIN'
-        OR EXISTS (
-            SELECT 1 FROM "orders" o
-            WHERE o."id" = "shipments"."order_id"
-              AND (
-                  o."buyer_id" = NULLIF(current_setting('app.current_user_id', true), '')
-                  OR EXISTS (
-                      SELECT 1
-                      FROM "order_items" oi
-                      JOIN "products" p ON p."id" = oi."product_id"
-                      WHERE oi."order_id" = o."id"
-                        AND p."seller_id" = NULLIF(current_setting('app.current_user_id', true), '')
-                  )
-              )
-        )
+        OR public.rls_is_order_buyer("order_id")
+        OR public.rls_is_order_seller("order_id")
     )
     WITH CHECK (
         current_setting('app.rls_bypass', true) = 'true'
         OR current_setting('app.current_user_role', true) = 'ADMIN'
-        OR EXISTS (
-            SELECT 1 FROM "orders" o
-            WHERE o."id" = "shipments"."order_id"
-              AND EXISTS (
-                  SELECT 1
-                  FROM "order_items" oi
-                  JOIN "products" p ON p."id" = oi."product_id"
-                  WHERE oi."order_id" = o."id"
-                    AND p."seller_id" = NULLIF(current_setting('app.current_user_id', true), '')
-              )
-        )
+        OR public.rls_is_order_seller("order_id")
     );
 
 ALTER TABLE "refund_requests" ENABLE ROW LEVEL SECURITY;
@@ -582,14 +553,8 @@ CREATE POLICY "refund_requests_participant_or_admin" ON "refund_requests"
         "requested_by_id" = NULLIF(current_setting('app.current_user_id', true), '')
         OR current_setting('app.current_user_role', true) = 'ADMIN'
         OR current_setting('app.rls_bypass', true) = 'true'
-        OR EXISTS (
-            SELECT 1
-            FROM "orders" o
-            JOIN "order_items" oi ON oi."order_id" = o."id"
-            JOIN "products" p ON p."id" = oi."product_id"
-            WHERE o."id" = "refund_requests"."order_id"
-              AND p."seller_id" = NULLIF(current_setting('app.current_user_id', true), '')
-        )
+        OR public.rls_is_order_buyer("order_id")
+        OR public.rls_is_order_seller("order_id")
     )
     WITH CHECK (
         "requested_by_id" = NULLIF(current_setting('app.current_user_id', true), '')

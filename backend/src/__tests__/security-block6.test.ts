@@ -93,6 +93,21 @@ describe('Security Block 6 - 100% RLS Coverage, AuditLog, Real Account Anonymiza
       expect(migrationSql).not.toMatch(/\bALTER\s+ROLE\b/i);
       expect(migrationSql).not.toMatch(/\bFORCE\s+ROW\s+LEVEL\s+SECURITY\b/i);
 
+      // Evita recursão infinita 42P17 entre orders e order_items via funções SECURITY DEFINER
+      expect(migrationSql).toMatch(
+        /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.rls_is_order_buyer\s*\(\s*p_order_id\s+TEXT\s*\)\s*RETURNS\s+BOOLEAN[\s\S]*?STABLE[\s\S]*?SECURITY\s+DEFINER[\s\S]*?SET\s+search_path\s*=\s*public/i
+      );
+      expect(migrationSql).toMatch(
+        /CREATE\s+OR\s+REPLACE\s+FUNCTION\s+public\.rls_is_order_seller\s*\(\s*p_order_id\s+TEXT\s*\)\s*RETURNS\s+BOOLEAN[\s\S]*?STABLE[\s\S]*?SECURITY\s+DEFINER[\s\S]*?SET\s+search_path\s*=\s*public/i
+      );
+
+      const ordersPolicyMatch = migrationSql.match(
+        /CREATE\s+POLICY\s+"orders_participant_or_admin"\s+ON\s+"orders"([\s\S]*?);/i
+      );
+      expect(ordersPolicyMatch).not.toBeNull();
+      expect(ordersPolicyMatch![1]).toContain('public.rls_is_order_seller("id")');
+      expect(ordersPolicyMatch![1]).not.toMatch(/FROM\s+"order_items"/i);
+
       for (const table of allTables) {
         const enableRegex = new RegExp(
           `ALTER\\s+TABLE\\s+"${table}"\\s+ENABLE\\s+ROW\\s+LEVEL\\s+SECURITY\\s*;`,
@@ -385,6 +400,7 @@ describe('Security Block 6 - 100% RLS Coverage, AuditLog, Real Account Anonymiza
         sensitiveChangeRequest: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
         emailVerificationCode: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
         passwordResetToken: { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        sellerApplication: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
         payoutAccount: {
           deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
           updateMany: vi.fn().mockResolvedValue({ count: 0 }),
@@ -425,10 +441,11 @@ describe('Security Block 6 - 100% RLS Coverage, AuditLog, Real Account Anonymiza
         })
       );
 
-      // Verifica limpeza de dados descartáveis, KYC, contas de saque e desativação de produtos
+      // Verifica limpeza de dados descartáveis, KYC, sellerApplication, contas de saque e desativação de produtos
       expect(txSpies.address.deleteMany).toHaveBeenCalledWith({ where: { userId } });
       expect(txSpies.cartItem.deleteMany).toHaveBeenCalledWith({ where: { cartId: 'cart-1' } });
       expect(txSpies.cart.delete).toHaveBeenCalledWith({ where: { id: 'cart-1' } });
+      expect(txSpies.sellerApplication.deleteMany).toHaveBeenCalledWith({ where: { userId } });
       expect(txSpies.privateDocument.deleteMany).toHaveBeenCalledWith({ where: { ownerId: userId } });
       expect(txSpies.payoutAccount.deleteMany).toHaveBeenCalled();
       expect(txSpies.product.updateMany).toHaveBeenCalledWith({

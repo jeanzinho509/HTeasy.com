@@ -1059,6 +1059,7 @@ export const profileService = {
       await tx.sensitiveChangeRequest.deleteMany({ where: { userId } });
       await tx.emailVerificationCode.deleteMany({ where: { userId } });
       await tx.passwordResetToken.deleteMany({ where: { userId } });
+      await tx.sellerApplication.deleteMany({ where: { userId } });
       await tx.privateDocument.deleteMany({ where: { ownerId: userId } });
 
       // Remove contas de saque sem histórico financeiro vinculado; anonimiza quaisquer referenciadas
