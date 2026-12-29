@@ -89,13 +89,20 @@ app.use(
     },
   })
 );
-app.use(
-  '/uploads',
-  express.static(uploadsDir, {
-    dotfiles: 'ignore',
-    index: false,
-  })
-);
+if (process.env.NODE_ENV !== 'production') {
+  app.use(
+    '/uploads',
+    express.static(uploadsDir, {
+      dotfiles: 'ignore',
+      index: false,
+      setHeaders: (res) => {
+        res.setHeader('X-Content-Type-Options', 'nosniff');
+        res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+        res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+      },
+    })
+  );
+}
 
 app.use('/api', apiLimiter);
 app.use('/api/auth/login', authLimiter);

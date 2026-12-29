@@ -137,6 +137,7 @@ model User {
   reviewedWithdrawals        WithdrawalRequest[]      @relation("WithdrawalReviewer")
   requestedRefunds           RefundRequest[]          @relation("RefundRequester")
   reviewedRefunds            RefundRequest[]          @relation("RefundReviewer")
+  privateDocuments           PrivateDocument[]
 
   @@map("users")
 }
@@ -710,4 +711,36 @@ model EmailDailyUsage {
   updatedAt         DateTime  @updatedAt @map("updated_at")
 
   @@map("email_daily_usage")
+}
+
+enum PrivateDocumentPurpose {
+  KYC_ID
+  KYC_SELFIE
+  PROOF_OF_ADDRESS
+  DISPUTE_EVIDENCE
+}
+
+enum DocumentScanStatus {
+  CLEAN
+  QUARANTINED
+  SCAN_SKIPPED_DEV
+}
+
+model PrivateDocument {
+  id              String                 @id @default(uuid())
+  ownerId         String                 @map("owner_id")
+  purpose         PrivateDocumentPurpose
+  storageProvider String                 @map("storage_provider")
+  storageKey      String                 @map("storage_key")
+  mimeType        String                 @map("mime_type")
+  sizeBytes       Int                    @map("size_bytes")
+  sha256          String
+  scanStatus      DocumentScanStatus     @default(CLEAN) @map("scan_status")
+  createdAt       DateTime               @default(now()) @map("created_at")
+
+  owner User @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+
+  @@index([ownerId, createdAt])
+  @@index([purpose, createdAt])
+  @@map("private_documents")
 }
