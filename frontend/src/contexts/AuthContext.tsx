@@ -28,6 +28,8 @@ export interface RegisterInput {
   phone?: string;
   password: string;
   wantsToSell?: boolean;
+  acceptTerms: boolean;
+  isAdultConfirmed: boolean;
   captchaToken?: string;
 }
 

@@ -76,7 +76,8 @@ describe('Localization files (ht, fr, en, pt)', () => {
       expect(locale.admin).toHaveProperty('emailUsage');
       expect(locale.admin).toHaveProperty('audit');
       expect(locale.admin).toHaveProperty('exports');
-      expect(Object.keys(locale.admin.audit.actions)).toHaveLength(19);
+      expect(Object.keys(locale.admin.audit.actions)).toHaveLength(20);
+      expect(locale.admin.audit.actions).toHaveProperty('TERMS_ACCEPTED');
       expect(locale.admin.audit.errors).toHaveProperty('EXPORT_LINK_EXPIRED');
       expect(locale.admin.audit.errors).toHaveProperty('EXPORT_ALREADY_USED');
       expect(locale.admin.audit.errors).toHaveProperty('INVALID_EXPORT_TOKEN');
@@ -86,8 +87,16 @@ describe('Localization files (ht, fr, en, pt)', () => {
         'MFA_VERIFICATION_REQUIRED'
       );
       expect(locale.auth).toHaveProperty('passwordRulesHint');
+      expect(locale.auth).toHaveProperty('legal');
+      expect(locale.auth.legal).toHaveProperty('adultConfirmationLabel');
       expect(locale.auth.errors).toHaveProperty('CAPTCHA_FAILED');
       expect(locale.auth.errors).toHaveProperty('RATE_LIMITED');
+      expect(locale.auth.errors).toHaveProperty('TERMS_ACCEPTANCE_REQUIRED');
+      expect(locale.auth.errors).toHaveProperty('ADULT_CONFIRMATION_REQUIRED');
+      expect(locale.cart).toHaveProperty('refundPolicyTitle');
+      expect(locale.cart).toHaveProperty('refundPolicyPreShip');
+      expect(locale.cart).toHaveProperty('refundPolicyPostDelivery');
+      expect(locale.cart).toHaveProperty('refundPolicyDispute');
       expect(locale.profile.privacy).toHaveProperty('marketingEmailsTitle');
       expect(locale.profile.privacy).toHaveProperty('reportIncludes');
       expect(locale.profile.privacy).toHaveProperty('retentionImmediate');

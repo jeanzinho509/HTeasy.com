@@ -183,7 +183,9 @@
       "VERIFICATION_COOLDOWN": "Aguarde 1 minuto antes de solicitar um novo código.",
       "INVALID_OR_EXPIRED_TOKEN": "O link de redefinição é inválido ou expirou.",
       "CAPTCHA_FAILED": "A verificação anti-robô falhou. Confirme e tente novamente.",
-      "RATE_LIMITED": "Muitas tentativas em sequência. Aguarde alguns minutos antes de tentar novamente."
+      "RATE_LIMITED": "Muitas tentativas em sequência. Aguarde alguns minutos antes de tentar novamente.",
+      "TERMS_ACCEPTANCE_REQUIRED": "Você precisa aceitar os Termos de Uso e a Política de Privacidade.",
+      "ADULT_CONFIRMATION_REQUIRED": "Você precisa confirmar que tem 18 anos ou mais para criar uma conta."
     },
     "phoneLabel": "Número de telefone (WhatsApp)",
     "phonePlaceholder": "+509 3712-3456",
@@ -192,7 +194,12 @@
     "captchaLabel": "Verificação de segurança",
     "captchaRequiredHint": "Confirme a verificação anti-robô antes de enviar o formulário.",
     "captchaLoadError": "Não foi possível carregar a verificação de segurança. Tente novamente.",
-    "sellerOnboardingNote": "Após criar sua conta, vamos guiar você no cadastro de vendedor e na ativação do 2FA para aprovação."
+    "sellerOnboardingNote": "Após criar sua conta, vamos guiar você no cadastro de vendedor e na ativação do 2FA para aprovação.",
+    "legal": {
+      "acceptPrefix": "Li e concordo com os",
+      "andWord": "e a",
+      "adultConfirmationLabel": "Confirmo que tenho 18 anos ou mais."
+    }
   },
   "catalog": {
     "title": "Catálogo de Produtos",
@@ -288,7 +295,12 @@
       "RECIPIENT_REQUIRED": "Informe o nome e o telefone da pessoa no Haiti.",
       "VALIDATION_ERROR": "Verifique os dados do endereço e do destinatário.",
       "GENERIC": "Não foi possível processar sua solicitação. Tente novamente."
-    }
+    },
+    "refundPolicyTitle": "Política de reembolso, entrega e disputa",
+    "refundPolicyPreShip": "Cancelamento antes do envio gera reembolso automático na origem do pagamento.",
+    "refundPolicyPostDelivery": "Após a entrega ou retirada, o valor permanece protegido em retenção segura de 48h para conferência.",
+    "refundPolicyDispute": "Em caso de problema após a entrega, a equipe HTEasy analisa e faz a mediação da disputa.",
+    "refundPolicyLink": "Ver termos completos"
   },
   "profile": {
     "title": "Meu Perfil",
@@ -990,7 +1002,8 @@
         "PRIVATE_DOCUMENT_ACCESSED": "Documento privado KYC acessado",
         "USER_DATA_EXPORTED": "Dados do usuário exportados",
         "ADMIN_DATA_EXPORTED": "Exportação administrativa criada",
-        "ACCOUNT_DELETED_ANONYMIZED": "Conta excluída e anonimizada"
+        "ACCOUNT_DELETED_ANONYMIZED": "Conta excluída e anonimizada",
+        "TERMS_ACCEPTED": "Termos e privacidade aceitos"
       },
       "errors": {
         "EXPORT_LINK_EXPIRED": "Este link de exportação expirou (validade de 5 minutos). Gere uma nova exportação.",

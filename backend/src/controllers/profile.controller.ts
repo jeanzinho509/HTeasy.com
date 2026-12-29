@@ -31,7 +31,7 @@ const updateProfileSchema = z.object({
     .optional(),
   taxAddress: optionalString,
   preferredPaymentProvider: z.enum(ALL_PAYMENT_PROVIDERS).nullable().optional(),
-});
+}).strict();
 
 const addressSchema = z.object({
   label: z

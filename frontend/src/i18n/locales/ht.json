@@ -185,14 +185,21 @@
       "INVALID_OR_EXPIRED_CODE": "Kòd verifikasyon an pa kòrèk oswa li ekspire.",
       "VERIFICATION_COOLDOWN": "Tanpri tann 1 minit anvan ou mande yon nouvo kòd.",
       "CAPTCHA_FAILED": "Verifikasyon sekirite anti-wobo a echwe. Konfime epi eseye ankò.",
-      "RATE_LIMITED": "Ou voye twòp demann. Tanpri tann kèk minit anvan ou eseye ankò."
+      "RATE_LIMITED": "Ou voye twòp demann. Tanpri tann kèk minit anvan ou eseye ankò.",
+      "TERMS_ACCEPTANCE_REQUIRED": "Ou dwe aksepte Kondisyon Itilizasyon yo ak Politik Konfidansyalite a.",
+      "ADULT_CONFIRMATION_REQUIRED": "Ou dwe konfime ou gen 18 an oswa plis pou kreye yon kont."
     },
     "passwordRulesHint": "Omwen 8 karaktè. Ou ka kole yon modpas depi nan jestyonè ou.",
     "optionalTag": "opsyonèl",
     "captchaLabel": "Verifikasyon sekirite",
     "captchaRequiredHint": "Konfime verifikasyon anti-wobo a anvan ou voye fòm nan.",
     "captchaLoadError": "Nou pa t ka chaje verifikasyon sekirite a. Re-eseye.",
-    "sellerOnboardingNote": "Apre ou kreye kont ou an, n ap gide ou pou konplete dosye vandè ou a ak 2FA pou apwobasyon."
+    "sellerOnboardingNote": "Apre ou kreye kont ou an, n ap gide ou pou konplete dosye vandè ou a ak 2FA pou apwobasyon.",
+    "legal": {
+      "acceptPrefix": "Mwen li epi mwen aksepte",
+      "andWord": "ak",
+      "adultConfirmationLabel": "Mwen konfime mwen gen 18 an oswa plis."
+    }
   },
   "catalog": {
     "title": "Katalòg Pwodwi yo",
@@ -288,7 +295,12 @@
       "RECIPIENT_REQUIRED": "Antre non ak nimewo telefòn moun an Ayiti ki pral resevwa oswa retire kòmand la.",
       "VALIDATION_ERROR": "Tanpri verifye enfòmasyon adrès ak moun k ap resevwa a.",
       "GENERIC": "Nou pa t ka trete demann lan. Tanpri eseye ankò."
-    }
+    },
+    "refundPolicyTitle": "Politik ranbousman, livrezon ak dispit",
+    "refundPolicyPreShip": "Anilasyon anvan vandè a voye kòmand lan jenere ranbousman otomatik nan sous peman an.",
+    "refundPolicyPostDelivery": "Apre livrezon oswa retrè, peman an rete pwoteje nan escrow epi ou gen 48 èdtan pou verifye pwodwi a.",
+    "refundPolicyDispute": "Si gen pwoblèm apre livrezon, ekip HTEasy a analize dispit la epi medye ranbousman an.",
+    "refundPolicyLink": "Li kondisyon konplè yo"
   },
   "profile": {
     "title": "Pwofil Mwen",
@@ -990,7 +1002,8 @@
         "PRIVATE_DOCUMENT_ACCESSED": "Dokiman prive KYC konsilte",
         "USER_DATA_EXPORTED": "Done itilizatè ekspòte",
         "ADMIN_DATA_EXPORTED": "Ekspòtasyon administratè kreye",
-        "ACCOUNT_DELETED_ANONYMIZED": "Kont efase ak anonimize"
+        "ACCOUNT_DELETED_ANONYMIZED": "Kont efase ak anonimize",
+        "TERMS_ACCEPTED": "Kondisyon ak konfidansyalite aksepte"
       },
       "errors": {
         "EXPORT_LINK_EXPIRED": "Lyen ekspòtasyon sa a ekspire (validite 5 minit). Kreye yon nouvo ekspòtasyon.",

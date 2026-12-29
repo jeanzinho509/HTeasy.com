@@ -29,6 +29,8 @@ export function RegisterPage({ turnstileSiteKey }: RegisterPageProps = {}) {
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [wantsToSell, setWantsToSell] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [isAdultConfirmed, setIsAdultConfirmed] = useState(false);
   const [captchaToken, setCaptchaToken] = useState('');
   const [captchaResetSignal, setCaptchaResetSignal] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +40,18 @@ export function RegisterPage({ turnstileSiteKey }: RegisterPageProps = {}) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     if (submitLockRef.current) return;
+
+    if (!acceptTerms) {
+      setError(t('auth.errors.TERMS_ACCEPTANCE_REQUIRED'));
+      triggerShake();
+      return;
+    }
+
+    if (!isAdultConfirmed) {
+      setError(t('auth.errors.ADULT_CONFIRMATION_REQUIRED'));
+      triggerShake();
+      return;
+    }
 
     if (turnstileActive && !captchaToken) {
       setError(t('auth.captchaRequiredHint'));
@@ -55,6 +69,8 @@ export function RegisterPage({ turnstileSiteKey }: RegisterPageProps = {}) {
         phone: phone.trim() || undefined,
         password,
         wantsToSell,
+        acceptTerms: true,
+        isAdultConfirmed: true,
         ...(captchaToken ? { captchaToken } : {}),
       });
 
@@ -214,6 +230,67 @@ export function RegisterPage({ turnstileSiteKey }: RegisterPageProps = {}) {
             </div>
           </label>
 
+          {/* Aceite legal obrigatório: Termos, Privacidade e Idade Mínima (18+) */}
+          <div className="space-y-2.5 rounded-lg border border-gray-200 bg-gray-50/60 p-3.5">
+            <div className="flex items-start gap-2.5">
+              <input
+                id="register-accept-terms"
+                type="checkbox"
+                required
+                checked={acceptTerms}
+                onChange={(e) => {
+                  setAcceptTerms(e.target.checked);
+                  if (error) setError(null);
+                }}
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand-primary"
+              />
+              <label
+                htmlFor="register-accept-terms"
+                className="cursor-pointer text-xs leading-relaxed text-gray-700"
+              >
+                {t('auth.legal.acceptPrefix')}{' '}
+                <Link
+                  to="/terms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-brand-primary underline"
+                >
+                  {t('legal.terms.title')}
+                </Link>{' '}
+                {t('auth.legal.andWord')}{' '}
+                <Link
+                  to="/privacy"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-brand-primary underline"
+                >
+                  {t('legal.privacy.title')}
+                </Link>
+                .
+              </label>
+            </div>
+
+            <div className="flex items-start gap-2.5">
+              <input
+                id="register-adult-confirmed"
+                type="checkbox"
+                required
+                checked={isAdultConfirmed}
+                onChange={(e) => {
+                  setIsAdultConfirmed(e.target.checked);
+                  if (error) setError(null);
+                }}
+                className="mt-0.5 h-4 w-4 shrink-0 cursor-pointer accent-brand-primary"
+              />
+              <label
+                htmlFor="register-adult-confirmed"
+                className="cursor-pointer text-xs leading-relaxed text-gray-700"
+              >
+                {t('auth.legal.adultConfirmationLabel')}
+              </label>
+            </div>
+          </div>
+
           <TurnstileWidget
             siteKey={turnstileSiteKey}
             resetSignal={captchaResetSignal}
@@ -229,7 +306,12 @@ export function RegisterPage({ turnstileSiteKey }: RegisterPageProps = {}) {
 
           <button
             type="submit"
-            disabled={submitting || (turnstileActive && !captchaToken)}
+            disabled={
+              submitting ||
+              !acceptTerms ||
+              !isAdultConfirmed ||
+              (turnstileActive && !captchaToken)
+            }
             className="inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-md bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submitting && <Loader2 size={16} className="animate-spin" />}

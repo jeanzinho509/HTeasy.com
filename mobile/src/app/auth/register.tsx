@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Animated,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -14,10 +15,18 @@ import {
 import { Stack, useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
-import { Eye, EyeOff, Store } from 'lucide-react-native';
+import {
+  CheckSquare,
+  Eye,
+  EyeOff,
+  Square,
+  Store,
+} from 'lucide-react-native';
 import { useAuth } from '../../contexts/AuthContext';
 import { useInputShake } from '../../hooks/useInputShake';
 import { colors } from '../../theme/colors';
+
+const PUBLIC_WEB_ORIGIN = 'https://hteasycom.vercel.app';
 
 export default function RegisterScreen() {
   const { t } = useTranslation();
@@ -31,12 +40,28 @@ export default function RegisterScreen() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [wantsToSell, setWantsToSell] = useState(false);
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [isAdultConfirmed, setIsAdultConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const canSubmit = acceptTerms && isAdultConfirmed && !submitting;
 
   async function handleRegister() {
     if (submitting) return;
     setError(null);
+
+    if (!acceptTerms) {
+      setError(t('auth.errors.TERMS_ACCEPTANCE_REQUIRED'));
+      triggerShake();
+      return;
+    }
+
+    if (!isAdultConfirmed) {
+      setError(t('auth.errors.ADULT_CONFIRMATION_REQUIRED'));
+      triggerShake();
+      return;
+    }
 
     if (
       name.trim().length < 2 ||
@@ -56,6 +81,8 @@ export default function RegisterScreen() {
         phone: phone.trim() || undefined,
         password,
         wantsToSell,
+        acceptTerms: true,
+        isAdultConfirmed: true,
       });
 
       router.replace({
@@ -195,17 +222,80 @@ export default function RegisterScreen() {
               />
             </View>
 
+            {/* Aceite legal obrigatório: Termos, Privacidade e Idade Mínima (18+) */}
+            <View style={styles.legalBox}>
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: acceptTerms }}
+                onPress={() => {
+                  setAcceptTerms((v) => !v);
+                  if (error) setError(null);
+                }}
+                style={styles.checkboxRow}
+              >
+                {acceptTerms ? (
+                  <CheckSquare size={18} color={colors.brandPrimary} />
+                ) : (
+                  <Square size={18} color={colors.textMuted} />
+                )}
+                <Text style={styles.legalText}>
+                  {t('auth.legal.acceptPrefix')}{' '}
+                  <Text
+                    style={styles.legalLink}
+                    onPress={() =>
+                      Linking.openURL(`${PUBLIC_WEB_ORIGIN}/terms`).catch(
+                        () => {}
+                      )
+                    }
+                  >
+                    {t('legal.terms.title')}
+                  </Text>{' '}
+                  {t('auth.legal.andWord')}{' '}
+                  <Text
+                    style={styles.legalLink}
+                    onPress={() =>
+                      Linking.openURL(`${PUBLIC_WEB_ORIGIN}/privacy`).catch(
+                        () => {}
+                      )
+                    }
+                  >
+                    {t('legal.privacy.title')}
+                  </Text>
+                  .
+                </Text>
+              </Pressable>
+
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isAdultConfirmed }}
+                onPress={() => {
+                  setIsAdultConfirmed((v) => !v);
+                  if (error) setError(null);
+                }}
+                style={styles.checkboxRow}
+              >
+                {isAdultConfirmed ? (
+                  <CheckSquare size={18} color={colors.brandPrimary} />
+                ) : (
+                  <Square size={18} color={colors.textMuted} />
+                )}
+                <Text style={styles.legalText}>
+                  {t('auth.legal.adultConfirmationLabel')}
+                </Text>
+              </Pressable>
+            </View>
+
             <Pressable
-              disabled={submitting}
+              disabled={!canSubmit}
               onPress={handleRegister}
               style={({ pressed }) => [
                 styles.submitBtn,
                 pressed &&
-                  !submitting && {
+                  canSubmit && {
                     opacity: 0.88,
                     transform: [{ scale: 0.98 }],
                   },
-                submitting && { opacity: 0.6 },
+                !canSubmit && { opacity: 0.55 },
               ]}
             >
               <Text style={styles.submitBtnText}>
@@ -291,6 +381,30 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
     color: colors.textPrimary,
+  },
+  legalBox: {
+    backgroundColor: '#f8fafc',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 6,
+    padding: 12,
+    gap: 10,
+  },
+  checkboxRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+  },
+  legalText: {
+    flex: 1,
+    fontSize: 12,
+    color: colors.textSecondary,
+    lineHeight: 17,
+  },
+  legalLink: {
+    color: colors.brandPrimary,
+    fontWeight: '700',
+    textDecorationLine: 'underline',
   },
   submitBtn: {
     marginTop: 4,

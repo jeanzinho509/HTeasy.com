@@ -185,14 +185,21 @@
       "VERIFICATION_COOLDOWN": "Please wait 1 minute before requesting a new code.",
       "INVALID_OR_EXPIRED_TOKEN": "The reset link is invalid or has expired.",
       "CAPTCHA_FAILED": "Anti-bot verification failed. Please confirm and try again.",
-      "RATE_LIMITED": "Too many requests. Please wait a few minutes before trying again."
+      "RATE_LIMITED": "Too many requests. Please wait a few minutes before trying again.",
+      "TERMS_ACCEPTANCE_REQUIRED": "You must accept the Terms of Use and Privacy Policy.",
+      "ADULT_CONFIRMATION_REQUIRED": "You must confirm that you are 18 years or older to create an account."
     },
     "passwordRulesHint": "Minimum 8 characters. Pasting from a password manager is allowed.",
     "optionalTag": "optional",
     "captchaLabel": "Security check",
     "captchaRequiredHint": "Complete the anti-bot verification before submitting.",
     "captchaLoadError": "Unable to load security verification. Please try again.",
-    "sellerOnboardingNote": "After creating your account, we will guide you through seller verification and 2FA approval."
+    "sellerOnboardingNote": "After creating your account, we will guide you through seller verification and 2FA approval.",
+    "legal": {
+      "acceptPrefix": "I have read and agree to the",
+      "andWord": "and",
+      "adultConfirmationLabel": "I confirm that I am 18 years of age or older."
+    }
   },
   "catalog": {
     "title": "Product Catalog",
@@ -288,7 +295,12 @@
       "RECIPIENT_REQUIRED": "Enter the recipient's name and phone number in Haiti.",
       "VALIDATION_ERROR": "Please check the address and recipient information.",
       "GENERIC": "We could not process your request. Please try again."
-    }
+    },
+    "refundPolicyTitle": "Refund, delivery and dispute policy",
+    "refundPolicyPreShip": "Cancellation before shipment triggers an automatic refund to the original payment method.",
+    "refundPolicyPostDelivery": "After delivery or pickup, funds remain protected in escrow with a 48 hour review window.",
+    "refundPolicyDispute": "If an issue occurs after delivery, the HTEasy team reviews and mediates the refund dispute.",
+    "refundPolicyLink": "Read full terms"
   },
   "profile": {
     "title": "My Profile",
@@ -990,7 +1002,8 @@
         "PRIVATE_DOCUMENT_ACCESSED": "Private KYC document accessed",
         "USER_DATA_EXPORTED": "User data exported",
         "ADMIN_DATA_EXPORTED": "Admin export created",
-        "ACCOUNT_DELETED_ANONYMIZED": "Account deleted and anonymized"
+        "ACCOUNT_DELETED_ANONYMIZED": "Account deleted and anonymized",
+        "TERMS_ACCEPTED": "Terms and privacy accepted"
       },
       "errors": {
         "EXPORT_LINK_EXPIRED": "This export link has expired (5 minute validity). Generate a new export.",
