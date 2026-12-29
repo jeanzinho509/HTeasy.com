@@ -14,6 +14,7 @@ import {
   supabaseMfaApi,
 } from '../lib/supabase';
 import { redactForLog } from '../lib/logRedactor';
+import { recordAuditEvent, type AuditRequestContext } from './audit.service';
 
 interface RegisterInput {
   name: string;
@@ -232,7 +233,7 @@ export const authService = {
     };
   },
 
-  async login({ email, password }: LoginInput) {
+  async login({ email, password }: LoginInput, auditCtx?: AuditRequestContext) {
     const normalizedEmail = email.trim().toLowerCase();
 
     const dbUser = await prisma.user.findUnique({
@@ -241,6 +242,16 @@ export const authService = {
 
     if (!dbUser || !dbUser.isActive || !dbUser.supabaseUserId) {
       await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+      await recordAuditEvent({
+        actorId: dbUser?.id ?? null,
+        actorRole: dbUser?.role ?? null,
+        action: 'LOGIN_FAILED',
+        targetType: 'AuthSession',
+        targetId: dbUser?.id ?? null,
+        ipHash: auditCtx?.ipHash,
+        userAgent: auditCtx?.userAgent,
+        metadata: { reason: 'invalid_credentials' },
+      });
       throw new AppError(
         'INVALID_CREDENTIALS',
         'Imèl oswa modpas la pa kòrèk.',
@@ -280,6 +291,16 @@ export const authService = {
     }
 
     if (signInResult.error || !signInResult.data.session) {
+      await recordAuditEvent({
+        actorId: dbUser.id,
+        actorRole: dbUser.role,
+        action: 'LOGIN_FAILED',
+        targetType: 'AuthSession',
+        targetId: dbUser.id,
+        ipHash: auditCtx?.ipHash,
+        userAgent: auditCtx?.userAgent,
+        metadata: { reason: 'invalid_credentials' },
+      });
       throw new AppError(
         'INVALID_CREDENTIALS',
         'Imèl oswa modpas la pa kòrèk.',
@@ -310,6 +331,20 @@ export const authService = {
 
     const aal = extractJwtAal(session.access_token);
     const isPrivileged = user.role === 'SELLER' || user.role === 'ADMIN';
+
+    await recordAuditEvent({
+      actorId: user.id,
+      actorRole: user.role,
+      action: 'LOGIN_SUCCESS',
+      targetType: 'AuthSession',
+      targetId: user.id,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
+      metadata: {
+        aal,
+        mfaRequired: hasVerifiedMfa && aal !== 'aal2',
+      },
+    });
 
     return {
       user,
@@ -361,8 +396,26 @@ export const authService = {
     };
   },
 
-  async logout(accessToken: string) {
+  async logout(
+    accessToken: string,
+    options?: {
+      actorId?: string;
+      actorRole?: string;
+      auditCtx?: AuditRequestContext;
+    }
+  ) {
     await revokeSupabaseSession(accessToken);
+    if (options?.actorId) {
+      await recordAuditEvent({
+        actorId: options.actorId,
+        actorRole: options.actorRole ?? null,
+        action: 'LOGOUT',
+        targetType: 'AuthSession',
+        targetId: options.actorId,
+        ipHash: options.auditCtx?.ipHash,
+        userAgent: options.auditCtx?.userAgent,
+      });
+    }
     return { loggedOut: true };
   },
 
@@ -383,7 +436,8 @@ export const authService = {
     accessToken: string,
     supabaseUserId: string,
     userId: string,
-    friendlyName?: string
+    friendlyName?: string,
+    options?: { role?: string; auditCtx?: AuditRequestContext }
   ) {
     const existingFactors =
       await supabaseMfaApi.listFactorsForUser(supabaseUserId);
@@ -412,6 +466,18 @@ export const authService = {
     }
 
     const enrolled = await supabaseMfaApi.enrollTotp(accessToken, friendlyName);
+
+    await recordAuditEvent({
+      actorId: userId,
+      actorRole: options?.role ?? null,
+      action: 'MFA_ENROLLED',
+      targetType: 'UserMfa',
+      targetId: enrolled.id,
+      ipHash: options?.auditCtx?.ipHash,
+      userAgent: options?.auditCtx?.userAgent,
+      metadata: { factorType: 'totp' },
+    });
+
     return {
       factorId: enrolled.id,
       qrCode: enrolled.totp.qr_code,
@@ -464,6 +530,7 @@ export const authService = {
     role: string;
     factorId: string;
     currentPassword: string;
+    auditCtx?: AuditRequestContext;
   }) {
     if (params.role === 'SELLER' || params.role === 'ADMIN') {
       throw new AppError(
@@ -510,6 +577,17 @@ export const authService = {
       where: { id: params.userId },
       data: { twoFactorEnabled: stillHasVerified },
       select: publicUserSelect,
+    });
+
+    await recordAuditEvent({
+      actorId: params.userId,
+      actorRole: params.role,
+      action: 'MFA_UNENROLLED',
+      targetType: 'UserMfa',
+      targetId: params.factorId,
+      ipHash: params.auditCtx?.ipHash,
+      userAgent: params.auditCtx?.userAgent,
+      metadata: { stillHasVerified },
     });
 
     return { user };
@@ -689,7 +767,11 @@ export const authService = {
     };
   },
 
-  async resetPassword(token: string, newPassword: string) {
+  async resetPassword(
+    token: string,
+    newPassword: string,
+    auditCtx?: AuditRequestContext
+  ) {
     const tokenHash = crypto
       .createHash('sha256')
       .update(token.trim())
@@ -698,7 +780,14 @@ export const authService = {
     const resetRecord = await prisma.passwordResetToken.findUnique({
       where: { tokenHash },
       include: {
-        user: { select: { id: true, isActive: true, supabaseUserId: true } },
+        user: {
+          select: {
+            id: true,
+            role: true,
+            isActive: true,
+            supabaseUserId: true,
+          },
+        },
       },
     });
 
@@ -740,6 +829,16 @@ export const authService = {
         where: { id: resetRecord.id },
         data: { usedAt: new Date() },
       });
+    });
+
+    await recordAuditEvent({
+      actorId: resetRecord.userId,
+      actorRole: resetRecord.user.role,
+      action: 'PASSWORD_RESET_COMPLETED',
+      targetType: 'User',
+      targetId: resetRecord.userId,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
     });
 
     return { reset: true };

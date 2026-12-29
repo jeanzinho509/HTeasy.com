@@ -4,6 +4,7 @@ import { AppError } from '../lib/appError';
 import { escrowService } from './escrow.service';
 import { isOrderAlreadyShippedOrDelivered } from './payment.service';
 import { notificationService } from './notification.service';
+import { recordAuditEvent, type AuditRequestContext } from './audit.service';
 
 export interface CreateRefundRequestInput {
   orderId: string;
@@ -51,7 +52,11 @@ export const refundService = {
    * - Antes do envio (PAID + PREPARING ou PICKUP não retirado): reembolso automático imediato.
    * - Após envio ou entrega: cria solicitação PENDING_ADMIN, congela Escrow (DISPUTED) e aguarda ADMIN.
    */
-  async requestRefund(buyerId: string, input: CreateRefundRequestInput) {
+  async requestRefund(
+    buyerId: string,
+    input: CreateRefundRequestInput,
+    auditCtx?: AuditRequestContext
+  ) {
     const cleanReason = input.reason.trim();
     if (cleanReason.length < 5 || cleanReason.length > 500) {
       throw new AppError(
@@ -222,6 +227,22 @@ export const refundService = {
       { maxWait: 10000, timeout: 20000 }
     );
 
+    await recordAuditEvent({
+      actorId: buyerId,
+      actorRole: 'BUYER',
+      action: 'REFUND_REQUESTED',
+      targetType: 'RefundRequest',
+      targetId: result.refundRequest.id,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
+      metadata: {
+        orderId: input.orderId,
+        autoRefunded: result.autoRefunded,
+        amountCents: result.refundRequest.amountCents,
+        status: result.refundRequest.status,
+      },
+    });
+
     const shortId = input.orderId.slice(0, 8).toUpperCase();
     notificationService
       .createAndDispatch({
@@ -249,7 +270,8 @@ export const refundService = {
   async reviewRefund(
     refundRequestId: string,
     adminId: string,
-    input: ReviewRefundRequestInput
+    input: ReviewRefundRequestInput,
+    auditCtx?: AuditRequestContext
   ) {
     if (
       input.decision === 'REJECTED' &&
@@ -380,6 +402,21 @@ export const refundService = {
       },
       { maxWait: 10000, timeout: 20000 }
     );
+
+    await recordAuditEvent({
+      actorId: adminId,
+      actorRole: 'ADMIN',
+      action: 'REFUND_REVIEWED',
+      targetType: 'RefundRequest',
+      targetId: refundRequestId,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
+      metadata: {
+        decision: input.decision,
+        orderId: reviewed.orderId,
+        amountCents: reviewed.amountCents,
+      },
+    });
 
     const shortId = reviewed.orderId.slice(0, 8).toUpperCase();
     notificationService

@@ -1,8 +1,10 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { profileService } from '../services/profile.service';
+import { extractAuditContext } from '../services/audit.service';
 import { ALL_PAYMENT_PROVIDERS } from '../lib/payments';
 import { assertAllowedMediaUrl } from '../lib/mediaUrlValidator';
+import { clearAuthCookies } from '../lib/cookies';
 
 const optionalString = z.string().trim().max(250).nullable().optional();
 
@@ -102,7 +104,10 @@ const deactivateSchema = z.object({
 export const profileController = {
   async show(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await profileService.getFullProfile(req.user!.id);
+      const data = await profileService.getFullProfile(
+        req.user!.id,
+        req.user!.role
+      );
       return res.json(data);
     } catch (err) {
       return next(err);
@@ -190,7 +195,11 @@ export const profileController = {
       await profileService.changePassword(
         req.user!.id,
         currentPassword,
-        newPassword
+        newPassword,
+        {
+          role: req.user!.role,
+          auditCtx: extractAuditContext(req),
+        }
       );
       return res.json({ message: 'Modpas ou a chanje avèk siksè.' });
     } catch (err) {
@@ -216,7 +225,11 @@ export const profileController = {
       const data = confirmContactChangeSchema.parse(req.body);
       const result = await profileService.confirmContactChange(
         req.user!.id,
-        data
+        data,
+        {
+          role: req.user!.role,
+          auditCtx: extractAuditContext(req),
+        }
       );
       return res.status(200).json(result);
     } catch (err) {
@@ -236,7 +249,12 @@ export const profileController = {
 
   async exportData(req: Request, res: Response, next: NextFunction) {
     try {
-      const report = await profileService.exportUserData(req.user!.id);
+      const report = await profileService.exportUserData(
+        req.user!.id,
+        req.user!.role,
+        extractAuditContext(req)
+      );
+      res.setHeader('Cache-Control', 'no-store');
       return res.json({ report });
     } catch (err) {
       return next(err);
@@ -246,8 +264,13 @@ export const profileController = {
   async deactivate(req: Request, res: Response, next: NextFunction) {
     try {
       const { password } = deactivateSchema.parse(req.body);
-      await profileService.deactivateAccount(req.user!.id, password);
-      return res.json({ message: 'Kont ou an anile avèk siksè.' });
+      await profileService.deactivateAccount(req.user!.id, password, {
+        role: req.user!.role,
+        accessToken: req.user!.accessToken,
+        auditCtx: extractAuditContext(req),
+      });
+      clearAuthCookies(res);
+      return res.json({ message: 'Kont ou an efase epi anonimize avèk siksè.' });
     } catch (err) {
       return next(err);
     }

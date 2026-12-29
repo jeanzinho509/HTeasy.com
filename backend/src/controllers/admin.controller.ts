@@ -1,9 +1,15 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
-import type { RefundRequestStatus, WithdrawalStatus } from '@prisma/client';
+import {
+  AuditAction,
+  type RefundRequestStatus,
+  type WithdrawalStatus,
+} from '@prisma/client';
 import { adminService } from '../services/admin.service';
 import { refundService } from '../services/refund.service';
 import { withdrawalService } from '../services/withdrawal.service';
+import { auditService, extractAuditContext } from '../services/audit.service';
+import { adminExportService } from '../services/adminExport.service';
 import { getEmailDailyUsageSummary } from '../lib/mailer';
 
 const updateRoleSchema = z.object({
@@ -24,6 +30,11 @@ const reviewWithdrawalSchema = z.object({
   rejectionReason: z.string().trim().max(500).optional(),
 });
 
+const createAdminExportSchema = z.object({
+  scope: z.enum(['ORDERS_SUMMARY', 'WITHDRAWALS_SUMMARY', 'AUDIT_LOGS']),
+  format: z.enum(['JSON', 'CSV']).default('JSON'),
+});
+
 const VALID_REFUND_STATUSES = new Set<RefundRequestStatus>([
   'PENDING_ADMIN',
   'AUTO_APPROVED',
@@ -38,6 +49,14 @@ const VALID_WITHDRAWAL_STATUSES = new Set<WithdrawalStatus>([
   'REJECTED',
   'CANCELLED',
 ]);
+
+const VALID_AUDIT_ACTIONS = new Set<string>(Object.values(AuditAction));
+
+function parseOptionalDate(raw: unknown): Date | undefined {
+  if (typeof raw !== 'string' || !raw.trim()) return undefined;
+  const parsed = new Date(raw.trim());
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
 
 export const adminController = {
   async overview(_req: Request, res: Response, next: NextFunction) {
@@ -62,7 +81,12 @@ export const adminController = {
     try {
       const id = String(req.params.id);
       const { role } = updateRoleSchema.parse(req.body);
-      const user = await adminService.updateUserRole(id, req.user!.id, role);
+      const user = await adminService.updateUserRole(
+        id,
+        req.user!.id,
+        role,
+        extractAuditContext(req)
+      );
       return res.json({ user });
     } catch (err) {
       return next(err);
@@ -118,7 +142,8 @@ export const adminController = {
       const refundRequest = await refundService.reviewRefund(
         id,
         req.user!.id,
-        parsed
+        parsed,
+        extractAuditContext(req)
       );
       return res.json({ refundRequest });
     } catch (err) {
@@ -156,7 +181,8 @@ export const adminController = {
       const withdrawal = await withdrawalService.reviewWithdrawal(
         id,
         req.user!.id,
-        parsed
+        parsed,
+        extractAuditContext(req)
       );
       return res.json({ withdrawal });
     } catch (err) {
@@ -168,6 +194,95 @@ export const adminController = {
     try {
       const usage = await getEmailDailyUsageSummary();
       return res.json({ usage });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async listAuditLogs(req: Request, res: Response, next: NextFunction) {
+    try {
+      const page = Number(req.query.page ?? 1);
+      const limit = Number(req.query.limit ?? 20);
+      const rawAction =
+        typeof req.query.action === 'string' ? req.query.action.trim() : '';
+      const action =
+        rawAction && VALID_AUDIT_ACTIONS.has(rawAction)
+          ? (rawAction as AuditAction)
+          : undefined;
+
+      const actorId =
+        typeof req.query.actorId === 'string' && req.query.actorId.trim()
+          ? req.query.actorId.trim()
+          : undefined;
+      const targetType =
+        typeof req.query.targetType === 'string' && req.query.targetType.trim()
+          ? req.query.targetType.trim()
+          : undefined;
+
+      const result = await auditService.listAuditLogs(
+        { userId: req.user!.id, role: req.user!.role },
+        {
+          action,
+          actorId,
+          targetType,
+          from: parseOptionalDate(req.query.from),
+          to: parseOptionalDate(req.query.to),
+          page: Number.isFinite(page) ? page : 1,
+          limit: Number.isFinite(limit) ? limit : 20,
+        }
+      );
+      return res.json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async listExports(req: Request, res: Response, next: NextFunction) {
+    try {
+      const exports = await adminExportService.listRecentExports({
+        userId: req.user!.id,
+        role: req.user!.role,
+      });
+      return res.json({ exports });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async createExport(req: Request, res: Response, next: NextFunction) {
+    try {
+      const parsed = createAdminExportSchema.parse(req.body);
+      const result = await adminExportService.createExport(
+        { userId: req.user!.id, role: req.user!.role },
+        parsed,
+        extractAuditContext(req)
+      );
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(201).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async downloadExport(req: Request, res: Response, next: NextFunction) {
+    try {
+      const id = String(req.params.id);
+      const rawToken =
+        typeof req.query.token === 'string' ? req.query.token : '';
+      const downloaded = await adminExportService.downloadExport(
+        { userId: req.user!.id, role: req.user!.role },
+        id,
+        rawToken
+      );
+
+      res.setHeader('Cache-Control', 'no-store');
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="${downloaded.filename}"`
+      );
+      res.setHeader('Content-Type', downloaded.contentType);
+      return res.status(200).send(downloaded.payload);
     } catch (err) {
       return next(err);
     }

@@ -70,6 +70,18 @@ describe('Security Block 5 - Secure Uploads, Magic Bytes, Sharp WebP/EXIF, Media
     delete process.env.MALWARE_SCANNER_URL;
     delete process.env.MALWARE_SCANNER_REQUIRED;
     process.env.PRIVATE_DOC_SIGNING_SECRET = 'block5-test-signing-secret';
+
+    // Encaminha transações RLS de teste diretamente para o client prisma espionado
+    vi.spyOn(prisma, '$transaction').mockImplementation((async (fn: unknown) => {
+      if (typeof fn === 'function') {
+        return fn({
+          ...prisma,
+          $executeRaw: vi.fn().mockResolvedValue(1),
+        });
+      }
+      return Promise.all(fn as Promise<unknown>[]);
+    }) as never);
+    vi.spyOn(prisma.auditLog, 'create').mockResolvedValue({} as never);
   });
 
   afterEach(async () => {

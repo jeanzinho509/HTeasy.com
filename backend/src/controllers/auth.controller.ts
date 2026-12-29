@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { authService } from '../services/auth.service';
+import { extractAuditContext } from '../services/audit.service';
 import {
   clearAuthCookies,
   ensureCsrfCookie,
@@ -93,7 +94,7 @@ export const authController = {
   async login(req: Request, res: Response, next: NextFunction) {
     try {
       const data = loginSchema.parse(req.body);
-      const result = await authService.login(data);
+      const result = await authService.login(data, extractAuditContext(req));
       const csrfToken = setAuthCookies(res, {
         accessToken: result.token,
         refreshToken: result.refreshToken,
@@ -141,7 +142,11 @@ export const authController = {
   async logout(req: Request, res: Response, next: NextFunction) {
     try {
       if (req.user?.accessToken) {
-        await authService.logout(req.user.accessToken);
+        await authService.logout(req.user.accessToken, {
+          actorId: req.user.id,
+          actorRole: req.user.role,
+          auditCtx: extractAuditContext(req),
+        });
       }
       clearAuthCookies(res);
       return res.status(200).json({ loggedOut: true });
@@ -189,7 +194,11 @@ export const authController = {
         req.user!.accessToken,
         req.user!.supabaseUserId,
         req.user!.id,
-        friendlyName
+        friendlyName,
+        {
+          role: req.user!.role,
+          auditCtx: extractAuditContext(req),
+        }
       );
       return res.status(201).json(result);
     } catch (err) {
@@ -242,6 +251,7 @@ export const authController = {
         role: req.user!.role,
         factorId,
         currentPassword,
+        auditCtx: extractAuditContext(req),
       });
       return res.status(200).json(result);
     } catch (err) {
@@ -262,7 +272,11 @@ export const authController = {
   async resetPassword(req: Request, res: Response, next: NextFunction) {
     try {
       const { token, newPassword } = resetPasswordSchema.parse(req.body);
-      await authService.resetPassword(token, newPassword);
+      await authService.resetPassword(
+        token,
+        newPassword,
+        extractAuditContext(req)
+      );
       return res.status(200).json({
         message: 'Modpas ou a chanje avèk siksè.',
       });

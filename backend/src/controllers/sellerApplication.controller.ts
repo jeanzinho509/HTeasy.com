@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { sellerApplicationService } from '../services/sellerApplication.service';
+import { extractAuditContext } from '../services/audit.service';
 
 const submitApplicationSchema = z.object({
   storeName: z.string().trim().min(3, 'Non boutik la dwe gen omwen 3 karaktè.').max(100),
@@ -60,7 +61,8 @@ export const sellerApplicationController = {
         id,
         req.user!.id,
         decision,
-        rejectionReason
+        rejectionReason,
+        extractAuditContext(req)
       );
       return res.status(200).json({ application });
     } catch (err) {

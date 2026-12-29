@@ -1,7 +1,10 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type {
   AddressType,
   PaymentProvider,
+  Role,
   SensitiveChangeType,
 } from '@prisma/client';
 import { prisma } from '../lib/prisma';
@@ -14,8 +17,14 @@ import {
   banSupabaseUser,
   createSupabaseAnonClient,
   getSupabaseAdmin,
+  revokeSupabaseSession,
 } from '../lib/supabase';
+import { deletePrivateDocumentFromCloudinary } from '../lib/cloudinary';
+import { ANONYMIZED_PLACEHOLDER } from '../lib/dataRetention';
+import { withRlsContext, withSystemRlsContext } from '../lib/rls';
+import { privateDocsDir } from '../routes/upload.routes';
 import { notificationService } from './notification.service';
+import { recordAuditEvent, type AuditRequestContext } from './audit.service';
 
 const profileSelect = {
   id: true,
@@ -113,17 +122,24 @@ function normalizePhone(phone?: string | null): string | null {
 }
 
 export const profileService = {
-  async getFullProfile(userId: string) {
-    const [user, addresses] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: profileSelect,
-      }),
-      prisma.address.findMany({
-        where: { userId },
-        orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
-      }),
-    ]);
+  async getFullProfile(userId: string, role?: Role) {
+    const query = async (db: typeof prisma | Parameters<Parameters<typeof withRlsContext>[1]>[0]) => {
+      const [user, addresses] = await Promise.all([
+        db.user.findUnique({
+          where: { id: userId },
+          select: profileSelect,
+        }),
+        db.address.findMany({
+          where: { userId },
+          orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+        }),
+      ]);
+      return { user, addresses };
+    };
+
+    const { user, addresses } = role
+      ? await withRlsContext({ userId, role }, (tx) => query(tx))
+      : await query(prisma);
 
     if (!user) {
       throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
@@ -387,7 +403,11 @@ export const profileService = {
     };
   },
 
-  async confirmContactChange(userId: string, input: ConfirmContactChangeInput) {
+  async confirmContactChange(
+    userId: string,
+    input: ConfirmContactChangeInput,
+    options?: { role?: Role; auditCtx?: AuditRequestContext }
+  ) {
     const request = await prisma.sensitiveChangeRequest.findFirst({
       where: {
         id: input.requestId,
@@ -511,6 +531,20 @@ export const profileService = {
               },
         select: profileSelect,
       });
+    });
+
+    await recordAuditEvent({
+      actorId: userId,
+      actorRole: options?.role ?? updatedUser.role,
+      action: 'SENSITIVE_CONTACT_CHANGED',
+      targetType: 'User',
+      targetId: userId,
+      ipHash: options?.auditCtx?.ipHash,
+      userAgent: options?.auditCtx?.userAgent,
+      metadata: {
+        changeType: request.type,
+        withdrawalLockHours: WITHDRAWAL_LOCK_HOURS,
+      },
     });
 
     // Alerta imediato ao usuário (e nos dois endereços quando o e-mail mudar)
@@ -702,11 +736,12 @@ export const profileService = {
   async changePassword(
     userId: string,
     currentPassword: string,
-    newPassword: string
+    newPassword: string,
+    options?: { role?: Role; auditCtx?: AuditRequestContext }
   ) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, supabaseUserId: true },
+      select: { id: true, email: true, role: true, supabaseUserId: true },
     });
     if (!user || !user.supabaseUserId) {
       throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
@@ -744,6 +779,16 @@ export const profileService = {
       where: { id: userId },
       data: { passwordHash: null },
     });
+
+    await recordAuditEvent({
+      actorId: userId,
+      actorRole: options?.role ?? user.role,
+      action: 'PASSWORD_CHANGED',
+      targetType: 'User',
+      targetId: userId,
+      ipHash: options?.auditCtx?.ipHash,
+      userAgent: options?.auditCtx?.userAgent,
+    });
   },
 
   async updatePrivacy(userId: string, data: UpdatePrivacyInput) {
@@ -754,60 +799,137 @@ export const profileService = {
     });
   },
 
-  async exportUserData(userId: string) {
-    const [user, addresses, orders, products] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: profileSelect,
-      }),
-      prisma.address.findMany({
-        where: { userId },
-        orderBy: { createdAt: 'desc' },
-      }),
-      prisma.order.findMany({
-        where: { buyerId: userId },
-        orderBy: { createdAt: 'desc' },
-        include: {
-          items: {
+  async exportUserData(
+    userId: string,
+    role: Role = 'BUYER',
+    auditCtx?: AuditRequestContext
+  ) {
+    const exported = await withRlsContext({ userId, role }, async (tx) => {
+      const [user, addresses, orders, products, reviews, privateDocuments] =
+        await Promise.all([
+          tx.user.findUnique({
+            where: { id: userId },
+            select: profileSelect,
+          }),
+          tx.address.findMany({
+            where: { userId },
+            orderBy: { createdAt: 'desc' },
+          }),
+          tx.order.findMany({
+            where: { buyerId: userId },
+            orderBy: { createdAt: 'desc' },
             include: {
-              product: { select: { id: true, title: true, slug: true } },
+              items: {
+                include: {
+                  product: { select: { id: true, title: true, slug: true } },
+                },
+              },
+              payment: {
+                select: {
+                  id: true,
+                  provider: true,
+                  status: true,
+                  amountCents: true,
+                  currency: true,
+                  chargedAmountCents: true,
+                  exchangeRate: true,
+                  paidAt: true,
+                  refundedAt: true,
+                  createdAt: true,
+                },
+              },
+              shipment: true,
             },
-          },
-          payment: true,
-          shipment: true,
-        },
-      }),
-      prisma.product.findMany({
-        where: { sellerId: userId },
-        select: {
-          id: true,
-          title: true,
-          slug: true,
-          priceCents: true,
-          stock: true,
-          active: true,
-          createdAt: true,
-        },
-      }),
-    ]);
+          }),
+          tx.product.findMany({
+            where: { sellerId: userId },
+            select: {
+              id: true,
+              title: true,
+              slug: true,
+              priceCents: true,
+              stock: true,
+              active: true,
+              createdAt: true,
+            },
+          }),
+          tx.review.findMany({
+            where: { userId },
+            orderBy: { createdAt: 'desc' },
+            select: {
+              id: true,
+              productId: true,
+              rating: true,
+              comment: true,
+              createdAt: true,
+              updatedAt: true,
+            },
+          }),
+          tx.privateDocument.findMany({
+            where: { ownerId: userId },
+            orderBy: { createdAt: 'desc' },
+            select: {
+              id: true,
+              purpose: true,
+              mimeType: true,
+              sizeBytes: true,
+              scanStatus: true,
+              createdAt: true,
+            },
+          }),
+        ]);
 
-    if (!user) {
+      return { user, addresses, orders, products, reviews, privateDocuments };
+    });
+
+    if (!exported.user) {
       throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
     }
 
+    await recordAuditEvent({
+      actorId: userId,
+      actorRole: role,
+      action: 'USER_DATA_EXPORTED',
+      targetType: 'User',
+      targetId: userId,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
+      metadata: {
+        ordersCount: exported.orders.length,
+        addressesCount: exported.addresses.length,
+        reviewsCount: exported.reviews.length,
+        privateDocumentsCount: exported.privateDocuments.length,
+      },
+    });
+
     return {
       exportedAt: new Date().toISOString(),
-      account: user,
-      addresses,
-      orders,
-      listedProducts: products,
+      account: exported.user,
+      privacy: {
+        marketingEmailsEnabled: exported.user.marketingEmailsEnabled,
+        cookieAnalytics: exported.user.cookieAnalytics,
+        cookieMarketing: exported.user.cookieMarketing,
+      },
+      addresses: exported.addresses,
+      orders: exported.orders,
+      listedProducts: exported.products,
+      reviews: exported.reviews,
+      privateDocuments: exported.privateDocuments,
     };
   },
 
-  async deactivateAccount(userId: string, password: string) {
+  async deactivateAccount(
+    userId: string,
+    password: string,
+    options?: {
+      role?: Role;
+      accessToken?: string;
+      auditCtx?: AuditRequestContext;
+    }
+  ) {
     const user = await prisma.user.findUnique({
       where: { id: userId },
-      select: { id: true, email: true, supabaseUserId: true },
+      select: { id: true, email: true, role: true, supabaseUserId: true },
     });
     if (!user || !user.supabaseUserId) {
       throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
@@ -827,26 +949,196 @@ export const profileService = {
       );
     }
 
-    await prisma.$transaction(async (tx) => {
-      await tx.user.update({
-        where: { id: userId },
-        data: {
-          isActive: false,
-          deletedAt: new Date(),
+    // Trava financeira segura: recusa exclusão enquanto houver saques abertos,
+    // pedidos pagos em andamento (comprador ou vendedor) ou disputas ativas.
+    const [
+      pendingWithdrawalsCount,
+      activeBuyerOrdersCount,
+      activeSellerOrdersCount,
+      disputedEscrowCount,
+    ] = await Promise.all([
+      prisma.withdrawalRequest.count({
+        where: {
+          sellerId: userId,
+          status: { in: ['PENDING', 'PROCESSING'] },
+        },
+      }),
+      prisma.order.count({
+        where: {
+          buyerId: userId,
+          OR: [
+            { status: { in: ['PAID', 'SHIPPED'] } },
+            { refundRequest: { status: 'PENDING_ADMIN' } },
+          ],
+        },
+      }),
+      prisma.order.count({
+        where: {
+          items: { some: { product: { sellerId: userId } } },
+          OR: [
+            { status: { in: ['PAID', 'SHIPPED'] } },
+            { refundRequest: { status: 'PENDING_ADMIN' } },
+          ],
+        },
+      }),
+      prisma.escrowEntry.count({
+        where: {
+          sellerId: userId,
+          status: 'DISPUTED',
+        },
+      }),
+    ]);
+
+    if (
+      pendingWithdrawalsCount > 0 ||
+      activeBuyerOrdersCount > 0 ||
+      activeSellerOrdersCount > 0 ||
+      disputedEscrowCount > 0
+    ) {
+      throw new AppError(
+        'ACCOUNT_DELETION_BLOCKED_PENDING_OBLIGATIONS',
+        'Ou gen kòmand peye ki poko livre, kontestasyon oswa retrè lajan ki poko fini. Tanpri fini yo anvan ou efase kont lan.',
+        409
+      );
+    }
+
+    const now = new Date();
+    const anonymizedEmail = `deleted-${userId}@deleted.hteasy.invalid`;
+
+    const docsToPurge = await withSystemRlsContext(async (tx) => {
+      const privateDocs = await tx.privateDocument.findMany({
+        where: { ownerId: userId },
+        select: {
+          id: true,
+          storageProvider: true,
+          storageKey: true,
+          mimeType: true,
         },
       });
 
+      // 1. Sobrescreve toda PII no registro User
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          name: 'Deleted User',
+          preferredName: null,
+          username: null,
+          email: anonymizedEmail,
+          phone: null,
+          avatarUrl: null,
+          taxAddress: null,
+          expoPushToken: null,
+          passwordHash: null,
+          documentNumberHash: null,
+          emailVerified: false,
+          phoneVerified: false,
+          twoFactorEnabled: false,
+          marketingEmailsEnabled: false,
+          cookieAnalytics: false,
+          cookieMarketing: false,
+          isActive: false,
+          deletedAt: now,
+          anonymizedAt: now,
+        },
+      });
+
+      // 2. Remove dados pessoais descartáveis (endereços, carrinho, notificações, tokens, KYC)
+      await tx.address.deleteMany({ where: { userId } });
+
+      const cart = await tx.cart.findUnique({
+        where: { userId },
+        select: { id: true },
+      });
+      if (cart) {
+        await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
+        await tx.cart.delete({ where: { id: cart.id } });
+      }
+
+      await tx.notification.deleteMany({ where: { userId } });
+      await tx.emailUnsubscribeToken.deleteMany({ where: { userId } });
+      await tx.sensitiveChangeRequest.deleteMany({ where: { userId } });
+      await tx.emailVerificationCode.deleteMany({ where: { userId } });
+      await tx.passwordResetToken.deleteMany({ where: { userId } });
+      await tx.sellerApplication.deleteMany({ where: { userId } });
+      await tx.privateDocument.deleteMany({ where: { ownerId: userId } });
+
+      // Remove contas de saque sem histórico financeiro vinculado; anonimiza quaisquer referenciadas
+      await tx.payoutAccount.deleteMany({
+        where: {
+          userId,
+          withdrawals: { none: {} },
+        },
+      });
+      await tx.payoutAccount.updateMany({
+        where: { userId },
+        data: {
+          accountLabel: ANONYMIZED_PLACEHOLDER,
+          accountHolderName: 'Deleted User',
+          accountLast4: '0000',
+          encryptedDetails: ANONYMIZED_PLACEHOLDER,
+          isDefault: false,
+          isActive: false,
+        },
+      });
+
+      // 3. Desativa todos os produtos do vendedor
       await tx.product.updateMany({
         where: { sellerId: userId },
         data: { active: false },
       });
 
-      const cart = await tx.cart.findUnique({ where: { userId } });
-      if (cart) {
-        await tx.cartItem.deleteMany({ where: { cartId: cart.id } });
-      }
+      // 4. Anonimiza dados de recebedor em pedidos já concluídos/cancelados
+      await tx.order.updateMany({
+        where: {
+          buyerId: userId,
+          status: { in: ['PENDING', 'DELIVERED', 'CANCELLED'] },
+        },
+        data: {
+          recipientName: ANONYMIZED_PLACEHOLDER,
+          recipientPhone: ANONYMIZED_PLACEHOLDER,
+          recipientNote: null,
+          shippingAddress: ANONYMIZED_PLACEHOLDER,
+        },
+      });
+
+      // 5. Registra trilha de auditoria sem gravar e-mail ou nome antigo
+      await recordAuditEvent({
+        tx,
+        actorId: userId,
+        actorRole: options?.role ?? user.role,
+        action: 'ACCOUNT_DELETED_ANONYMIZED',
+        targetType: 'User',
+        targetId: userId,
+        ipHash: options?.auditCtx?.ipHash,
+        userAgent: options?.auditCtx?.userAgent,
+        metadata: {
+          anonymizedAt: now.toISOString(),
+          purgedPrivateDocuments: privateDocs.length,
+        },
+      });
+
+      return privateDocs;
     });
 
+    // Limpeza best-effort de arquivos privados no Cloudinary/disco sem reverter anonimização
+    await Promise.allSettled(
+      docsToPurge.map(async (doc) => {
+        if (doc.storageProvider === 'cloudinary') {
+          await deletePrivateDocumentFromCloudinary(doc.storageKey, doc.mimeType);
+        } else if (
+          doc.storageProvider === 'local' &&
+          path.basename(doc.storageKey) === doc.storageKey
+        ) {
+          await fs.promises
+            .unlink(path.join(privateDocsDir, doc.storageKey))
+            .catch(() => {});
+        }
+      })
+    );
+
+    if (options?.accessToken) {
+      await revokeSupabaseSession(options.accessToken);
+    }
     await banSupabaseUser(user.supabaseUserId);
   },
 };

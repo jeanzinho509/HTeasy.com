@@ -38,5 +38,14 @@ profileRoutes.post(
 
 
 profileRoutes.patch('/privacy', profileController.updatePrivacy);
-profileRoutes.get('/privacy/export', profileController.exportData);
-profileRoutes.post('/privacy/deactivate', profileController.deactivate);
+profileRoutes.get('/export', accountActionLimiter, profileController.exportData);
+profileRoutes.get(
+  '/privacy/export',
+  accountActionLimiter,
+  profileController.exportData
+);
+profileRoutes.post(
+  '/privacy/deactivate',
+  accountActionLimiter,
+  profileController.deactivate
+);
