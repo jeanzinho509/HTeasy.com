@@ -2,7 +2,6 @@ import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Image,
   Linking,
   Modal,
   Pressable,
@@ -36,6 +35,7 @@ import {
 } from 'lucide-react-native';
 import { api } from '../../lib/api';
 import { formatCurrency, formatPrice } from '../../lib/formatPrice';
+import { VariantImage } from '../../components/VariantImage';
 import {
   extractApiErrorCode,
   resolveIdempotencyKey,
@@ -446,8 +446,9 @@ export default function OrdersTabScreen() {
                         >
                           <View style={styles.thumbBox}>
                             {img ? (
-                              <Image
-                                source={{ uri: img }}
+                              <VariantImage
+                                url={img}
+                                variant="thumb"
                                 style={styles.thumb}
                                 resizeMode="contain"
                               />

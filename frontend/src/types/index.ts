@@ -645,3 +645,27 @@ export interface UnsubscribeVerifyResponse {
   maskedEmail: string;
   marketingEmailsEnabled: boolean;
 }
+
+export type PrivateDocumentPurpose =
+  | 'KYC_ID'
+  | 'KYC_SELFIE'
+  | 'PROOF_OF_ADDRESS'
+  | 'DISPUTE_EVIDENCE';
+
+export type DocumentScanStatus = 'CLEAN' | 'QUARANTINED' | 'SCAN_SKIPPED_DEV';
+
+export interface PrivateDocumentSummary {
+  id: string;
+  ownerId?: string;
+  purpose: PrivateDocumentPurpose;
+  mimeType: string;
+  sizeBytes: number;
+  scanStatus: DocumentScanStatus;
+  createdAt: string;
+}
+
+export interface PrivateDocumentSignedUrlResponse {
+  url: string;
+  expiresAt: string;
+  expiresInSeconds: number;
+}

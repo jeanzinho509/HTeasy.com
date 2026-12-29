@@ -20,7 +20,11 @@ import { useCart } from '../contexts/CartContext';
 import { translateCategory } from '../lib/translateCategory';
 import { PriceDisplay } from '../components/common/PriceDisplay';
 import {Star} from "lucide-react";
-import {ProductReviews} from "../components/products/ProductReviews";
+import { ProductReviews } from '../components/products/ProductReviews';
+import {
+  applyMediaVariantFallback,
+  getMediaVariantUrl,
+} from '../lib/mediaVariants';
 
 
 export function ProductDetailPage() {
@@ -158,8 +162,11 @@ export function ProductDetailPage() {
                     }`}
                   >
                     <img
-                      src={image.url}
+                      src={getMediaVariantUrl(image.url, 'thumb')}
                       alt={`${product.title} ${index + 1}`}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => applyMediaVariantFallback(e, image.url)}
                       className="max-h-full max-w-full object-contain"
                     />
                   </button>
@@ -170,8 +177,10 @@ export function ProductDetailPage() {
             <div className="flex h-72 flex-1 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-gray-50 p-4 sm:h-96 lg:h-105">
               {activeImageUrl ? (
                 <img
-                  src={activeImageUrl}
+                  src={getMediaVariantUrl(activeImageUrl, 'detail')}
                   alt={product.title}
+                  decoding="async"
+                  onError={(e) => applyMediaVariantFallback(e, activeImageUrl)}
                   className="max-h-full max-w-full object-contain"
                 />
               ) : (

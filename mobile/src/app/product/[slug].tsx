@@ -3,7 +3,6 @@ import {
   ActivityIndicator,
   Alert,
   Dimensions,
-  Image,
   Modal,
   Pressable,
   ScrollView,
@@ -35,11 +34,13 @@ import { addRecentlyViewed } from '../../lib/recentlyViewed';
 import {
   isVideoUrl,
   pickAndUploadMedia,
+  resolveMobileUploadErrorCode,
   type UploadedMediaResult,
 } from '../../lib/uploadImage';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCart } from '../../contexts/CartContext';
 import { PriceDisplay } from '../../components/PriceDisplay';
+import { VariantImage } from '../../components/VariantImage';
 import { VideoPlayerBox } from '../../components/VideoPlayerBox';
 import { colors } from '../../theme/colors';
 import type {
@@ -151,8 +152,16 @@ export default function ProductDetailScreen() {
       if (uploaded) {
         setReviewMedia((prev) => [...prev, uploaded]);
       }
-    } catch {
-      Alert.alert('HTEasy', t('media.uploadError'));
+    } catch (err) {
+      const code = resolveMobileUploadErrorCode(err);
+      Alert.alert(
+        'HTEasy',
+        code
+          ? t(`upload.errors.${code}`, {
+              defaultValue: t('media.uploadError'),
+            })
+          : t('media.uploadError')
+      );
     } finally {
       setUploadingMedia(false);
     }
@@ -194,7 +203,9 @@ export default function ProductDetailScreen() {
         'HTEasy',
         code
           ? t(`reviews.errors.${code}`, {
-              defaultValue: t('reviews.errors.GENERIC'),
+              defaultValue: t(`upload.errors.${code}`, {
+                defaultValue: t('reviews.errors.GENERIC'),
+              }),
             })
           : t('reviews.errors.GENERIC')
       );
@@ -268,8 +279,9 @@ export default function ProductDetailScreen() {
                     {video ? (
                       <VideoPlayerBox url={item.url} style={styles.slideVideo} />
                     ) : (
-                      <Image
-                        source={{ uri: item.url }}
+                      <VariantImage
+                        url={item.url}
+                        variant="detail"
                         style={styles.slideImg}
                         resizeMode="contain"
                       />
@@ -467,8 +479,9 @@ export default function ProductDetailScreen() {
                           <Film size={20} color="#ffffff" />
                         </View>
                       ) : (
-                        <Image
-                          source={{ uri: m.url }}
+                        <VariantImage
+                          url={m.url}
+                          variant="thumb"
                           style={styles.reviewThumbImg}
                         />
                       )}
@@ -575,8 +588,9 @@ export default function ProductDetailScreen() {
                                 <Play size={20} color="#ffffff" fill="#ffffff" />
                               </View>
                             ) : (
-                              <Image
-                                source={{ uri: m.url }}
+                              <VariantImage
+                                url={m.url}
+                                variant="thumb"
                                 style={styles.reviewThumbImg}
                               />
                             )}
@@ -616,8 +630,9 @@ export default function ProductDetailScreen() {
                   autoPlay
                 />
               ) : (
-                <Image
-                  source={{ uri: previewMedia.url }}
+                <VariantImage
+                  url={previewMedia.url}
+                  variant="detail"
                   style={styles.lightboxImg}
                   resizeMode="contain"
                 />

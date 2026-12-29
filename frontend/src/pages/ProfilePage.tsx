@@ -30,7 +30,15 @@ import {
   X,
 } from 'lucide-react';
 import { api } from '../lib/api';
-import { uploadImageBlob } from '../lib/uploadImage';
+import {
+  resolveUploadErrorCode,
+  uploadImageBlob,
+  validatePublicImageFile,
+} from '../lib/uploadImage';
+import {
+  applyMediaVariantFallback,
+  getMediaVariantUrl,
+} from '../lib/mediaVariants';
 import { useAuth } from '../contexts/AuthContext';
 import { useInputShake } from '../hooks/useInputShake';
 import { ImageCropperModal } from '../components/common/ImageCropperModal';
@@ -135,9 +143,14 @@ export function ProfilePage() {
     (err: unknown) => {
       if (axios.isAxiosError(err)) {
         const code = err.response?.data?.code as string | undefined;
-        return code
-          ? t(`profile.errors.${code}`, t('profile.errors.GENERIC'))
-          : t('profile.errors.GENERIC');
+        if (code) {
+          return t(`profile.errors.${code}`, {
+            defaultValue: t(`upload.errors.${code}`, {
+              defaultValue: t('profile.errors.GENERIC'),
+            }),
+          });
+        }
+        return t('profile.errors.GENERIC');
       }
       return t('profile.errors.GENERIC');
     },
@@ -205,20 +218,37 @@ export function ProfilePage() {
     setSearchParams({ tab });
   }
 
+  const [avatarUploadProgress, setAvatarUploadProgress] = useState<
+    number | null
+  >(null);
+
   function handleAvatarFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
     setError(null);
     setNotice(null);
-    setPendingAvatarFile(file);
+    try {
+      validatePublicImageFile(file, file.name);
+      setPendingAvatarFile(file);
+    } catch (err) {
+      const code = resolveUploadErrorCode(err);
+      setError(
+        code
+          ? t(`upload.errors.${code}`, t('upload.uploadError'))
+          : t('upload.uploadError')
+      );
+    }
   }
 
   async function handleConfirmAvatarCrop(blob: Blob) {
     setError(null);
     setNotice(null);
+    setAvatarUploadProgress(0);
     try {
-      const uploadedUrl = await uploadImageBlob(blob, 'avatar.jpg');
+      const uploadedUrl = await uploadImageBlob(blob, 'avatar.jpg', {
+        onProgress: (pct) => setAvatarUploadProgress(pct),
+      });
       const { data } = await api.patch<{ user: User }>('/profile', {
         avatarUrl: uploadedUrl,
       });
@@ -226,9 +256,16 @@ export function ProfilePage() {
       updateUser(data.user);
       setPendingAvatarFile(null);
       setNotice(t('profile.savedNotice'));
-    } catch {
-      setError(t('upload.uploadError'));
+    } catch (err) {
+      const code = resolveUploadErrorCode(err);
+      setError(
+        code
+          ? t(`upload.errors.${code}`, t('upload.uploadError'))
+          : t('upload.uploadError')
+      );
       setPendingAvatarFile(null);
+    } finally {
+      setAvatarUploadProgress(null);
     }
   }
 
@@ -574,8 +611,11 @@ export function ProfilePage() {
         >
           {avatarUrl ? (
             <img
-              src={avatarUrl}
+              src={getMediaVariantUrl(avatarUrl, 'thumb')}
               alt={displayName}
+              loading="lazy"
+              decoding="async"
+              onError={(e) => applyMediaVariantFallback(e, avatarUrl)}
               className="h-full w-full object-cover"
             />
           ) : (
@@ -700,8 +740,11 @@ export function ProfilePage() {
               <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-full border border-gray-200 bg-brand-light text-2xl font-black text-brand-primary">
                 {avatarUrl ? (
                   <img
-                    src={avatarUrl}
+                    src={getMediaVariantUrl(avatarUrl, 'thumb')}
                     alt={displayName}
+                    loading="lazy"
+                    decoding="async"
+                    onError={(e) => applyMediaVariantFallback(e, avatarUrl)}
                     className="h-full w-full object-cover"
                   />
                 ) : (
@@ -709,28 +752,46 @@ export function ProfilePage() {
                 )}
               </div>
 
-              <div className="space-y-2">
+              <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
+                    disabled={avatarUploadProgress !== null}
                     onClick={() => avatarInputRef.current?.click()}
-                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-primary px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-secondary"
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-brand-primary px-3.5 py-2 text-xs font-bold text-white transition hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <Camera size={15} />
-                    {t('upload.chooseAvatar')}
+                    {avatarUploadProgress !== null
+                      ? t('upload.uploadingProgress', {
+                          percent: avatarUploadProgress,
+                        })
+                      : t('upload.chooseAvatar')}
                   </button>
 
                   {avatarUrl && (
                     <button
                       type="button"
+                      disabled={avatarUploadProgress !== null}
                       onClick={handleRemoveAvatar}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-red-200 bg-white px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-60"
                     >
                       <Trash2 size={14} />
                       {t('upload.removeAvatar')}
                     </button>
                   )}
                 </div>
+
+                {avatarUploadProgress !== null && (
+                  <div className="max-w-xs space-y-1">
+                    <div className="h-1.5 w-full overflow-hidden rounded-md bg-gray-200">
+                      <div
+                        className="h-full bg-brand-primary transition-all duration-150"
+                        style={{ width: `${avatarUploadProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <p className="text-xs text-gray-500">{t('upload.avatarHint')}</p>
               </div>
             </div>

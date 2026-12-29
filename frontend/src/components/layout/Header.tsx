@@ -15,6 +15,10 @@ import { useCart } from '../../contexts/CartContext';
 import { LanguageSelector } from '../common/LanguageSelector';
 import { CurrencySelector } from '../common/CurrencySelector';
 import { NotificationBell } from './NotificationBell';
+import {
+  applyMediaVariantFallback,
+  getMediaVariantUrl,
+} from '../../lib/mediaVariants';
 
 export function Header() {
   const { t } = useTranslation();
@@ -100,8 +104,11 @@ export function Header() {
               >
                 {user.avatarUrl ? (
                   <img
-                    src={user.avatarUrl}
+                    src={getMediaVariantUrl(user.avatarUrl, 'thumb')}
                     alt={shortName}
+                    loading="lazy"
+                    decoding="async"
+                    onError={(e) => applyMediaVariantFallback(e, user.avatarUrl)}
                     className="h-6 w-6 rounded-full object-cover ring-1 ring-white/50"
                   />
                 ) : (

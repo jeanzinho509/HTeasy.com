@@ -13,6 +13,7 @@ import {
 import { api } from '../lib/api';
 import { useAuth } from '../contexts/AuthContext';
 import { MfaSettingsCard } from '../components/security/MfaSettingsCard';
+import { PrivateKycDocumentsCard } from '../components/security/PrivateKycDocumentsCard';
 import type { SellerApplication, SellerApplicationStatus } from '../types';
 
 interface MyApplicationResponse {
@@ -308,6 +309,9 @@ export function BecomeSellerPage() {
 
       {/* Embute o card real de 2FA se ainda faltar ativar ou validar AAL2 */}
       {!mfaOk && <MfaSettingsCard />}
+
+      {/* Upload privado de documento KYC com URL assinada de 120s */}
+      <PrivateKycDocumentsCard />
 
       {notice && (
         <div className="flex items-center gap-2 rounded-lg bg-green-50 p-4 text-sm font-medium text-green-800">

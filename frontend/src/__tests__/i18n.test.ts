@@ -57,6 +57,7 @@ describe('Localization files (ht, fr, en, pt)', () => {
       'financialErrors',
       'unsubscribe',
       'notFound',
+      'kyc',
     ];
 
     for (const locale of Object.values(ALL_LOCALES)) {
@@ -76,6 +77,17 @@ describe('Localization files (ht, fr, en, pt)', () => {
       expect(locale.auth.errors).toHaveProperty('CAPTCHA_FAILED');
       expect(locale.auth.errors).toHaveProperty('RATE_LIMITED');
       expect(locale.profile.privacy).toHaveProperty('marketingEmailsTitle');
+      expect(locale.upload).toHaveProperty('uploadingProgress');
+      expect(locale.upload.errors).toHaveProperty('INVALID_FILE_TYPE');
+      expect(locale.upload.errors).toHaveProperty('FILE_TOO_LARGE');
+      expect(locale.upload.errors).toHaveProperty('IMAGE_DIMENSIONS_TOO_LARGE');
+      expect(locale.upload.errors).toHaveProperty('UNTRUSTED_MEDIA_URL');
+      expect(locale.upload.errors).toHaveProperty('MALWARE_DETECTED');
+      expect(locale.upload.errors).toHaveProperty('MALWARE_SCANNER_UNAVAILABLE');
+      expect(locale.upload.errors).toHaveProperty('STORAGE_NOT_CONFIGURED');
+      expect(locale.upload.errors).toHaveProperty('SIGNED_URL_EXPIRED');
+      expect(locale.upload.errors).toHaveProperty('INVALID_SIGNED_URL');
+      expect(locale.upload.errors).toHaveProperty('DOCUMENT_NOT_FOUND');
     }
   });
 
@@ -121,5 +133,10 @@ describe('Localization files (ht, fr, en, pt)', () => {
         `Em dash found in ${code}.json`
       ).not.toContain('—');
     }
+  });
+
+  it('do not contain the misspelled Kreyol word Dezinbskripsyon in ht.json', () => {
+    expect(JSON.stringify(ht)).not.toMatch(/dezinbskripsyon/i);
+    expect(JSON.stringify(mobileHt)).not.toMatch(/dezinbskripsyon/i);
   });
 });

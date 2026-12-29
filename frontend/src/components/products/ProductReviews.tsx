@@ -10,6 +10,10 @@ import {
   User as UserIcon,
 } from 'lucide-react';
 import { api } from '../../lib/api';
+import {
+  applyMediaVariantFallback,
+  getMediaVariantUrl,
+} from '../../lib/mediaVariants';
 import { useAuth } from '../../contexts/AuthContext';
 import type {
   ProductReview,
@@ -352,8 +356,13 @@ export function ProductReviews({
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-brand-light text-brand-primary">
                         {review.user.avatarUrl ? (
                           <img
-                            src={review.user.avatarUrl}
+                            src={getMediaVariantUrl(review.user.avatarUrl, 'thumb')}
                             alt={authorName}
+                            loading="lazy"
+                            decoding="async"
+                            onError={(e) =>
+                              applyMediaVariantFallback(e, review.user.avatarUrl)
+                            }
                             className="h-full w-full object-cover"
                           />
                         ) : (

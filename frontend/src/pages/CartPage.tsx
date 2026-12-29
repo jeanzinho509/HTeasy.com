@@ -19,6 +19,10 @@ import {
 import { api } from '../lib/api';
 import { formatCurrency, formatPrice } from '../lib/formatPrice';
 import {
+  applyMediaVariantFallback,
+  getMediaVariantUrl,
+} from '../lib/mediaVariants';
+import {
   resolveIdempotencyKey,
   shouldResetIdempotencyKeyOnError,
   type IdempotencySlot,
@@ -396,8 +400,11 @@ export function CartPage() {
                 >
                   {cover ? (
                     <img
-                      src={cover}
+                      src={getMediaVariantUrl(cover, 'thumb')}
                       alt={item.product.title}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(e) => applyMediaVariantFallback(e, cover)}
                       className="max-h-full max-w-full object-contain"
                     />
                   ) : (
