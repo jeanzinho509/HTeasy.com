@@ -2,6 +2,7 @@ import type { OrderStatus, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import { sellerService } from './seller.service';
+import { recordAuditEvent, type AuditRequestContext } from './audit.service';
 
 export const adminService = {
   async getOverview() {
@@ -54,7 +55,12 @@ export const adminService = {
     });
   },
 
-  async updateUserRole(targetUserId: string, actorId: string, role: Role) {
+  async updateUserRole(
+    targetUserId: string,
+    actorId: string,
+    role: Role,
+    auditCtx?: AuditRequestContext
+  ) {
     if (targetUserId === actorId && role !== 'ADMIN') {
       throw new AppError(
         'CANNOT_DEMOTE_SELF',
@@ -71,7 +77,7 @@ export const adminService = {
       throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
     }
 
-    return prisma.user.update({
+    const updated = await prisma.user.update({
       where: { id: targetUserId },
       data: { role },
       select: {
@@ -82,6 +88,22 @@ export const adminService = {
         createdAt: true,
       },
     });
+
+    await recordAuditEvent({
+      actorId,
+      actorRole: 'ADMIN',
+      action: 'USER_ROLE_CHANGED',
+      targetType: 'User',
+      targetId: targetUserId,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
+      metadata: {
+        previousRole: existing.role,
+        nextRole: role,
+      },
+    });
+
+    return updated;
   },
 
   async listOrders() {

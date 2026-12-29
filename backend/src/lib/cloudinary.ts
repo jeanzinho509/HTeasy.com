@@ -200,3 +200,39 @@ export function generatePrivateCloudinarySignedUrl(
     expiresAt: new Date(expiresAtEpoch * 1000),
   };
 }
+
+/**
+ * Remove documento privado do Cloudinary de forma tolerante a falhas
+ * (usado na exclusão/anonimização de conta para nunca bloquear a limpeza do banco).
+ */
+export async function deletePrivateDocumentFromCloudinary(
+  storageKey: string,
+  mimeType: string
+): Promise<boolean> {
+  if (!isCloudinaryConfigured()) {
+    return false;
+  }
+
+  ensureConfigured();
+  const resourceType = mimeType === 'application/pdf' ? 'raw' : 'image';
+
+  try {
+    await Promise.race([
+      cloudinary.uploader.destroy(storageKey, {
+        resource_type: resourceType,
+        type: 'authenticated',
+        invalidate: true,
+      }),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('CLOUDINARY_DELETE_TIMEOUT')), CLOUDINARY_TIMEOUT_MS)
+      ),
+    ]);
+    return true;
+  } catch (err) {
+    console.error(
+      '[HTEasy Cloudinary] Best-effort private document deletion failed:',
+      redactForLog(err)
+    );
+    return false;
+  }
+}

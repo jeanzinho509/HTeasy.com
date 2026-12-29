@@ -31,6 +31,11 @@ import {
   PRIVATE_DOC_URL_TTL_SECONDS,
   verifySignedLocalDocumentToken,
 } from '../lib/privateDocumentToken';
+import { withRlsContext } from '../lib/rls';
+import {
+  extractAuditContext,
+  recordAuditEvent,
+} from '../services/audit.service';
 
 export const uploadsDir = path.resolve(process.cwd(), 'uploads');
 export const privateDocsDir = path.resolve(process.cwd(), '.private-documents');
@@ -446,20 +451,24 @@ uploadRoutes.get(
         targetOwnerId = parsedOwnerId;
       }
 
-      const documents = await prisma.privateDocument.findMany({
-        where: { ownerId: targetOwnerId },
-        orderBy: { createdAt: 'desc' },
-        take: 25,
-        select: {
-          id: true,
-          ownerId: true,
-          purpose: true,
-          mimeType: true,
-          sizeBytes: true,
-          scanStatus: true,
-          createdAt: true,
-        },
-      });
+      const documents = await withRlsContext(
+        { userId: req.user!.id, role: req.user!.role },
+        async (tx) =>
+          tx.privateDocument.findMany({
+            where: { ownerId: targetOwnerId },
+            orderBy: { createdAt: 'desc' },
+            take: 25,
+            select: {
+              id: true,
+              ownerId: true,
+              purpose: true,
+              mimeType: true,
+              sizeBytes: true,
+              scanStatus: true,
+              createdAt: true,
+            },
+          })
+      );
 
       return res.status(200).json({ documents });
     } catch (err) {
@@ -549,16 +558,20 @@ uploadRoutes.get(
   async (req, res, next) => {
     try {
       const id = String(req.params.id);
-      const doc = await prisma.privateDocument.findUnique({
-        where: { id },
-        select: {
-          id: true,
-          ownerId: true,
-          storageProvider: true,
-          storageKey: true,
-          mimeType: true,
-        },
-      });
+      const doc = await withRlsContext(
+        { userId: req.user!.id, role: req.user!.role },
+        async (tx) =>
+          tx.privateDocument.findUnique({
+            where: { id },
+            select: {
+              id: true,
+              ownerId: true,
+              storageProvider: true,
+              storageKey: true,
+              mimeType: true,
+            },
+          })
+      );
 
       if (!doc) {
         return next(
@@ -603,6 +616,22 @@ uploadRoutes.get(
           );
         }
       }
+
+      const auditCtx = extractAuditContext(req);
+      await recordAuditEvent({
+        actorId: req.user!.id,
+        actorRole: req.user!.role,
+        action: 'PRIVATE_DOCUMENT_ACCESSED',
+        targetType: 'PrivateDocument',
+        targetId: doc.id,
+        ipHash: auditCtx.ipHash,
+        userAgent: auditCtx.userAgent,
+        metadata: {
+          ownerId: doc.ownerId,
+          accessType: isOwner ? 'owner' : 'admin',
+          mimeType: doc.mimeType,
+        },
+      });
 
       if (doc.storageProvider === 'cloudinary') {
         const signed = generatePrivateCloudinarySignedUrl(

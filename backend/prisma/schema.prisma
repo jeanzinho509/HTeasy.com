@@ -110,6 +110,7 @@ model User {
   marketingEmailsEnabled Boolean   @default(true) @map("marketing_emails_enabled")
   isActive               Boolean   @default(true) @map("is_active")
   deletedAt              DateTime? @map("deleted_at")
+  anonymizedAt           DateTime? @map("anonymized_at")
 
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @updatedAt @map("updated_at")
@@ -138,6 +139,8 @@ model User {
   requestedRefunds           RefundRequest[]          @relation("RefundRequester")
   reviewedRefunds            RefundRequest[]          @relation("RefundReviewer")
   privateDocuments           PrivateDocument[]
+  auditLogs                  AuditLog[]               @relation("AuditActor")
+  adminDataExports           AdminDataExport[]        @relation("AdminDataExporter")
 
   @@map("users")
 }
@@ -743,4 +746,75 @@ model PrivateDocument {
   @@index([ownerId, createdAt])
   @@index([purpose, createdAt])
   @@map("private_documents")
+}
+
+enum AuditAction {
+  LOGIN_SUCCESS
+  LOGIN_FAILED
+  LOGOUT
+  PASSWORD_CHANGED
+  PASSWORD_RESET_COMPLETED
+  SENSITIVE_CONTACT_CHANGED
+  MFA_ENROLLED
+  MFA_UNENROLLED
+  USER_ROLE_CHANGED
+  USER_STATUS_CHANGED
+  SELLER_APPLICATION_REVIEWED
+  WITHDRAWAL_REQUESTED
+  WITHDRAWAL_REVIEWED
+  REFUND_REQUESTED
+  REFUND_REVIEWED
+  PRIVATE_DOCUMENT_ACCESSED
+  USER_DATA_EXPORTED
+  ADMIN_DATA_EXPORTED
+  ACCOUNT_DELETED_ANONYMIZED
+}
+
+model AuditLog {
+  id         String      @id @default(uuid())
+  actorId    String?     @map("actor_id")
+  actorRole  String?     @map("actor_role")
+  action     AuditAction
+  targetType String      @map("target_type")
+  targetId   String?     @map("target_id")
+  ipHash     String?     @map("ip_hash")
+  userAgent  String?     @map("user_agent")
+  metadata   Json?
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([action, createdAt])
+  @@index([targetType, targetId])
+  @@map("audit_logs")
+}
+
+enum AdminExportScope {
+  ORDERS_SUMMARY
+  WITHDRAWALS_SUMMARY
+  AUDIT_LOGS
+}
+
+enum AdminExportFormat {
+  JSON
+  CSV
+}
+
+model AdminDataExport {
+  id            String            @id @default(uuid())
+  requestedById String            @map("requested_by_id")
+  scope         AdminExportScope
+  format        AdminExportFormat @default(JSON)
+  tokenHash     String            @unique @map("token_hash")
+  recordCount   Int               @default(0) @map("record_count")
+  expiresAt     DateTime          @map("expires_at")
+  downloadedAt  DateTime?         @map("downloaded_at")
+  createdAt     DateTime          @default(now()) @map("created_at")
+
+  requestedBy User @relation("AdminDataExporter", fields: [requestedById], references: [id], onDelete: Cascade)
+
+  @@index([requestedById, createdAt])
+  @@index([expiresAt])
+  @@map("admin_data_exports")
 }

@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import { notificationService } from './notification.service';
+import { recordAuditEvent, type AuditRequestContext } from './audit.service';
 
 export interface SubmitSellerApplicationInput {
   storeName: string;
@@ -233,7 +234,8 @@ export const sellerApplicationService = {
     applicationId: string,
     adminId: string,
     decision: 'APPROVED' | 'REJECTED',
-    rejectionReason?: string
+    rejectionReason?: string,
+    auditCtx?: AuditRequestContext
   ) {
     const existing = await prisma.sellerApplication.findUnique({
       where: { id: applicationId },
@@ -292,6 +294,21 @@ export const sellerApplicationService = {
       });
 
       return appRecord;
+    });
+
+    await recordAuditEvent({
+      actorId: adminId,
+      actorRole: 'ADMIN',
+      action: 'SELLER_APPLICATION_REVIEWED',
+      targetType: 'SellerApplication',
+      targetId: applicationId,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
+      metadata: {
+        decision,
+        applicantUserId: existing.userId,
+        storeName: existing.storeName,
+      },
     });
 
     const frontendBase = (

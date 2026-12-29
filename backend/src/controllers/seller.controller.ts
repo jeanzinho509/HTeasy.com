@@ -4,6 +4,7 @@ import type { EscrowStatus } from '@prisma/client';
 import { sellerService } from '../services/seller.service';
 import { escrowService } from '../services/escrow.service';
 import { withdrawalService } from '../services/withdrawal.service';
+import { extractAuditContext } from '../services/audit.service';
 import {
   extractIdempotencyKey,
   runWithIdempotency,
@@ -139,6 +140,7 @@ export const sellerController = {
       );
 
       // Nunca inclui currentPassword no hash de idempotência armazenado no banco
+      const auditCtx = extractAuditContext(req);
       const { status, body, replayed } = await runWithIdempotency({
         userId: req.user!.id,
         scope: 'POST:/api/seller/withdrawals',
@@ -148,7 +150,8 @@ export const sellerController = {
           amountCents: data.amountCents,
         },
         successStatus: 201,
-        execute: () => withdrawalService.requestWithdrawal(req.user!.id, data),
+        execute: () =>
+          withdrawalService.requestWithdrawal(req.user!.id, data, auditCtx),
       });
 
       if (replayed) {

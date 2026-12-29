@@ -1,6 +1,7 @@
 import type { NextFunction, Request, Response } from 'express';
 import { z } from 'zod';
 import { refundService } from '../services/refund.service';
+import { extractAuditContext } from '../services/audit.service';
 import {
   extractIdempotencyKey,
   runWithIdempotency,
@@ -22,6 +23,7 @@ export const refundController = {
       const idempotencyKey = extractIdempotencyKey(
         req.headers['idempotency-key']
       );
+      const auditCtx = extractAuditContext(req);
 
       const { status, body, replayed } = await runWithIdempotency({
         userId: req.user!.id,
@@ -29,7 +31,8 @@ export const refundController = {
         key: idempotencyKey,
         payload: parsed,
         successStatus: 201,
-        execute: () => refundService.requestRefund(req.user!.id, parsed),
+        execute: () =>
+          refundService.requestRefund(req.user!.id, parsed, auditCtx),
       });
 
       if (replayed) {

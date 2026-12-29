@@ -8,6 +8,7 @@ import {
 } from '../lib/encryption';
 import { escrowService } from './escrow.service';
 import { notificationService } from './notification.service';
+import { recordAuditEvent, type AuditRequestContext } from './audit.service';
 
 export const MIN_WITHDRAWAL_CENTS = 1000; // $10.00 USD
 export const MAX_DAILY_WITHDRAWAL_CENTS = 50000; // $500.00 USD / 24h
@@ -285,7 +286,11 @@ export const withdrawalService = {
     };
   },
 
-  async requestWithdrawal(sellerId: string, input: RequestWithdrawalInput) {
+  async requestWithdrawal(
+    sellerId: string,
+    input: RequestWithdrawalInput,
+    auditCtx?: AuditRequestContext
+  ) {
     if (
       !Number.isInteger(input.amountCents) ||
       input.amountCents < MIN_WITHDRAWAL_CENTS
@@ -455,6 +460,21 @@ export const withdrawalService = {
       { maxWait: 10000, timeout: 20000 }
     );
 
+    await recordAuditEvent({
+      actorId: sellerId,
+      actorRole: 'SELLER',
+      action: 'WITHDRAWAL_REQUESTED',
+      targetType: 'WithdrawalRequest',
+      targetId: withdrawal.withdrawal.id,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
+      metadata: {
+        amountCents: withdrawal.withdrawal.amountCents,
+        channel: withdrawal.withdrawal.channel,
+        accountLast4: withdrawal.withdrawal.payoutAccount.accountLast4,
+      },
+    });
+
     const amountDisplay = `$${(input.amountCents / 100).toFixed(2)} USD`;
     notificationService
       .createAndDispatch({
@@ -544,7 +564,8 @@ export const withdrawalService = {
   async reviewWithdrawal(
     withdrawalId: string,
     adminId: string,
-    input: ReviewWithdrawalInput
+    input: ReviewWithdrawalInput,
+    auditCtx?: AuditRequestContext
   ) {
     if (
       input.decision === 'REJECTED' &&
@@ -640,6 +661,22 @@ export const withdrawalService = {
       },
       { maxWait: 10000, timeout: 20000 }
     );
+
+    await recordAuditEvent({
+      actorId: adminId,
+      actorRole: 'ADMIN',
+      action: 'WITHDRAWAL_REVIEWED',
+      targetType: 'WithdrawalRequest',
+      targetId: withdrawalId,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
+      metadata: {
+        decision: input.decision,
+        sellerId: updated.sellerId,
+        amountCents: updated.amountCents,
+        channel: updated.channel,
+      },
+    });
 
     const amountDisplay = `$${(updated.amountCents / 100).toFixed(2)} USD`;
     if (input.decision === 'COMPLETED' || input.decision === 'REJECTED') {
