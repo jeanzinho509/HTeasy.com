@@ -19,6 +19,13 @@ const registerSchema = z.object({
     .min(8, 'Modpas la dwe gen omwen 8 karaktè.')
     .max(128),
   wantsToSell: z.boolean().optional(),
+  acceptTerms: z.boolean().refine((val) => val === true, {
+    message:
+      'Ou dwe aksepte Kondisyon Itilizasyon yo ak Politik Konfidansyalite a.',
+  }),
+  isAdultConfirmed: z.boolean().refine((val) => val === true, {
+    message: 'Ou dwe konfime ou gen 18 an oswa plis pou kreye yon kont.',
+  }),
 });
 
 const loginSchema = z.object({
@@ -76,7 +83,7 @@ export const authController = {
   async register(req: Request, res: Response, next: NextFunction) {
     try {
       const data = registerSchema.parse(req.body);
-      const result = await authService.register(data);
+      const result = await authService.register(data, extractAuditContext(req));
       const csrfToken = setAuthCookies(res, {
         accessToken: result.token,
         refreshToken: result.refreshToken,

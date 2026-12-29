@@ -10,6 +10,7 @@ import {
   Minus,
   Package,
   Plus,
+  ShieldCheck,
   ShoppingCart,
   Smartphone,
   Store,
@@ -876,10 +877,33 @@ export function CartPage() {
             )}
           </div>
 
+          {/* Aviso obrigatório da política de reembolso, entrega e disputa */}
+          <div className="mt-4 rounded-lg border border-blue-100 bg-blue-50/70 p-3.5 text-xs text-gray-700">
+            <div className="flex items-center gap-1.5 font-bold text-brand-secondary">
+              <ShieldCheck size={15} className="shrink-0 text-brand-primary" />
+              <span>{t('cart.refundPolicyTitle')}</span>
+            </div>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-[11px] leading-relaxed text-gray-600">
+              <li>{t('cart.refundPolicyPreShip')}</li>
+              <li>{t('cart.refundPolicyPostDelivery')}</li>
+              <li>{t('cart.refundPolicyDispute')}</li>
+            </ul>
+            <div className="mt-2">
+              <Link
+                to="/terms"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] font-semibold text-brand-primary underline"
+              >
+                {t('cart.refundPolicyLink')}
+              </Link>
+            </div>
+          </div>
+
           <button
             type="submit"
             disabled={submittingOrder}
-            className="mt-5 w-full cursor-pointer rounded-lg bg-brand-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-brand-secondary disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-4 w-full cursor-pointer rounded-lg bg-brand-primary px-4 py-3 text-sm font-bold text-white transition hover:bg-brand-secondary active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {submittingOrder ? t('cart.placingOrder') : t('cart.placeOrder')}
           </button>

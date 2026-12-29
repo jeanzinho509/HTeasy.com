@@ -10,37 +10,75 @@ const baseURL =
 let cachedToken: string | null = null;
 let cachedRefreshToken: string | null = null;
 
+function clearInMemorySession(): void {
+  cachedToken = null;
+  cachedRefreshToken = null;
+}
+
+function logSecureStoreFailure(operation: 'read' | 'write' | 'delete'): void {
+  // Mensagem redigida: nunca expor token nem detalhes brutos da excecao nativa
+  console.warn(
+    `[HTEasy Auth] SecureStore ${operation} failed; session cleared (fail-closed).`
+  );
+}
+
 export async function getStoredToken(): Promise<string | null> {
   if (cachedToken) return cachedToken;
-  const value = await SecureStore.getItemAsync(TOKEN_STORAGE_KEY);
-  cachedToken = value;
-  return cachedToken;
+  try {
+    const value = await SecureStore.getItemAsync(TOKEN_STORAGE_KEY);
+    cachedToken = value;
+    return cachedToken;
+  } catch {
+    clearInMemorySession();
+    logSecureStoreFailure('read');
+    return null;
+  }
 }
 
 export async function getStoredRefreshToken(): Promise<string | null> {
   if (cachedRefreshToken) return cachedRefreshToken;
-  const value = await SecureStore.getItemAsync(REFRESH_TOKEN_STORAGE_KEY);
-  cachedRefreshToken = value;
-  return cachedRefreshToken;
+  try {
+    const value = await SecureStore.getItemAsync(REFRESH_TOKEN_STORAGE_KEY);
+    cachedRefreshToken = value;
+    return cachedRefreshToken;
+  } catch {
+    clearInMemorySession();
+    logSecureStoreFailure('read');
+    return null;
+  }
 }
 
 export async function setStoredSessionTokens(
   accessToken: string | null,
   refreshToken?: string | null
 ): Promise<void> {
-  cachedToken = accessToken;
-  if (accessToken) {
-    await SecureStore.setItemAsync(TOKEN_STORAGE_KEY, accessToken);
-  } else {
-    await SecureStore.deleteItemAsync(TOKEN_STORAGE_KEY);
-  }
-
-  if (refreshToken !== undefined) {
-    cachedRefreshToken = refreshToken;
-    if (refreshToken) {
-      await SecureStore.setItemAsync(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+  try {
+    if (accessToken) {
+      await SecureStore.setItemAsync(TOKEN_STORAGE_KEY, accessToken);
+      cachedToken = accessToken;
     } else {
-      await SecureStore.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY);
+      await SecureStore.deleteItemAsync(TOKEN_STORAGE_KEY);
+      cachedToken = null;
+    }
+
+    if (refreshToken !== undefined) {
+      if (refreshToken) {
+        await SecureStore.setItemAsync(REFRESH_TOKEN_STORAGE_KEY, refreshToken);
+        cachedRefreshToken = refreshToken;
+      } else {
+        await SecureStore.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY);
+        cachedRefreshToken = null;
+      }
+    }
+  } catch {
+    // Fail-closed: limpa qualquer sessao em memoria e remove chaves persistidas
+    clearInMemorySession();
+    logSecureStoreFailure(accessToken || refreshToken ? 'write' : 'delete');
+    await SecureStore.deleteItemAsync(TOKEN_STORAGE_KEY).catch(() => {});
+    await SecureStore.deleteItemAsync(REFRESH_TOKEN_STORAGE_KEY).catch(() => {});
+
+    if (accessToken || refreshToken) {
+      throw new Error('SECURE_STORAGE_UNAVAILABLE');
     }
   }
 }

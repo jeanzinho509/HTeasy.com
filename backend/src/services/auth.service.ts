@@ -16,12 +16,17 @@ import {
 import { redactForLog } from '../lib/logRedactor';
 import { recordAuditEvent, type AuditRequestContext } from './audit.service';
 
+export const CURRENT_TERMS_VERSION = '2026-12';
+export const CURRENT_PRIVACY_POLICY_VERSION = '2026-12';
+
 interface RegisterInput {
   name: string;
   email: string;
   phone?: string;
   password: string;
   wantsToSell?: boolean;
+  acceptTerms: boolean;
+  isAdultConfirmed: boolean;
 }
 
 interface LoginInput {
@@ -53,6 +58,10 @@ const publicUserSelect = {
   cookieAnalytics: true,
   cookieMarketing: true,
   marketingEmailsEnabled: true,
+  termsAcceptedAt: true,
+  termsVersion: true,
+  privacyPolicyVersion: true,
+  isAdultConfirmed: true,
   createdAt: true,
 } as const;
 
@@ -119,15 +128,37 @@ async function issueEmailVerificationCode(
 }
 
 export const authService = {
-  async register({
-    name,
-    email,
-    phone,
-    password,
-    wantsToSell = false,
-  }: RegisterInput) {
+  async register(
+    {
+      name,
+      email,
+      phone,
+      password,
+      wantsToSell = false,
+      acceptTerms,
+      isAdultConfirmed,
+    }: RegisterInput,
+    auditCtx?: AuditRequestContext
+  ) {
+    if (acceptTerms !== true) {
+      throw new AppError(
+        'TERMS_ACCEPTANCE_REQUIRED',
+        'Ou dwe aksepte Kondisyon Itilizasyon yo ak Politik Konfidansyalite a.',
+        400
+      );
+    }
+
+    if (isAdultConfirmed !== true) {
+      throw new AppError(
+        'ADULT_CONFIRMATION_REQUIRED',
+        'Ou dwe konfime ou gen 18 an oswa plis pou kreye yon kont.',
+        400
+      );
+    }
+
     const normalizedEmail = email.trim().toLowerCase();
     const normalizedPhone = normalizePhone(phone);
+    const termsAcceptedAt = new Date();
 
     // Verifica unicidade sem revelar qual campo já está em uso
     const existing = await prisma.user.findFirst({
@@ -181,6 +212,10 @@ export const authService = {
           role: 'BUYER',
           wantsToSell: Boolean(wantsToSell),
           sellerStatus: wantsToSell ? 'ONBOARDING_PENDING' : 'NONE',
+          termsAcceptedAt,
+          termsVersion: CURRENT_TERMS_VERSION,
+          privacyPolicyVersion: CURRENT_PRIVACY_POLICY_VERSION,
+          isAdultConfirmed: true,
         },
         select: publicUserSelect,
       });
@@ -192,6 +227,21 @@ export const authService = {
         400
       );
     }
+
+    await recordAuditEvent({
+      actorId: user.id,
+      actorRole: user.role,
+      action: 'TERMS_ACCEPTED',
+      targetType: 'User',
+      targetId: user.id,
+      ipHash: auditCtx?.ipHash,
+      userAgent: auditCtx?.userAgent,
+      metadata: {
+        termsVersion: CURRENT_TERMS_VERSION,
+        privacyPolicyVersion: CURRENT_PRIVACY_POLICY_VERSION,
+        isAdultConfirmed: true,
+      },
+    });
 
     const anonClient = createSupabaseAnonClient();
     const { data: signInData, error: signInError } =

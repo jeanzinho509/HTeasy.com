@@ -21,6 +21,7 @@ import {
   Minus,
   Package,
   Plus,
+  ShieldCheck,
   ShoppingCart,
   Store,
   Tag,
@@ -902,10 +903,34 @@ export default function CartTabScreen() {
             </View>
           )}
 
+          {/* Aviso obrigatório da política de reembolso, entrega e disputa */}
+          <View style={styles.policyBox}>
+            <View style={styles.policyTitleRow}>
+              <ShieldCheck size={15} color={colors.brandPrimary} />
+              <Text style={styles.policyTitle}>
+                {t('cart.refundPolicyTitle')}
+              </Text>
+            </View>
+            <Text style={styles.policyItem}>
+              • {t('cart.refundPolicyPreShip')}
+            </Text>
+            <Text style={styles.policyItem}>
+              • {t('cart.refundPolicyPostDelivery')}
+            </Text>
+            <Text style={styles.policyItem}>
+              • {t('cart.refundPolicyDispute')}
+            </Text>
+          </View>
+
           <Pressable
             onPress={handleCheckout}
             disabled={submitting}
-            style={[styles.checkoutBtn, submitting && { opacity: 0.6 }]}
+            style={({ pressed }) => [
+              styles.checkoutBtn,
+              pressed &&
+                !submitting && { opacity: 0.88, transform: [{ scale: 0.98 }] },
+              submitting && { opacity: 0.6 },
+            ]}
           >
             <Text style={styles.checkoutBtnText}>
               {submitting ? t('cart.placingOrder') : t('cart.placeOrder')}
@@ -1198,6 +1223,30 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: colors.brandPrimary,
+  },
+  policyBox: {
+    backgroundColor: '#eff6ff',
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+    borderRadius: 6,
+    padding: 11,
+    gap: 4,
+  },
+  policyTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginBottom: 2,
+  },
+  policyTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: colors.brandSecondary,
+  },
+  policyItem: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    lineHeight: 16,
   },
   checkoutBtn: {
     marginTop: 6,

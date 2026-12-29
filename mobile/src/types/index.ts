@@ -56,6 +56,10 @@ export interface User {
   cookieAnalytics?: boolean;
   cookieMarketing?: boolean;
   marketingEmailsEnabled?: boolean;
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
+  privacyPolicyVersion?: string | null;
+  isAdultConfirmed?: boolean;
   createdAt: string;
 }
 
@@ -553,7 +557,8 @@ export type AuditAction =
   | 'PRIVATE_DOCUMENT_ACCESSED'
   | 'USER_DATA_EXPORTED'
   | 'ADMIN_DATA_EXPORTED'
-  | 'ACCOUNT_DELETED_ANONYMIZED';
+  | 'ACCOUNT_DELETED_ANONYMIZED'
+  | 'TERMS_ACCEPTED';
 
 export interface AuditLogEntry {
   id: string;

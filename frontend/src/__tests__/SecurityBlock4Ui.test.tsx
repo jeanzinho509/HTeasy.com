@@ -267,6 +267,13 @@ describe('Security Block 4 UI — Turnstile, Unsubscribe, Privacy Toggle, Admin 
       target: { value: 'SenhaForte123' },
     });
 
+    fireEvent.click(
+      document.getElementById('register-accept-terms') as HTMLInputElement
+    );
+    fireEvent.click(
+      document.getElementById('register-adult-confirmed') as HTMLInputElement
+    );
+
     const registerBtn = screen.getByRole('button', {
       name: pt.auth.registerSubmit,
     }) as HTMLButtonElement;
@@ -279,6 +286,8 @@ describe('Security Block 4 UI — Turnstile, Unsubscribe, Privacy Toggle, Admin 
       expect(mockRegister).toHaveBeenCalledWith(
         expect.objectContaining({
           email: 'jean@hteasy.com',
+          acceptTerms: true,
+          isAdultConfirmed: true,
           captchaToken: 'turnstile-token-123',
         })
       );

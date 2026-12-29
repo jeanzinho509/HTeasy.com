@@ -108,6 +108,10 @@ model User {
   cookieAnalytics        Boolean   @default(true) @map("cookie_analytics")
   cookieMarketing        Boolean   @default(false) @map("cookie_marketing")
   marketingEmailsEnabled Boolean   @default(true) @map("marketing_emails_enabled")
+  termsAcceptedAt        DateTime? @map("terms_accepted_at")
+  termsVersion           String?   @map("terms_version")
+  privacyPolicyVersion   String?   @map("privacy_policy_version")
+  isAdultConfirmed       Boolean   @default(false) @map("is_adult_confirmed")
   isActive               Boolean   @default(true) @map("is_active")
   deletedAt              DateTime? @map("deleted_at")
   anonymizedAt           DateTime? @map("anonymized_at")
@@ -768,6 +772,7 @@ enum AuditAction {
   USER_DATA_EXPORTED
   ADMIN_DATA_EXPORTED
   ACCOUNT_DELETED_ANONYMIZED
+  TERMS_ACCEPTED
 }
 
 model AuditLog {
