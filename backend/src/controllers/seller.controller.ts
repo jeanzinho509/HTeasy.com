@@ -73,7 +73,8 @@ export const sellerController = {
   async wallet(req: Request, res: Response, next: NextFunction) {
     try {
       const summary = await withdrawalService.getSellerWalletSummary(
-        req.user!.id
+        req.user!.id,
+        { userId: req.user!.id, role: req.user!.role }
       );
       return res.json(summary);
     } catch (err) {
@@ -96,7 +97,8 @@ export const sellerController = {
         req.user!.id,
         Number.isFinite(page) ? page : 1,
         Number.isFinite(limit) ? limit : 20,
-        status
+        status,
+        { userId: req.user!.id, role: req.user!.role }
       );
       return res.json(result);
     } catch (err) {
@@ -109,7 +111,8 @@ export const sellerController = {
       const data = createPayoutAccountSchema.parse(req.body);
       const result = await withdrawalService.createPayoutAccount(
         req.user!.id,
-        data
+        data,
+        { userId: req.user!.id, role: req.user!.role }
       );
       return res.status(201).json(result);
     } catch (err) {
@@ -124,7 +127,8 @@ export const sellerController = {
       const result = await withdrawalService.listSellerWithdrawals(
         req.user!.id,
         Number.isFinite(page) ? page : 1,
-        Number.isFinite(limit) ? limit : 20
+        Number.isFinite(limit) ? limit : 20,
+        { userId: req.user!.id, role: req.user!.role }
       );
       return res.json(result);
     } catch (err) {

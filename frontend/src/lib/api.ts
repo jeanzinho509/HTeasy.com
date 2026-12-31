@@ -32,10 +32,38 @@ export const api = axios.create({
 
 const MUTATING_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 
-api.interceptors.request.use((config) => {
+let csrfFetchPromise: Promise<string | null> | null = null;
+
+async function ensureCsrfToken(): Promise<string | null> {
+  if (csrfTokenMemory) return csrfTokenMemory;
+  if (!csrfFetchPromise) {
+    csrfFetchPromise = axios
+      .get<{ csrfToken?: string }>(`${baseURL}/auth/csrf`, {
+        withCredentials: true,
+        timeout: 15000,
+      })
+      .then(({ data }) => {
+        if (typeof data?.csrfToken === 'string' && data.csrfToken.length > 0) {
+          setCsrfToken(data.csrfToken);
+          return data.csrfToken;
+        }
+        return null;
+      })
+      .catch(() => null)
+      .finally(() => {
+        csrfFetchPromise = null;
+      });
+  }
+  return csrfFetchPromise;
+}
+
+api.interceptors.request.use(async (config) => {
   const method = (config.method || 'get').toLowerCase();
-  if (MUTATING_METHODS.has(method) && csrfTokenMemory) {
-    config.headers['X-CSRF-Token'] = csrfTokenMemory;
+  if (MUTATING_METHODS.has(method)) {
+    const token = csrfTokenMemory || (await ensureCsrfToken());
+    if (token) {
+      config.headers['X-CSRF-Token'] = token;
+    }
   }
   return config;
 });

@@ -59,18 +59,24 @@ function parseOptionalDate(raw: unknown): Date | undefined {
 }
 
 export const adminController = {
-  async overview(_req: Request, res: Response, next: NextFunction) {
+  async overview(req: Request, res: Response, next: NextFunction) {
     try {
-      const overview = await adminService.getOverview();
+      const overview = await adminService.getOverview({
+        userId: req.user!.id,
+        role: req.user!.role,
+      });
       return res.json({ overview });
     } catch (err) {
       return next(err);
     }
   },
 
-  async listUsers(_req: Request, res: Response, next: NextFunction) {
+  async listUsers(req: Request, res: Response, next: NextFunction) {
     try {
-      const users = await adminService.listUsers();
+      const users = await adminService.listUsers({
+        userId: req.user!.id,
+        role: req.user!.role,
+      });
       return res.json({ users });
     } catch (err) {
       return next(err);
@@ -93,9 +99,12 @@ export const adminController = {
     }
   },
 
-  async listOrders(_req: Request, res: Response, next: NextFunction) {
+  async listOrders(req: Request, res: Response, next: NextFunction) {
     try {
-      const orders = await adminService.listOrders();
+      const orders = await adminService.listOrders({
+        userId: req.user!.id,
+        role: req.user!.role,
+      });
       return res.json({ orders });
     } catch (err) {
       return next(err);
@@ -127,7 +136,8 @@ export const adminController = {
       const result = await refundService.listAdminRefunds(
         status,
         Number.isFinite(page) ? page : 1,
-        Number.isFinite(limit) ? limit : 20
+        Number.isFinite(limit) ? limit : 20,
+        { userId: req.user!.id, role: req.user!.role }
       );
       return res.json(result);
     } catch (err) {
@@ -166,7 +176,8 @@ export const adminController = {
       const result = await withdrawalService.listAdminWithdrawals(
         status,
         Number.isFinite(page) ? page : 1,
-        Number.isFinite(limit) ? limit : 20
+        Number.isFinite(limit) ? limit : 20,
+        { userId: req.user!.id, role: req.user!.role }
       );
       return res.json(result);
     } catch (err) {

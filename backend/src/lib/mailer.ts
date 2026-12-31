@@ -1,5 +1,6 @@
 import nodemailer from 'nodemailer';
 import { prisma } from './prisma';
+import { withSystemRlsContext } from './rls';
 import { AppError } from './appError';
 import {
   escapeHtml,
@@ -186,10 +187,12 @@ async function syncQuotaFromDbIfAvailable(
 
   // Em testes sem banco real ou quando o contador em memória já foi populado, não deixa falha de DB travar o envio
   try {
-    if (prisma?.emailDailyUsage?.findUnique) {
-      const dbRow = await prisma.emailDailyUsage.findUnique({
-        where: { dateKey },
-      });
+    if (typeof prisma?.$transaction === 'function') {
+      const dbRow = await withSystemRlsContext((tx) =>
+        tx.emailDailyUsage.findUnique({
+          where: { dateKey },
+        })
+      );
       if (dbRow) {
         memoryQuota.totalSent = Math.max(memoryQuota.totalSent, dbRow.totalSent);
         memoryQuota.criticalSent = Math.max(

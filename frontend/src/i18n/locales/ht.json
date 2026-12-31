@@ -884,7 +884,13 @@
       "CATEGORY_ALREADY_EXISTS": "Gen yon kategori ki deja egziste ak non sa a.",
       "CANNOT_DEMOTE_SELF": "Ou pa ka retire wòl administratè sou pwòp kont ou.",
       "ORDER_ALREADY_CANCELLED": "Kòmand sa a deja anile epi li pa ka chanje ankò.",
-      "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò."
+      "GENERIC": "Gen yon erè ki fèt. Tanpri eseye ankò.",
+      "MFA_VERIFICATION_REQUIRED": "Konfime kòd 2FA ou a pou chaje done panèl administratè a.",
+      "MFA_SETUP_REQUIRED": "Aktive verifikasyon de faktè (2FA) nan Pwofil > Sekirite pou aksede panèl admin lan.",
+      "EMAIL_NOT_VERIFIED": "Konfime adrès imèl ou anvan ou aksede panèl admin lan.",
+      "CSRF_INVALID": "Verifikasyon sekirite sesyon an echwe. Rafrechi paj la epi eseye ankò.",
+      "UNAUTHORIZED": "Sesyon ou an ekspire. Tanpri konekte ankò.",
+      "FORBIDDEN": "Ou pa gen pèmisyon administratè pou aksyon sa a."
     },
     "withdrawals": {
       "title": "Revizyon retrè vandè yo",
@@ -1233,7 +1239,12 @@
     "VALIDATION_ERROR": "Verifye tout chan obligatwa yo epi eseye ankò.",
     "FORBIDDEN": "Ou pa gen pèmisyon pou fè aksyon sa a.",
     "NETWORK_ERROR": "Koneksyon an koupe. Verifye estati a anvan ou eseye ankò.",
-    "GENERIC": "Yon erè rive pandan operasyon an. Eseye ankò."
+    "GENERIC": "Yon erè rive pandan operasyon an. Eseye ankò.",
+    "CSRF_INVALID": "Verifikasyon sekirite sesyon an echwe. Rafrechi paj la epi eseye ankò.",
+    "ENCRYPTION_NOT_CONFIGURED": "Kriptaj kont retrè yo pa konfigire sou sèvè a. Kontakte ekip teknik HTEasy.",
+    "EMAIL_NOT_VERIFIED": "Konfime adrès imèl ou anvan ou fè operasyon sa a.",
+    "RATE_LIMITED": "Twòp tantativ youn apre lòt. Tann kèk minit anvan ou eseye ankò.",
+    "UNAUTHORIZED": "Sesyon ou an ekspire. Tanpri konekte ankò."
   },
   "unsubscribe": {
     "title": "Dezenskripsyon imèl pwomosyonèl",

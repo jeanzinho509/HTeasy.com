@@ -1,4 +1,10 @@
-import type { PayoutChannel, Prisma, WithdrawalStatus } from '@prisma/client';
+import type {
+  PayoutChannel,
+  Prisma,
+  Role,
+  SellerApplicationStatus,
+  WithdrawalStatus,
+} from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../lib/appError';
 import { createSupabaseAnonClient } from '../lib/supabase';
@@ -6,6 +12,7 @@ import {
   encryptSensitivePayload,
   extractLast4Digits,
 } from '../lib/encryption';
+import { withRlsContext, type RlsActor } from '../lib/rls';
 import { escrowService } from './escrow.service';
 import { notificationService } from './notification.service';
 import { recordAuditEvent, type AuditRequestContext } from './audit.service';
@@ -52,6 +59,17 @@ const payoutAccountPublicSelect = {
   updatedAt: true,
 };
 
+function isKycApprovedForPayout(user: {
+  role?: Role | null;
+  sellerStatus: SellerApplicationStatus;
+  documentNumberHash: string | null;
+}): boolean {
+  if (user.role === 'ADMIN') {
+    return true;
+  }
+  return user.sellerStatus === 'APPROVED' && Boolean(user.documentNumberHash);
+}
+
 async function verifyCurrentPassword(email: string, password: string) {
   const anonClient = createSupabaseAnonClient();
   const { error } = await anonClient.auth.signInWithPassword({
@@ -62,54 +80,59 @@ async function verifyCurrentPassword(email: string, password: string) {
     throw new AppError(
       'INVALID_CURRENT_PASSWORD',
       'Modpas aktyèl la pa kòrèk.',
-      401
+      400
     );
   }
 }
 
 export const withdrawalService = {
-  async getSellerWalletSummary(sellerId: string) {
-    await escrowService.reconcileMaturedEntriesForSeller(sellerId);
+  async getSellerWalletSummary(sellerId: string, actor?: RlsActor) {
+    const resolvedActor: RlsActor = actor ?? { userId: sellerId, role: 'SELLER' };
+    await escrowService.reconcileMaturedEntriesForSeller(sellerId, resolvedActor);
 
     const since24h = new Date(Date.now() - DAY_MS);
 
-    const [user, wallet, payoutAccounts, recentWithdrawals] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: sellerId },
-        select: {
-          id: true,
-          role: true,
-          sellerStatus: true,
-          documentNumberHash: true,
-          twoFactorEnabled: true,
-          withdrawalLockedUntil: true,
-        },
-      }),
-      prisma.sellerWallet.upsert({
-        where: { userId: sellerId },
-        create: {
-          userId: sellerId,
-          currency: 'USD',
-          heldCents: 0,
-          availableCents: 0,
-          totalWithdrawnCents: 0,
-        },
-        update: {},
-      }),
-      prisma.payoutAccount.findMany({
-        where: { userId: sellerId, isActive: true },
-        orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
-        select: payoutAccountPublicSelect,
-      }),
-      prisma.withdrawalRequest.aggregate({
-        where: {
-          sellerId,
-          status: { in: ['PENDING', 'PROCESSING', 'COMPLETED'] },
-          createdAt: { gte: since24h },
-        },
-        _sum: { amountCents: true },
-      }),
-    ]);
+    const [user, wallet, payoutAccounts, recentWithdrawals] = await withRlsContext(
+      resolvedActor,
+      async (tx) =>
+        Promise.all([
+          tx.user.findUnique({
+            where: { id: sellerId },
+            select: {
+              id: true,
+              role: true,
+              sellerStatus: true,
+              documentNumberHash: true,
+              twoFactorEnabled: true,
+              withdrawalLockedUntil: true,
+            },
+          }),
+          tx.sellerWallet.upsert({
+            where: { userId: sellerId },
+            create: {
+              userId: sellerId,
+              currency: 'USD',
+              heldCents: 0,
+              availableCents: 0,
+              totalWithdrawnCents: 0,
+            },
+            update: {},
+          }),
+          tx.payoutAccount.findMany({
+            where: { userId: sellerId, isActive: true },
+            orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
+            select: payoutAccountPublicSelect,
+          }),
+          tx.withdrawalRequest.aggregate({
+            where: {
+              sellerId,
+              status: { in: ['PENDING', 'PROCESSING', 'COMPLETED'] },
+              createdAt: { gte: since24h },
+            },
+            _sum: { amountCents: true },
+          }),
+        ])
+    );
 
     if (!user) {
       throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
@@ -124,8 +147,7 @@ export const withdrawalService = {
     const isWithdrawalLocked = Boolean(
       user.withdrawalLockedUntil && user.withdrawalLockedUntil > now
     );
-    const kycApproved =
-      user.sellerStatus === 'APPROVED' && Boolean(user.documentNumberHash);
+    const kycApproved = isKycApprovedForPayout(user);
 
     return {
       wallet: {
@@ -150,18 +172,26 @@ export const withdrawalService = {
     };
   },
 
-  async createPayoutAccount(sellerId: string, input: CreatePayoutAccountInput) {
-    const user = await prisma.user.findUnique({
-      where: { id: sellerId },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        sellerStatus: true,
-        documentNumberHash: true,
-        twoFactorEnabled: true,
-      },
-    });
+  async createPayoutAccount(
+    sellerId: string,
+    input: CreatePayoutAccountInput,
+    actor?: RlsActor
+  ) {
+    const resolvedActor: RlsActor = actor ?? { userId: sellerId, role: 'SELLER' };
+    const user = await withRlsContext(resolvedActor, (tx) =>
+      tx.user.findUnique({
+        where: { id: sellerId },
+        select: {
+          id: true,
+          email: true,
+          name: true,
+          role: true,
+          sellerStatus: true,
+          documentNumberHash: true,
+          twoFactorEnabled: true,
+        },
+      })
+    );
 
     if (!user) {
       throw new AppError('USER_NOT_FOUND', 'Itilizatè a pa jwenn.', 404);
@@ -175,7 +205,7 @@ export const withdrawalService = {
       );
     }
 
-    if (user.sellerStatus !== 'APPROVED' || !user.documentNumberHash) {
+    if (!isKycApprovedForPayout(user)) {
       throw new AppError(
         'KYC_REQUIRED',
         'Verifikasyon KYC vandè ou a dwe apwouve anvan ou konfigire kont retrè.',
@@ -232,7 +262,7 @@ export const withdrawalService = {
     const encryptedDetails = encryptSensitivePayload(sensitiveDetails);
     const lockUntil = new Date(Date.now() + LOCK_MS);
 
-    const account = await prisma.$transaction(async (tx) => {
+    const account = await withRlsContext(resolvedActor, async (tx) => {
       const existingCount = await tx.payoutAccount.count({
         where: { userId: sellerId, isActive: true },
       });
@@ -319,6 +349,7 @@ export const withdrawalService = {
         id: true,
         email: true,
         name: true,
+        role: true,
         isActive: true,
         sellerStatus: true,
         documentNumberHash: true,
@@ -339,7 +370,7 @@ export const withdrawalService = {
       );
     }
 
-    if (user.sellerStatus !== 'APPROVED' || !user.documentNumberHash) {
+    if (!isKycApprovedForPayout(user)) {
       throw new AppError(
         'KYC_REQUIRED',
         'Verifikasyon KYC vandè ou a dwe apwouve anvan ou retire lajan.',
@@ -491,74 +522,88 @@ export const withdrawalService = {
     return withdrawal;
   },
 
-  async listSellerWithdrawals(sellerId: string, page = 1, limit = 20) {
+  async listSellerWithdrawals(
+    sellerId: string,
+    page = 1,
+    limit = 20,
+    actor?: RlsActor
+  ) {
     const safePage = Math.max(1, Math.floor(page));
     const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
+    const resolvedActor: RlsActor = actor ?? { userId: sellerId, role: 'SELLER' };
 
-    const [withdrawals, total] = await Promise.all([
-      prisma.withdrawalRequest.findMany({
-        where: { sellerId },
-        orderBy: { createdAt: 'desc' },
-        skip: (safePage - 1) * safeLimit,
-        take: safeLimit,
-        include: {
-          payoutAccount: { select: payoutAccountPublicSelect },
+    return withRlsContext(resolvedActor, async (tx) => {
+      const [withdrawals, total] = await Promise.all([
+        tx.withdrawalRequest.findMany({
+          where: { sellerId },
+          orderBy: { createdAt: 'desc' },
+          skip: (safePage - 1) * safeLimit,
+          take: safeLimit,
+          include: {
+            payoutAccount: { select: payoutAccountPublicSelect },
+          },
+        }),
+        tx.withdrawalRequest.count({ where: { sellerId } }),
+      ]);
+
+      return {
+        withdrawals,
+        pagination: {
+          page: safePage,
+          limit: safeLimit,
+          total,
+          totalPages: Math.max(1, Math.ceil(total / safeLimit)),
         },
-      }),
-      prisma.withdrawalRequest.count({ where: { sellerId } }),
-    ]);
-
-    return {
-      withdrawals,
-      pagination: {
-        page: safePage,
-        limit: safeLimit,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
-      },
-    };
+      };
+    });
   },
 
   async listAdminWithdrawals(
     status?: WithdrawalStatus,
     page = 1,
-    limit = 20
+    limit = 20,
+    actor?: RlsActor
   ) {
     const safePage = Math.max(1, Math.floor(page));
     const safeLimit = Math.min(50, Math.max(1, Math.floor(limit)));
     const where: Prisma.WithdrawalRequestWhereInput = status ? { status } : {};
 
-    const [withdrawals, total] = await Promise.all([
-      prisma.withdrawalRequest.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (safePage - 1) * safeLimit,
-        take: safeLimit,
-        include: {
-          seller: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-              sellerStatus: true,
+    return withRlsContext(
+      actor ?? { userId: '', role: 'ADMIN' },
+      async (tx) => {
+        const [withdrawals, total] = await Promise.all([
+          tx.withdrawalRequest.findMany({
+            where,
+            orderBy: { createdAt: 'desc' },
+            skip: (safePage - 1) * safeLimit,
+            take: safeLimit,
+            include: {
+              seller: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                  sellerStatus: true,
+                },
+              },
+              payoutAccount: { select: payoutAccountPublicSelect },
+              reviewedBy: { select: { id: true, name: true, email: true } },
             },
-          },
-          payoutAccount: { select: payoutAccountPublicSelect },
-          reviewedBy: { select: { id: true, name: true, email: true } },
-        },
-      }),
-      prisma.withdrawalRequest.count({ where }),
-    ]);
+          }),
+          tx.withdrawalRequest.count({ where }),
+        ]);
 
-    return {
-      withdrawals,
-      pagination: {
-        page: safePage,
-        limit: safeLimit,
-        total,
-        totalPages: Math.max(1, Math.ceil(total / safeLimit)),
-      },
-    };
+        return {
+          withdrawals,
+          pagination: {
+            page: safePage,
+            limit: safeLimit,
+            total,
+            totalPages: Math.max(1, Math.ceil(total / safeLimit)),
+          },
+        };
+      }
+    );
   },
 
   async reviewWithdrawal(
