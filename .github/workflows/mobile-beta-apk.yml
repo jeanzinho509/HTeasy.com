@@ -131,13 +131,15 @@ jobs:
           const filePath = 'android/app/build.gradle';
           let content = fs.readFileSync(filePath, 'utf8');
 
-          const releaseSigningBlock = `
-        release {
-            storeFile file('hteasy-beta-release.keystore')
-            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
-            keyAlias System.getenv('ANDROID_KEY_ALIAS')
-            keyPassword System.getenv('ANDROID_KEY_PASSWORD')
-        }`;
+          const releaseSigningBlock = [
+            "",
+            "        release {",
+            "            storeFile file('hteasy-beta-release.keystore')",
+            "            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')",
+            "            keyAlias System.getenv('ANDROID_KEY_ALIAS')",
+            "            keyPassword System.getenv('ANDROID_KEY_PASSWORD')",
+            "        }"
+          ].join("\n");
 
           if (!content.includes("storeFile file('hteasy-beta-release.keystore')")) {
             content = content.replace(
