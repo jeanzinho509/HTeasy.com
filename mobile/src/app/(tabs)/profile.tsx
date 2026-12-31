@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import {
@@ -58,6 +59,17 @@ export default function ProfileTabScreen() {
 
   const currentCurrencyLabel =
     currencyOptions.find((c) => c.mode === mode)?.label || 'USD + HTG';
+
+  const baseAppVersion = Constants.expoConfig?.version || '1.0.0';
+  const configuredEnv = (process.env.EXPO_PUBLIC_APP_ENV || 'beta').trim().toLowerCase();
+  const explicitVersionLabel = process.env.EXPO_PUBLIC_APP_VERSION_LABEL?.trim();
+  const appVersionLabel = explicitVersionLabel
+    ? explicitVersionLabel.startsWith('v')
+      ? explicitVersionLabel
+      : `v${explicitVersionLabel}`
+    : configuredEnv === 'production'
+      ? `v${baseAppVersion}`
+      : `v${baseAppVersion}-${configuredEnv}`;
 
   return (
     <ScrollView
@@ -227,6 +239,10 @@ export default function ProfileTabScreen() {
           <Text style={styles.logoutText}>{t('header.signOut')}</Text>
         </Pressable>
       )}
+
+      <View style={styles.versionFooter}>
+        <Text style={styles.versionText}>HTEasy {appVersionLabel}</Text>
+      </View>
 
       {/* Pop-up de Idioma */}
       <Modal
@@ -486,5 +502,15 @@ const styles = StyleSheet.create({
   modalOptionTextActive: {
     color: colors.brandPrimary,
     fontWeight: '800',
+  },
+  versionFooter: {
+    alignItems: 'center',
+    paddingTop: 6,
+    paddingBottom: 4,
+  },
+  versionText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.textMuted,
   },
 });
