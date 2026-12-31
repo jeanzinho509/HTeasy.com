@@ -4,13 +4,12 @@
     "slug": "hteasy",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/icone.png",
     "scheme": "hteasy",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.hteasy.app",
-      "buildNumber": "1",
       "infoPlist": {
         "NSCameraUsageDescription": "HTEasy itilize kamera a pou pran foto ak videyo pwodwi, evalyasyon ak pwofil ou.",
         "NSPhotoLibraryUsageDescription": "HTEasy itilize galri a pou chwazi foto ak videyo pwodwi, evalyasyon ak pwofil ou.",
@@ -21,7 +20,7 @@
     "android": {
       "package": "com.hteasy.app",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/images/icon.png",
+        "foregroundImage": "./assets/images/icone.png",
         "backgroundColor": "#FFC815"
       },
       "permissions": [
