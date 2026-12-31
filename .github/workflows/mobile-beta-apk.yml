@@ -1,0 +1,266 @@
+name: Mobile Beta APK Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Tag da pre-release no GitHub (ex.: v1.0.0-beta.1)'
+        required: true
+        default: 'v1.0.0-beta.1'
+        type: string
+      api_url:
+        description: 'URL HTTPS da API embutida no APK'
+        required: false
+        default: 'https://hteasy-api.onrender.com/api'
+        type: string
+      include_emulator_abis:
+        description: 'Incluir ABIs x86/x86_64 para emulador (gera APK maior)'
+        required: false
+        default: false
+        type: boolean
+  push:
+    tags:
+      - 'mobile-beta-*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-beta-apk-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-beta-apk:
+    name: Build & Publish Android Beta APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve and validate release metadata
+        id: meta
+        env:
+          INPUT_TAG: ${{ inputs.release_tag }}
+          INPUT_API_URL: ${{ inputs.api_url }}
+          INPUT_EMULATOR_ABIS: ${{ inputs.include_emulator_abis }}
+        run: |
+          set -euo pipefail
+
+          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+            RELEASE_TAG="${INPUT_TAG}"
+            API_URL="${INPUT_API_URL:-https://hteasy-api.onrender.com/api}"
+          else
+            RELEASE_TAG="${GITHUB_REF_NAME}"
+            API_URL="https://hteasy-api.onrender.com/api"
+          fi
+
+          if [[ ! "${RELEASE_TAG}" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "Invalid release tag format: ${RELEASE_TAG}" >&2
+            exit 1
+          fi
+
+          if [[ ! "${API_URL}" =~ ^https://[A-Za-z0-9._:/-]+$ ]]; then
+            echo "API URL must be a valid https:// URL" >&2
+            exit 1
+          fi
+
+          if [[ "${INPUT_EMULATOR_ABIS}" == "true" ]]; then
+            ABIS="arm64-v8a,armeabi-v7a,x86_64,x86"
+          else
+            ABIS="arm64-v8a,armeabi-v7a"
+          fi
+
+          echo "release_tag=${RELEASE_TAG}" >> "${GITHUB_OUTPUT}"
+          echo "api_url=${API_URL}" >> "${GITHUB_OUTPUT}"
+          echo "abis=${ABIS}" >> "${GITHUB_OUTPUT}"
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: 'mobile/package-lock.json'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Setup Gradle cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+
+      - name: Run TypeScript type check
+        working-directory: mobile
+        run: npx tsc --noEmit
+
+      - name: Run Expo Prebuild (Android)
+        working-directory: mobile
+        env:
+          EXPO_PUBLIC_API_URL: ${{ steps.meta.outputs.api_url }}
+          EXPO_PUBLIC_APP_ENV: beta
+          EXPO_PUBLIC_APP_VERSION_LABEL: ${{ steps.meta.outputs.release_tag }}
+        run: npx expo prebuild --platform android --clean
+
+      - name: Configure Android release signing
+        id: signing
+        working-directory: mobile
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+
+          if [[ -n "${ANDROID_KEYSTORE_BASE64}" && -n "${ANDROID_KEYSTORE_PASSWORD}" && -n "${ANDROID_KEY_ALIAS}" && -n "${ANDROID_KEY_PASSWORD}" ]]; then
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > android/app/hteasy-beta-release.keystore
+            chmod 600 android/app/hteasy-beta-release.keystore
+
+            node - <<'NODE'
+          const fs = require('fs');
+          const filePath = 'android/app/build.gradle';
+          let content = fs.readFileSync(filePath, 'utf8');
+
+          const releaseSigningBlock = `
+        release {
+            storeFile file('hteasy-beta-release.keystore')
+            storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            keyAlias System.getenv('ANDROID_KEY_ALIAS')
+            keyPassword System.getenv('ANDROID_KEY_PASSWORD')
+        }`;
+
+          if (!content.includes("storeFile file('hteasy-beta-release.keystore')")) {
+            content = content.replace(
+              /signingConfigs\s*\{\s*debug\s*\{[\s\S]*?\}/,
+              (match) => `${match}${releaseSigningBlock}`
+            );
+          }
+
+          const updated = content.replace(
+            /(buildTypes\s*\{[\s\S]*?\brelease\s*\{[\s\S]*?)signingConfig\s+signingConfigs\.debug/,
+            '$1signingConfig signingConfigs.release'
+          );
+
+          if (updated === content) {
+            throw new Error('Failed to patch buildTypes.release signingConfig in android/app/build.gradle');
+          }
+
+          fs.writeFileSync(filePath, updated, 'utf8');
+          NODE
+
+            echo "mode=persistent-keystore" >> "${GITHUB_OUTPUT}"
+            echo "Configured persistent release keystore from GitHub Secrets."
+          else
+            echo "mode=default-beta-keystore" >> "${GITHUB_OUTPUT}"
+            echo "::warning::ANDROID_KEYSTORE_* secrets not configured; falling back to Expo generated beta keystore. Configure GitHub Secrets for persistent updates across beta releases."
+          fi
+
+      - name: Build Android Release APK
+        working-directory: mobile/android
+        env:
+          EXPO_PUBLIC_API_URL: ${{ steps.meta.outputs.api_url }}
+          EXPO_PUBLIC_APP_ENV: beta
+          EXPO_PUBLIC_APP_VERSION_LABEL: ${{ steps.meta.outputs.release_tag }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: ${{ steps.meta.outputs.abis }}
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon -Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=1024m"
+
+      - name: Package HTEasy-beta.apk and compute SHA-256
+        id: artifact
+        run: |
+          set -euo pipefail
+          APK_SOURCE="mobile/android/app/build/outputs/apk/release/app-release.apk"
+          if [[ ! -f "${APK_SOURCE}" ]]; then
+            echo "Expected APK not found at ${APK_SOURCE}" >&2
+            exit 1
+          fi
+
+          mkdir -p dist-apk
+          cp "${APK_SOURCE}" dist-apk/HTEasy-beta.apk
+          (cd dist-apk && sha256sum HTEasy-beta.apk > HTEasy-beta.apk.sha256)
+
+          SHA256="$(awk '{print $1}' dist-apk/HTEasy-beta.apk.sha256)"
+          SIZE_MB="$(du -m dist-apk/HTEasy-beta.apk | awk '{print $1}')"
+
+          echo "sha256=${SHA256}" >> "${GITHUB_OUTPUT}"
+          echo "size_mb=${SIZE_MB}" >> "${GITHUB_OUTPUT}"
+
+      - name: Upload APK workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HTEasy-beta-${{ steps.meta.outputs.release_tag }}
+          path: |
+            dist-apk/HTEasy-beta.apk
+            dist-apk/HTEasy-beta.apk.sha256
+          retention-days: 14
+
+      - name: Publish GitHub Pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.meta.outputs.release_tag }}
+          API_URL: ${{ steps.meta.outputs.api_url }}
+          APK_SHA256: ${{ steps.artifact.outputs.sha256 }}
+          APK_SIZE_MB: ${{ steps.artifact.outputs.size_mb }}
+          SIGNING_MODE: ${{ steps.signing.outputs.mode }}
+        run: |
+          set -euo pipefail
+
+          if [[ "${SIGNING_MODE}" == "persistent-keystore" ]]; then
+            SIGNING_NOTE="Assinado com a keystore persistente de Beta configurada nos Secrets do repositorio."
+          else
+            SIGNING_NOTE="Assinado com a keystore padrao de beta do build. Ao configurar a keystore persistente nos Secrets, sera necessario desinstalar esta versao antes de instalar a proxima."
+          fi
+
+          cat <<EOF > dist-apk/release-notes.md
+          ## HTEasy Android Beta (${RELEASE_TAG})
+
+          Build de pre-lancamento para validacao interna em aparelhos Android reais (fora do Expo Go).
+
+          ### Detalhes do Build
+          - **Arquivo:** \`HTEasy-beta.apk\` (~${APK_SIZE_MB} MB)
+          - **API conectada:** \`${API_URL}\`
+          - **SHA-256:** \`${APK_SHA256}\`
+          - **Assinatura:** ${SIGNING_NOTE}
+
+          ### Como instalar no celular Android
+          1. Abra esta pagina de Release pelo navegador do celular Android.
+          2. Na secao **Assets**, toque em **HTEasy-beta.apk** para baixar.
+          3. Ao abrir o arquivo baixado, se o Android exibir aviso de seguranca, toque em **Configuracoes** e habilite **Permitir desta fonte** ("Instalar apps desconhecidos") para o navegador utilizado.
+          4. Volte e toque em **Instalar**.
+          5. Apos abrir o app, confirme na aba **Perfil** (rodape) a etiqueta \`HTEasy ${RELEASE_TAG}\`.
+
+          > Observacao: na primeira requisicao apos inatividade da API gratuita na Render, o app pode levar ate 60 segundos para despertar o servidor.
+
+          Consulte o roteiro completo de validacao em \`docs/mobile-beta-testing.md\`.
+          EOF
+
+          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
+            gh release upload "${RELEASE_TAG}" dist-apk/HTEasy-beta.apk dist-apk/HTEasy-beta.apk.sha256 --clobber
+            gh release edit "${RELEASE_TAG}" --prerelease --title "HTEasy Android Beta ${RELEASE_TAG}" --notes-file dist-apk/release-notes.md
+          else
+            gh release create "${RELEASE_TAG}" \
+              dist-apk/HTEasy-beta.apk \
+              dist-apk/HTEasy-beta.apk.sha256 \
+              --prerelease \
+              --title "HTEasy Android Beta ${RELEASE_TAG}" \
+              --notes-file dist-apk/release-notes.md
+          fi
+
+      - name: Cleanup temporary keystore
+        if: always()
+        run: rm -f mobile/android/app/hteasy-beta-release.keystore

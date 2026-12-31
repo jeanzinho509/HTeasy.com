@@ -9,6 +9,7 @@ import {
 import {
   api,
   getStoredToken,
+  isNetworkOrTimeoutError,
   setStoredSessionTokens,
 } from '../lib/api';
 import type { User } from '../types';
@@ -91,13 +92,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setMfaFactorId(data.mfaFactorId ?? null); // <-- novo
       setMfaSetupRequired(Boolean(data.mfaSetupRequired));
       return data.user;
-    } catch {
-      await setStoredSessionTokens(null, null);
-      setUser(null);
-      setAal('aal1');
-      setMfaRequired(false);
-      setMfaFactorId(null); // <-- novo
-      setMfaSetupRequired(false);
+    } catch (err) {
+      if (!isNetworkOrTimeoutError(err)) {
+        await setStoredSessionTokens(null, null);
+        setUser(null);
+        setAal('aal1');
+        setMfaRequired(false);
+        setMfaFactorId(null); // <-- novo
+        setMfaSetupRequired(false);
+      }
       return null;
     }
   }, []);

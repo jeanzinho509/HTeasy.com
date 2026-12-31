@@ -14,7 +14,8 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://hteasy-api.onrender.com/api"
+        "EXPO_PUBLIC_API_URL": "https://hteasy-api.onrender.com/api",
+        "EXPO_PUBLIC_APP_ENV": "beta"
       }
     },
     "production": {
@@ -23,7 +24,8 @@
         "buildType": "app-bundle"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://hteasy-api.onrender.com/api"
+        "EXPO_PUBLIC_API_URL": "https://hteasy-api.onrender.com/api",
+        "EXPO_PUBLIC_APP_ENV": "production"
       }
     }
   },

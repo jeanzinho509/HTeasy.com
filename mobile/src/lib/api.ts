@@ -4,8 +4,11 @@ import * as SecureStore from 'expo-secure-store';
 export const TOKEN_STORAGE_KEY = 'hteasy_auth_token';
 export const REFRESH_TOKEN_STORAGE_KEY = 'hteasy_refresh_token';
 
-const baseURL =
-  process.env.EXPO_PUBLIC_API_URL || 'https://hteasy-api.onrender.com/api';
+const DEFAULT_API_URL = 'https://hteasy-api.onrender.com/api';
+export const API_TIMEOUT_MS = 60000;
+
+const configuredApiUrl = process.env.EXPO_PUBLIC_API_URL?.trim();
+export const baseURL = (configuredApiUrl || DEFAULT_API_URL).replace(/\/+$/, '');
 
 let cachedToken: string | null = null;
 let cachedRefreshToken: string | null = null;
@@ -19,6 +22,15 @@ function logSecureStoreFailure(operation: 'read' | 'write' | 'delete'): void {
   // Mensagem redigida: nunca expor token nem detalhes brutos da excecao nativa
   console.warn(
     `[HTEasy Auth] SecureStore ${operation} failed; session cleared (fail-closed).`
+  );
+}
+
+export function isNetworkOrTimeoutError(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  return (
+    !error.response ||
+    error.code === 'ECONNABORTED' ||
+    error.code === 'ERR_NETWORK'
   );
 }
 
@@ -89,7 +101,10 @@ export async function setStoredToken(token: string | null): Promise<void> {
 
 export const api = axios.create({
   baseURL,
-  timeout: 25000,
+  timeout: API_TIMEOUT_MS,
+  headers: {
+    Accept: 'application/json',
+  },
 });
 
 api.interceptors.request.use(async (config) => {
@@ -121,15 +136,24 @@ async function refreshMobileSession(): Promise<string | null> {
         const { data } = await axios.post<{
           token: string;
           refreshToken?: string;
-        }>(`${baseURL}/auth/refresh`, { refreshToken }, { timeout: 25000 });
+        }>(
+          `${baseURL}/auth/refresh`,
+          { refreshToken },
+          {
+            timeout: API_TIMEOUT_MS,
+            headers: { Accept: 'application/json' },
+          }
+        );
 
         await setStoredSessionTokens(
           data.token,
           data.refreshToken ?? refreshToken
         );
         return data.token;
-      } catch {
-        await setStoredSessionTokens(null, null);
+      } catch (err) {
+        if (!isNetworkOrTimeoutError(err)) {
+          await setStoredSessionTokens(null, null);
+        }
         return null;
       } finally {
         refreshPromise = null;
@@ -167,6 +191,13 @@ api.interceptors.response.use(
         };
         return api(originalRequest);
       }
+    }
+
+    if (isNetworkOrTimeoutError(error) && axios.isAxiosError(error)) {
+      const isTimeout = error.code === 'ECONNABORTED';
+      error.message = isTimeout
+        ? 'Request timed out while waking up the server. Please try again.'
+        : 'Unable to reach the HTEasy server. Check your internet connection and try again.';
     }
 
     return Promise.reject(error);
